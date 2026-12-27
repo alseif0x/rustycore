@@ -28,8 +28,7 @@ pub(super) fn check_player_shapeshift_and_stealth_like_cpp<H: SpellExecutionHost
     metadata: SpellCastMetadata,
     attributes: &[u32; 15],
 ) -> Option<SpellCastResult> {
-    if !strict
-        || (metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_SHAPESHIFT_LIKE_CPP) != 0
+    if !strict || (metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_SHAPESHIFT_LIKE_CPP) != 0
     {
         return None;
     }
@@ -81,7 +80,11 @@ fn player_has_stealth_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &H,
     spell_store: &wow_data::SpellStore,
 ) -> bool {
-    let difficulties = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    let difficulties = host
+        .hub_ref()
+        .catalogs
+        .difficulty_store()
+        .map(AsRef::as_ref);
     host.core()
         .canonical_player_snapshot_like_cpp(|player| {
             let auras = &player.unit().subsystems().auras;
@@ -95,7 +98,11 @@ fn player_has_stealth_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
                 let effects = spell_store
                     .effects_for_difficulty_like_cpp(app.spell_id, app.difficulty_id, difficulties)
                     .filter(|s| !s.is_empty())
-                    .or_else(|| spell_store.get(app.spell_id).map(wow_data::SpellInfo::effects));
+                    .or_else(|| {
+                        spell_store
+                            .get(app.spell_id)
+                            .map(wow_data::SpellInfo::effects)
+                    });
                 effects.is_some_and(|list| {
                     list.iter().any(|eff| {
                         1u32.checked_shl(eff.effect_index)

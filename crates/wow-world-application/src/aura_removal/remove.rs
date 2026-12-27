@@ -156,10 +156,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 difficulties,
                 removed.aura.difficulty_id,
             );
-            wow_world_entities::on_unit_redirect_aura_removed_like_cpp(
-                unit,
-                removed.aura.spell_id,
-            );
+            wow_world_entities::on_unit_redirect_aura_removed_like_cpp(unit, removed.aura.spell_id);
         });
         // C++ `Aura::Remove` for unit-owned area auras: strip applied targets on cancel/expire.
         let _ = self

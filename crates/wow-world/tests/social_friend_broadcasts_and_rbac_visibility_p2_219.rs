@@ -29,9 +29,11 @@ use wow_data::{
 };
 use wow_entities::Player;
 use wow_map::MapKey;
-use wow_packet::packets::misc::{TRADE_STATUS_PROPOSED_LIKE_CPP, TRADE_STATUS_WRONG_FACTION_LIKE_CPP};
-use wow_packet::packets::social::FriendsResult;
 use wow_packet::WorldPacket;
+use wow_packet::packets::misc::{
+    TRADE_STATUS_PROPOSED_LIKE_CPP, TRADE_STATUS_WRONG_FACTION_LIKE_CPP,
+};
+use wow_packet::packets::social::FriendsResult;
 use wow_persistence::{
     CharacterAdministrationLoadOutcomeLikeCpp, CharacterAdministrationMutationOutcomeLikeCpp,
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
@@ -117,7 +119,12 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         normalized_name: String,
         _kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, SocialAddCandidateLoadOutcomeLikeCpp> {
-        let found = self.candidates.lock().unwrap().get(&normalized_name).cloned();
+        let found = self
+            .candidates
+            .lock()
+            .unwrap()
+            .get(&normalized_name)
+            .cloned();
         Box::pin(async move {
             match found {
                 Some(c) => SocialAddCandidateLoadOutcomeLikeCpp::Found(c),
@@ -132,7 +139,11 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         target_guid: i64,
         kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, SocialRelationshipStateLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let rels = self.relations.lock().unwrap();
         let already = rels
             .get(&(player_guid, target_guid))
@@ -173,9 +184,15 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         kind: SocialRelationshipKindLikeCpp,
         note: String,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let mut rels = self.relations.lock().unwrap();
-        let entry = rels.entry((player_guid, target_guid)).or_insert((0, String::new()));
+        let entry = rels
+            .entry((player_guid, target_guid))
+            .or_insert((0, String::new()));
         entry.0 |= bit;
         if kind == SocialRelationshipKindLikeCpp::Friend {
             entry.1 = note;
@@ -189,7 +206,11 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         target_guid: i64,
         kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let mut rels = self.relations.lock().unwrap();
         if let Some(entry) = rels.get_mut(&(player_guid, target_guid)) {
             entry.0 &= !bit;
@@ -366,7 +387,10 @@ fn spawn_player_session(
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
         player.set_money(100_000);
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(1519);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(1519);
         player.gameplay_state_mut().gm_cheats.gm_visible = gm_visible;
         if security > 0 {
             player.set_game_master_like_cpp(true);
@@ -374,7 +398,9 @@ fn spawn_player_session(
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -414,8 +440,9 @@ fn spawn_player_session(
         core.account_state.recruiter_id_like_cpp = recruiter_id;
         core.install_realm_send_channel_for_test(tx_realm.clone());
     }
-    CharacterLoginHostLikeCpp::lifecycle_mut(&mut session)
-        .set_social_persistence_port_like_cpp(Arc::clone(social_port) as Arc<dyn SocialPersistencePortLikeCpp>);
+    CharacterLoginHostLikeCpp::lifecycle_mut(&mut session).set_social_persistence_port_like_cpp(
+        Arc::clone(social_port) as Arc<dyn SocialPersistencePortLikeCpp>,
+    );
     session.set_state(SessionState::LoggedIn);
 
     let mut identity = PlayerDirectoryIdentityLikeCpp::new_with_bnet(
@@ -523,22 +550,88 @@ async fn friend_status_broadcasts_login_logout_delete_raf_and_gm_visibility_like
     let pos = Position::new(10.0, 10.0, 0.0, 0.0);
     // Subject: Alliance player recruited by 219_102 (RAF!).
     let (mut subject, _s_inst, _s_realm, subject_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_101, 219_102, 219_001, "Subject", 1, 1, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_101,
+        219_102,
+        219_001,
+        "Subject",
+        1,
+        1,
+        0,
+        true,
+        pos,
     );
     let (_ally_friend, _af_inst, af_realm, _af_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_102, 0, 219_002, "AllyFriend", 1, 8, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_102,
+        0,
+        219_002,
+        "AllyFriend",
+        1,
+        8,
+        0,
+        true,
+        pos,
     );
     let (_ignore_only, _ig_inst, ig_realm, _ig_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_103, 0, 219_003, "IgnoreOnly", 1, 2, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_103,
+        0,
+        219_003,
+        "IgnoreOnly",
+        1,
+        2,
+        0,
+        true,
+        pos,
     );
     let (_horde_two_side, _ht_inst, ht_realm, _ht_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_104, 0, 219_004, "HordeWho", 2, 7, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_104,
+        0,
+        219_004,
+        "HordeWho",
+        2,
+        7,
+        0,
+        true,
+        pos,
     );
     let (_mod_viewer, _mv_inst, mv_realm, _mv_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_105, 0, 219_005, "ModViewer", 1, 4, 1, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_105,
+        0,
+        219_005,
+        "ModViewer",
+        1,
+        4,
+        1,
+        true,
+        pos,
     );
     let (_invis_gm, _gm_inst, gm_realm, invis_gm_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_106, 0, 219_006, "InvisGm", 1, 5, 2, false, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_106,
+        0,
+        219_006,
+        "InvisGm",
+        1,
+        5,
+        2,
+        false,
+        pos,
     );
 
     social_port.seed_relation(219_002, 219_001, 1, "raf buddy");
@@ -568,7 +661,10 @@ async fn friend_status_broadcasts_login_logout_delete_raf_and_gm_visibility_like
     assert_eq!(res, FriendsResult::Online as u8);
     assert_eq!(guid, subject_guid);
     assert_eq!(acc_guid, wow_account_guid_like_cpp(219_101));
-    assert_eq!(status, FRIEND_STATUS_ONLINE_LIKE_CPP | FRIEND_STATUS_RAF_LIKE_CPP);
+    assert_eq!(
+        status,
+        FRIEND_STATUS_ONLINE_LIKE_CPP | FRIEND_STATUS_RAF_LIKE_CPP
+    );
 
     let ht_pkts = drain(&ht_realm);
     let (_, ht_body) = ht_pkts
@@ -578,11 +674,15 @@ async fn friend_status_broadcasts_login_logout_delete_raf_and_gm_visibility_like
     let (hres, _, _, hstatus) = parse_friend_status(ht_body);
     assert_eq!(hres, FriendsResult::Online as u8);
     assert_eq!(hstatus, FRIEND_STATUS_ONLINE_LIKE_CPP);
-    assert!(drain(&ig_realm).is_empty(), "ignore-only lister must not receive FRIEND_ONLINE");
+    assert!(
+        drain(&ig_realm).is_empty(),
+        "ignore-only lister must not receive FRIEND_ONLINE"
+    );
 
     // 2. Invisible GM (`gm_visible = false`, sec=2): neither AllyFriend (sec=0) nor ModViewer (sec=1)
     //    can see `InvisGm` (`Player::IsVisibleGloballyFor` requires viewer_sec >= subject_sec).
-    let gm_subj = FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(_invis_gm.core()).unwrap();
+    let gm_subj =
+        FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(_invis_gm.core()).unwrap();
     let gm_delivered = broadcast_friend_status_like_cpp(
         _invis_gm.core(),
         social_port.as_ref(),
@@ -625,7 +725,7 @@ async fn friend_status_broadcasts_login_logout_delete_raf_and_gm_visibility_like
     });
     CharacterLoginHostLikeCpp::lifecycle_mut(&mut subject)
         .set_character_administration_persistence_port_like_cpp(
-            Arc::clone(&char_admin) as Arc<dyn CharacterAdministrationPersistencePortLikeCpp>,
+            Arc::clone(&char_admin) as Arc<dyn CharacterAdministrationPersistencePortLikeCpp>
         );
     SessionHubHostLikeCpp::core_mut(&mut subject).set_legit_characters(vec![subject_guid]);
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
@@ -640,7 +740,10 @@ async fn friend_status_broadcasts_login_logout_delete_raf_and_gm_visibility_like
         WorldPacket::from_bytes(&del_bytes),
     )
     .await;
-    assert!(drain(&af_realm).is_empty(), "failed char delete must not broadcast FRIEND_REMOVED");
+    assert!(
+        drain(&af_realm).is_empty(),
+        "failed char delete must not broadcast FRIEND_REMOVED"
+    );
 
     char_admin.should_succeed.store(true, Ordering::SeqCst);
     dispatch(
@@ -677,13 +780,46 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     set_account_rbac(219_203, 2, &[]); // Alliance GM (sec=2, inherits all 8 perms from Moderator)
 
     let (mut ally, ally_inst, ally_realm, _ally_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_201, 0, 219_201, "AllianceOne", 1, 1, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_201,
+        0,
+        219_201,
+        "AllianceOne",
+        1,
+        1,
+        0,
+        true,
+        pos,
     );
     let (horde, horde_inst, horde_realm, horde_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_202, 0, 219_202, "HordeOne", 2, 7, 0, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_202,
+        0,
+        219_202,
+        "HordeOne",
+        2,
+        7,
+        0,
+        true,
+        pos,
     );
     let (mut gm, gm_inst, gm_realm, _gm_guid) = spawn_player_session(
-        &canonical, &registry, &social_port, 219_203, 0, 219_203, "GameMasterOne", 1, 2, 2, true, pos,
+        &canonical,
+        &registry,
+        &social_port,
+        219_203,
+        0,
+        219_203,
+        "GameMasterOne",
+        1,
+        2,
+        2,
+        true,
+        pos,
     );
 
     // ── 1. Social `AddFriend`: `RBAC_PERM_ALLOW_GM_FRIEND` (40) & `RBAC_PERM_TWO_SIDE_ADD_FRIEND` (29) ──
@@ -696,19 +832,53 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
         WorldPacket::from_bytes(p.data())
     };
     // Alliance Player tries to friend GM -> rejected (`NotFound`) without ALLOW_GM_FRIEND.
-    dispatch(&mut ally, &catalogs, ClientOpcodes::AddFriend, make_add_friend_pkt("GameMasterOne")).await;
-    let (_, body) = drain(&ally_realm).into_iter().find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16).unwrap();
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::AddFriend,
+        make_add_friend_pkt("GameMasterOne"),
+    )
+    .await;
+    let (_, body) = drain(&ally_realm)
+        .into_iter()
+        .find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16)
+        .unwrap();
     assert_eq!(parse_friend_status(&body).0, FriendsResult::NotFound as u8);
 
     // Alliance Player tries to friend Horde -> rejected (`Enemy`) without TWO_SIDE_ADD_FRIEND.
-    dispatch(&mut ally, &catalogs, ClientOpcodes::AddFriend, make_add_friend_pkt("HordeOne")).await;
-    let (_, body) = drain(&ally_realm).into_iter().find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16).unwrap();
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::AddFriend,
+        make_add_friend_pkt("HordeOne"),
+    )
+    .await;
+    let (_, body) = drain(&ally_realm)
+        .into_iter()
+        .find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16)
+        .unwrap();
     assert_eq!(parse_friend_status(&body).0, FriendsResult::Enemy as u8);
 
     // Explicitly grant `TWO_SIDE_ADD_FRIEND` + `ALLOW_GM_FRIEND` to Alliance Player -> both succeed over REALM!
-    set_account_rbac(219_201, 0, &[(RBAC_PERM_TWO_SIDE_ADD_FRIEND, true), (RBAC_PERM_ALLOW_GM_FRIEND, true)]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::AddFriend, make_add_friend_pkt("HordeOne")).await;
-    let (_, body) = drain(&ally_realm).into_iter().find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16).unwrap();
+    set_account_rbac(
+        219_201,
+        0,
+        &[
+            (RBAC_PERM_TWO_SIDE_ADD_FRIEND, true),
+            (RBAC_PERM_ALLOW_GM_FRIEND, true),
+        ],
+    );
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::AddFriend,
+        make_add_friend_pkt("HordeOne"),
+    )
+    .await;
+    let (_, body) = drain(&ally_realm)
+        .into_iter()
+        .find(|(op, _)| *op == ServerOpcodes::FriendStatus as u16)
+        .unwrap();
     let (res, _, acc_guid, _) = parse_friend_status(&body);
     // Without TWO_SIDE_WHO_LIST, Horde friend shows AddedOffline, with real WowAccount GUID!
     assert_eq!(res, FriendsResult::AddedOffline as u8);
@@ -718,29 +888,32 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     let make_who_pkt = || {
         let mut p = WorldPacket::new_empty();
         p.write_bits(0u32, 4); // areas_count
-        p.write_bit(false);    // is_from_addon
+        p.write_bit(false); // is_from_addon
         p.flush_bits();
-        p.write_int32(1);      // min_level
-        p.write_int32(80);     // max_level
-        p.write_int64(-1);     // race_filter
-        p.write_int32(-1);     // class_filter
+        p.write_int32(1); // min_level
+        p.write_int32(80); // max_level
+        p.write_int64(-1); // race_filter
+        p.write_int32(-1); // class_filter
         p.write_bits(0u32, 6); // name_len
         p.write_bits(0u32, 9); // virtual_realm_name_len
         p.write_bits(0u32, 7); // guild_name_len
         p.write_bits(0u32, 9); // guild_virtual_realm_name_len
         p.write_bits(0u32, 3); // words_count
-        p.write_bit(false);    // show_enemies
-        p.write_bit(false);    // show_arena_players
-        p.write_bit(false);    // exact_name
-        p.write_bit(false);    // has_server_info
+        p.write_bit(false); // show_enemies
+        p.write_bit(false); // show_arena_players
+        p.write_bit(false); // exact_name
+        p.write_bit(false); // has_server_info
         p.flush_bits();
-        p.write_uint32(7);     // request_id
-        p.write_int32(0);      // origin
+        p.write_uint32(7); // request_id
+        p.write_int32(0); // origin
         WorldPacket::from_bytes(p.data())
     };
     let count_who_entries = |rx: &flume::Receiver<Vec<u8>>| -> usize {
         let pkts = drain(rx);
-        let (_, body) = pkts.iter().find(|(op, _)| *op == ServerOpcodes::Who as u16).expect("WhoResponsePkt");
+        let (_, body) = pkts
+            .iter()
+            .find(|(op, _)| *op == ServerOpcodes::Who as u16)
+            .expect("WhoResponsePkt");
         let mut p = WorldPacket::from_bytes(body);
         let _req_id = p.read_uint32().unwrap();
         p.read_bits(6).unwrap() as usize
@@ -756,7 +929,14 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     assert_eq!(count_who_entries(&ally_realm), 2);
 
     // Grant `WHO_SEE_ALL_SEC_LEVELS` (35) too: now sees all 3!
-    set_account_rbac(219_201, 0, &[(RBAC_PERM_TWO_SIDE_WHO_LIST, true), (RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS, true)]);
+    set_account_rbac(
+        219_201,
+        0,
+        &[
+            (RBAC_PERM_TWO_SIDE_WHO_LIST, true),
+            (RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS, true),
+        ],
+    );
     dispatch(&mut ally, &catalogs, ClientOpcodes::Who, make_who_pkt()).await;
     assert_eq!(count_who_entries(&ally_realm), 3);
 
@@ -769,8 +949,18 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
         WorldPacket::from_bytes(p.data())
     };
     set_account_rbac(219_201, 0, &[(RBAC_PERM_OPCODE_WHOIS, true)]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::WhoIs, make_whois_pkt("HordeOne")).await;
-    assert!(drain(&ally_realm).iter().any(|(op, _)| *op == ServerOpcodes::WhoIs as u16));
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::WhoIs,
+        make_whois_pkt("HordeOne"),
+    )
+    .await;
+    assert!(
+        drain(&ally_realm)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::WhoIs as u16)
+    );
 
     // ── 3. Whisper (`RBAC_PERM_TWO_SIDE_INTERACTION_CHAT` 25) & ChannelInvite (`26`) ──
     let make_whisper_pkt = |target: &str, text: &str| {
@@ -786,14 +976,34 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     set_account_rbac(219_201, 0, &[]);
     let _ = drain(&ally_inst);
     let _ = drain(&horde_inst);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::ChatMessageWhisper, make_whisper_pkt("HordeOne", "hi")).await;
-    assert!(drain(&ally_inst).iter().any(|(op, _)| *op == ServerOpcodes::ChatPlayerNotfound as u16));
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::ChatMessageWhisper,
+        make_whisper_pkt("HordeOne", "hi"),
+    )
+    .await;
+    assert!(
+        drain(&ally_inst)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ChatPlayerNotfound as u16)
+    );
     assert!(drain(&horde_inst).is_empty());
 
     // Grant `TWO_SIDE_INTERACTION_CHAT` (25) -> whisper delivers!
     set_account_rbac(219_201, 0, &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHAT, true)]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::ChatMessageWhisper, make_whisper_pkt("HordeOne", "hi")).await;
-    assert!(drain(&horde_inst).iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16));
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::ChatMessageWhisper,
+        make_whisper_pkt("HordeOne", "hi"),
+    )
+    .await;
+    assert!(
+        drain(&horde_inst)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::Chat as u16)
+    );
     let _ = drain(&ally_inst);
 
     // ChannelInvite (`RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL` 26):
@@ -811,16 +1021,42 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     };
     set_account_rbac(219_201, 0, &[]);
     set_account_rbac(219_202, 0, &[]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::ChatChannelInvite, make_chan_invite("CrossChan", "HordeOne")).await;
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::ChatChannelInvite,
+        make_chan_invite("CrossChan", "HordeOne"),
+    )
+    .await;
     let chan_pkts = drain(&ally_inst);
-    let (_, notify_body) = chan_pkts.iter().find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16).expect("ChannelNotify");
+    let (_, notify_body) = chan_pkts
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16)
+        .expect("ChannelNotify");
     assert_eq!(notify_body[0] >> 2, chat_notify::INVITE_WRONG_FACTION);
 
-    set_account_rbac(219_201, 0, &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL, true)]);
-    set_account_rbac(219_202, 0, &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL, true)]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::ChatChannelInvite, make_chan_invite("CrossChan", "HordeOne")).await;
+    set_account_rbac(
+        219_201,
+        0,
+        &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL, true)],
+    );
+    set_account_rbac(
+        219_202,
+        0,
+        &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL, true)],
+    );
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::ChatChannelInvite,
+        make_chan_invite("CrossChan", "HordeOne"),
+    )
+    .await;
     let h_chan = drain(&horde_inst);
-    let (_, h_notify) = h_chan.iter().find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16).expect("Horde ChannelNotify");
+    let (_, h_notify) = h_chan
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16)
+        .expect("Horde ChannelNotify");
     assert_eq!(h_notify[0] >> 2, chat_notify::INVITE);
     let _ = drain(&ally_inst);
 
@@ -829,12 +1065,12 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
         let mut p = WorldPacket::new_empty();
         p.write_packed_guid(&mailbox);
         p.write_int32(41); // stationery
-        p.write_int64(0);  // send_money
-        p.write_int64(0);  // cod
+        p.write_int64(0); // send_money
+        p.write_int64(0); // cod
         p.write_bits(target.len() as u32, 9);
-        p.write_bits(2u32, 9);  // subject "Hi"
+        p.write_bits(2u32, 9); // subject "Hi"
         p.write_bits(4u32, 11); // body "Test"
-        p.write_bits(0u32, 5);  // 0 attachments
+        p.write_bits(0u32, 5); // 0 attachments
         p.flush_bits();
         p.write_string(target);
         p.write_string("Hi");
@@ -844,7 +1080,13 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     // GM (sec=2) with explicit DENY of `TWO_SIDE_INTERACTION_MAIL` (27) gets `MAIL_ERR_NOT_YOUR_TEAM`!
     set_account_rbac(219_203, 2, &[(RBAC_PERM_TWO_SIDE_INTERACTION_MAIL, false)]);
     let _ = drain(&gm_realm);
-    dispatch(&mut gm, &catalogs, ClientOpcodes::SendMail, make_send_mail(_gm_guid, "HordeOne")).await;
+    dispatch(
+        &mut gm,
+        &catalogs,
+        ClientOpcodes::SendMail,
+        make_send_mail(_gm_guid, "HordeOne"),
+    )
+    .await;
     let gm_mail_pkts = drain(&gm_realm);
     let (_, m_body) = gm_mail_pkts
         .iter()
@@ -864,24 +1106,52 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     };
     set_account_rbac(219_201, 0, &[]);
     let _ = drain(&ally_inst);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::InitiateTrade, make_init_trade(horde_guid)).await;
-    let (_, t_body) = drain(&ally_inst).into_iter().find(|(op, _)| *op == ServerOpcodes::TradeStatus as u16).expect("TradeStatus");
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::InitiateTrade,
+        make_init_trade(horde_guid),
+    )
+    .await;
+    let (_, t_body) = drain(&ally_inst)
+        .into_iter()
+        .find(|(op, _)| *op == ServerOpcodes::TradeStatus as u16)
+        .expect("TradeStatus");
     assert_eq!(t_body[0] >> 2, TRADE_STATUS_WRONG_FACTION_LIKE_CPP);
 
     // Explicit GRANT of `ALLOW_TWO_SIDE_TRADE` (51) on non-GM Alliance player -> trade opens!
     set_account_rbac(219_201, 0, &[(RBAC_PERM_ALLOW_TWO_SIDE_TRADE, true)]);
-    dispatch(&mut ally, &catalogs, ClientOpcodes::InitiateTrade, make_init_trade(horde_guid)).await;
+    dispatch(
+        &mut ally,
+        &catalogs,
+        ClientOpcodes::InitiateTrade,
+        make_init_trade(horde_guid),
+    )
+    .await;
     assert_eq!(
-        ally.core().with_owned_player_like_cpp(|p| p.trade_state_snapshot_like_cpp().map(|t| t.partner_guid)),
+        ally.core().with_owned_player_like_cpp(|p| p
+            .trade_state_snapshot_like_cpp()
+            .map(|t| t.partner_guid)),
         Some(Some(horde_guid)),
         "explicit RBAC_PERM_ALLOW_TWO_SIDE_TRADE grant must open cross-faction trade"
     );
     // Explicit DENY of `ALLOW_TWO_SIDE_TRADE` (51) on GM -> blocks cross-faction trade!
-    let _ = horde.core().mutate_canonical_player_like_cpp(|p| p.clear_trade_like_cpp());
+    let _ = horde
+        .core()
+        .mutate_canonical_player_like_cpp(|p| p.clear_trade_like_cpp());
     set_account_rbac(219_203, 2, &[(RBAC_PERM_ALLOW_TWO_SIDE_TRADE, false)]);
     let _ = drain(&gm_inst);
-    dispatch(&mut gm, &catalogs, ClientOpcodes::InitiateTrade, make_init_trade(horde_guid)).await;
-    let (_, gm_t_body) = drain(&gm_inst).into_iter().find(|(op, _)| *op == ServerOpcodes::TradeStatus as u16).expect("GM TradeStatus");
+    dispatch(
+        &mut gm,
+        &catalogs,
+        ClientOpcodes::InitiateTrade,
+        make_init_trade(horde_guid),
+    )
+    .await;
+    let (_, gm_t_body) = drain(&gm_inst)
+        .into_iter()
+        .find(|(op, _)| *op == ServerOpcodes::TradeStatus as u16)
+        .expect("GM TradeStatus");
     assert_eq!(gm_t_body[0] >> 2, TRADE_STATUS_WRONG_FACTION_LIKE_CPP);
     let _ = (horde_realm, TRADE_STATUS_PROPOSED_LIKE_CPP);
 }

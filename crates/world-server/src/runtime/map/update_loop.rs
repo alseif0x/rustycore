@@ -241,7 +241,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
     // completed tick, after every guard of the tick was released.
     mut world_module_hooks: crate::module_hooks::WorldModuleHooksLikeCpp,
 ) -> tokio::task::JoinHandle<()> {
-    if world_module_hooks.creature_events_wanted_like_cpp() && let Ok(mut manager) = map_manager.lock() {
+    if world_module_hooks.creature_events_wanted_like_cpp()
+        && let Ok(mut manager) = map_manager.lock()
+    {
         manager.set_record_creature_lifecycle_events_like_cpp(true);
     }
     tokio::spawn(async move {
@@ -756,7 +758,12 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 None
             };
             let creature_tick_diff_ms = prelude.plan().effective_diff_ms();
-            let (tick_summary, creature_phases, instance_expiry_updates, mut creature_module_events) = {
+            let (
+                tick_summary,
+                creature_phases,
+                instance_expiry_updates,
+                mut creature_module_events,
+            ) = {
                 let _respawn_db_mutation_order = respawn_db_mutation_order
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -861,14 +868,52 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 // Player combat callbacks. P3 GameObject statements use distinct
                 // (type, spawnId) keys and retain the writer's per-key order.
 
-                (tick_summary, creature_phases, instance_expiry_updates, creature_module_events)
+                (
+                    tick_summary,
+                    creature_phases,
+                    instance_expiry_updates,
+                    creature_module_events,
+                )
             };
 
             // C++ `Creature::Update` publishes as it runs, before the map's
             // `SendObjectUpdates`; the deferred creature output goes first.
             if let Some(phases) = creature_phases.as_ref() {
                 let delivery = deliver_canonical_creature_phases_like_cpp(phases, &player_registry);
-                if let Some(rt) = canonical_creature_runtime.as_ref() && let Some(texts) = rt.creature_texts.as_ref() { let group_snaps: std::cell::OnceCell<Vec<_>> = std::cell::OnceCell::new(); let get_groups = || group_snaps.get_or_init(|| rt.group_registry.as_ref().map(|gr| gr.snapshots()).unwrap_or_default()).as_slice(); let _ = wow_world::session::deliver_admitted_creature_lifecycle_talks_like_cpp(phases, texts, &map_manager, &player_registry, |g| get_groups().iter().find(|grp| grp.members.contains(&g)).and_then(|grp| grp.members.first().copied()), |g| get_groups().iter().find(|grp| grp.members.contains(&g) && grp.is_lfg_group_like_cpp()).map(|grp| wow_core::ObjectGuid::create_group(grp.group_guid)), None); }
+                if let Some(rt) = canonical_creature_runtime.as_ref()
+                    && let Some(texts) = rt.creature_texts.as_ref()
+                {
+                    let group_snaps: std::cell::OnceCell<Vec<_>> = std::cell::OnceCell::new();
+                    let get_groups = || {
+                        group_snaps
+                            .get_or_init(|| {
+                                rt.group_registry
+                                    .as_ref()
+                                    .map(|gr| gr.snapshots())
+                                    .unwrap_or_default()
+                            })
+                            .as_slice()
+                    };
+                    let _ = wow_world::session::deliver_admitted_creature_lifecycle_talks_like_cpp(
+                        phases,
+                        texts,
+                        &map_manager,
+                        &player_registry,
+                        |g| {
+                            get_groups()
+                                .iter()
+                                .find(|grp| grp.members.contains(&g))
+                                .and_then(|grp| grp.members.first().copied())
+                        },
+                        |g| {
+                            get_groups()
+                                .iter()
+                                .find(|grp| grp.members.contains(&g) && grp.is_lfg_group_like_cpp())
+                                .map(|grp| wow_core::ObjectGuid::create_group(grp.group_guid))
+                        },
+                        None,
+                    );
+                }
                 debug!(
                     executed = phases.executed_like_cpp(),
                     tick_epoch,
@@ -969,7 +1014,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
             let forced_game_event_update =
                 wow_world_core::game_event_runtime_bridge::take_force_game_event_update_requested_like_cpp()
                     || has_pending_manual_game_event_outcomes_like_cpp();
-            if !stop_after_tick && (game_event_scheduler.is_due(event_now) || forced_game_event_update) {
+            if !stop_after_tick
+                && (game_event_scheduler.is_due(event_now) || forced_game_event_update)
+            {
                 let event_due_lag = game_event_scheduler.due_lag(event_now);
                 let current_time_secs = current_unix_time_secs_like_cpp();
                 let manual_outcomes = drain_manual_game_event_outcomes_like_cpp();
@@ -980,7 +1027,11 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         );
                         break;
                     };
-                    let mut outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, true);
+                    let mut outcome = canonical_spawn_metadata
+                        .update_game_events_with_catalog_conditions_like_cpp(
+                            current_time_secs,
+                            true,
+                        );
                     for manual in manual_outcomes {
                         outcome.start_outcomes.extend(manual.start_outcomes);
                         outcome.stop_outcomes.extend(manual.stop_outcomes);
@@ -1025,12 +1076,18 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         break;
                     };
                     let summary = consume_game_event_live_update_side_effects_like_cpp(
-                        &mut manager, &mut canonical_spawn_metadata, &loaded_grid_creature_respawn_caches,
-                        Some(battlemaster_list_store.as_ref()), Some(&mut world_state_mgr),
+                        &mut manager,
+                        &mut canonical_spawn_metadata,
+                        &loaded_grid_creature_respawn_caches,
+                        Some(battlemaster_list_store.as_ref()),
+                        Some(&mut world_state_mgr),
                         Some(player_registry.as_ref()),
-                        &active_event_ids, &game_event_outcome, game_event_scheduler.config_event_announce_like_cpp(),
+                        &active_event_ids,
+                        &game_event_outcome,
+                        game_event_scheduler.config_event_announce_like_cpp(),
                     );
-                    creature_module_events.extend(manager.drain_creature_lifecycle_events_like_cpp());
+                    creature_module_events
+                        .extend(manager.drain_creature_lifecycle_events_like_cpp());
                     summary
                 };
                 warn_about_sync_queries_scope_like_cpp(
@@ -1133,8 +1190,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         side_effect_summary.update_npc_flags_maps_matched,
                     update_npc_flags_live_creatures_mutated =
                         side_effect_summary.update_npc_flags_live_creatures_mutated,
-                    update_npc_flags2_applied =
-                        side_effect_summary.update_npc_flags2_applied,
+                    update_npc_flags2_applied = side_effect_summary.update_npc_flags2_applied,
                     update_npc_vendor_actions = side_effect_summary.update_npc_vendor_actions,
                     update_npc_vendor_records_seen =
                         side_effect_summary.update_npc_vendor_records_seen,
@@ -1151,8 +1207,8 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         side_effect_summary.reset_event_seasonal_quests_actions,
                     reset_event_seasonal_quests_character_db_delete_executed = side_effect_summary
                         .reset_event_seasonal_quests_character_db_delete_executed,
-                    reset_event_seasonal_quests_character_db_delete_failed = side_effect_summary
-                        .reset_event_seasonal_quests_character_db_delete_failed,
+                    reset_event_seasonal_quests_character_db_delete_failed =
+                        side_effect_summary.reset_event_seasonal_quests_character_db_delete_failed,
                     "WUPDATE_EVENTS cycle complete: applied live GameEvent spawn/unspawn, localized REALM announcements, world states, SmartAI dispatch, NPC flags/vendor/quest updates, and seasonal quest resets"
                 );
             }

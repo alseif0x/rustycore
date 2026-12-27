@@ -35,9 +35,7 @@ pub(crate) fn create_remaining_wotlk_instance_script_like_cpp(
     map_id: u16,
     instance_id: u32,
 ) -> Option<InstanceScriptStateLikeCpp> {
-    use EncounterDoorBehaviorLikeCpp::{
-        OpenWhenDone as Done, OpenWhenNotInProgress as NotInProg,
-    };
+    use EncounterDoorBehaviorLikeCpp::{OpenWhenDone as Done, OpenWhenNotInProgress as NotInProg};
     match map_id {
         // Onyxia's Lair (249) — instance_onyxias_lair.cpp / onyxias_lair.h
         INSTANCE_MAP_ONYXIAS_LAIR_LIKE_CPP => Some(build_from_table_like_cpp(
@@ -260,15 +258,19 @@ mod tests {
         let maps = supported_wotlk_instance_blueprint_maps_like_cpp();
         assert_eq!(maps.len(), 25);
         for &map_id in maps {
-            let mut script = create_wotlk_instance_script_like_cpp(map_id, u32::from(map_id) + 1000)
-                .unwrap_or_else(|| panic!("missing blueprint for map {map_id}"));
+            let mut script =
+                create_wotlk_instance_script_like_cpp(map_id, u32::from(map_id) + 1000)
+                    .unwrap_or_else(|| panic!("missing blueprint for map {map_id}"));
             assert!(!script.bosses.is_empty(), "map {map_id} has 0 bosses");
             assert!(!script.header.is_empty(), "map {map_id} has empty header");
             script.set_boss_state_like_cpp(0, EncounterStateLikeCpp::Done);
             let saved = script.serialize_save_data_like_cpp();
             let mut reloaded =
                 create_wotlk_instance_script_like_cpp(map_id, u32::from(map_id) + 2000).unwrap();
-            assert!(reloaded.load_save_data_like_cpp(&saved), "reload failed for map {map_id}");
+            assert!(
+                reloaded.load_save_data_like_cpp(&saved),
+                "reload failed for map {map_id}"
+            );
             assert_eq!(reloaded.boss_state_like_cpp(0), EncounterStateLikeCpp::Done);
         }
     }
@@ -277,7 +279,10 @@ mod tests {
     fn ruby_sanctum_conjunction_door_updates_live_map_gameobject_state() {
         let map_id = INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP;
         let instance_id = 72499;
-        assert!(instance_script_register_for_map_like_cpp(map_id, instance_id));
+        assert!(instance_script_register_for_map_like_cpp(
+            map_id,
+            instance_id
+        ));
 
         let mut map = Map::new(u32::from(map_id), instance_id, Default::default(), 300_000);
         // Flame Walls (203006) requires Baltharus (0) Done && Saviana (2) Done && Zarithrian (1) !InProgress.
@@ -307,10 +312,7 @@ mod tests {
             Some(false)
         );
         assert_eq!(
-            map.get_typed_game_object(door_guid)
-                .unwrap()
-                .data()
-                .state,
+            map.get_typed_game_object(door_guid).unwrap().data().state,
             GoState::Ready as i8
         );
 
@@ -325,10 +327,7 @@ mod tests {
         .unwrap();
         assert_eq!(updated0, 1);
         assert_eq!(
-            map.get_typed_game_object(door_guid)
-                .unwrap()
-                .data()
-                .state,
+            map.get_typed_game_object(door_guid).unwrap().data().state,
             GoState::Ready as i8
         );
 
@@ -344,10 +343,7 @@ mod tests {
         assert_eq!(out2.dungeon_encounter_completed, Some(1149));
         assert_eq!(updated2, 1);
         assert_eq!(
-            map.get_typed_game_object(door_guid)
-                .unwrap()
-                .data()
-                .state,
+            map.get_typed_game_object(door_guid).unwrap().data().state,
             GoState::Active as i8
         );
 
@@ -360,10 +356,7 @@ mod tests {
             EncounterStateLikeCpp::InProgress,
         );
         assert_eq!(
-            map.get_typed_game_object(door_guid)
-                .unwrap()
-                .data()
-                .state,
+            map.get_typed_game_object(door_guid).unwrap().data().state,
             GoState::Ready as i8
         );
 

@@ -39,7 +39,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(effects) = spell_store
             .effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
             .filter(|e| !e.is_empty())
-            .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+            .or_else(|| {
+                spell_store
+                    .get(spell_id)
+                    .map(|info| info.effects.as_slice())
+            })
         else {
             return;
         };
@@ -72,18 +76,20 @@ impl AuraRemovalCxLikeCpp<'_> {
         active.active_player_data_mask[0] = ACTIVE_PLAYER_CATEGORY_COOLDOWN_MODS_MASK0_LIKE_CPP;
         active.category_cooldown_mods = snapshot
             .into_iter()
-            .map(|(spell_category_id, mod_cooldown)| CategoryCooldownModValuesUpdate {
-                spell_category_id,
-                mod_cooldown,
-            })
+            .map(
+                |(spell_category_id, mod_cooldown)| CategoryCooldownModValuesUpdate {
+                    spell_category_id,
+                    mod_cooldown,
+                },
+            )
             .collect();
         let delta = PlayerDataValuesDeltaUpdate {
             changed_object_type_mask: 1 << TYPEID_ACTIVE_PLAYER,
             active_player_data: Some(active),
             ..Default::default()
         };
-        self.player
-            .packet_publication_like_cpp()
-            .send_packet(&UpdateObject::full_player_values_update(guid, map_id, delta));
+        self.player.packet_publication_like_cpp().send_packet(
+            &UpdateObject::full_player_values_update(guid, map_id, delta),
+        );
     }
 }

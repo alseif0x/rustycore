@@ -198,7 +198,11 @@ impl GuildAchievementRegistryLikeCpp {
         let mut tracking: Vec<ObjectGuid> = guild_members
             .iter()
             .copied()
-            .filter(|guid| guard.get(guid).is_some_and(|set| set.contains(&criteria_id)))
+            .filter(|guid| {
+                guard
+                    .get(guid)
+                    .is_some_and(|set| set.contains(&criteria_id))
+            })
             .collect();
         tracking.sort_unstable();
         tracking.dedup();
@@ -273,14 +277,13 @@ impl GuildAchievementRegistryLikeCpp {
 
         let mut summary = GuildAchievementFlushSummaryLikeCpp::default();
         for (guild_id, earned, progress) in dirty_snapshots {
-            let outcome = persist_guild_achievements_snapshot_like_cpp(
-                guild_id,
-                &earned,
-                &progress,
-                port,
-            )
-            .await;
-            if matches!(outcome, AchievementCriteriaPersistenceOutcomeLikeCpp::Committed) {
+            let outcome =
+                persist_guild_achievements_snapshot_like_cpp(guild_id, &earned, &progress, port)
+                    .await;
+            if matches!(
+                outcome,
+                AchievementCriteriaPersistenceOutcomeLikeCpp::Committed
+            ) {
                 if let Ok(mut guard) = self.guilds.write()
                     && let Some(state) = guard.get_mut(&guild_id)
                 {
@@ -330,10 +333,8 @@ mod tests {
         fn load_guild_criteria_progress_like_cpp(
             &self,
             _guild_id: u64,
-        ) -> PersistenceFutureLikeCpp<
-            '_,
-            Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>,
-        > {
+        ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>>
+        {
             Box::pin(async { Ok(Vec::new()) })
         }
 
@@ -419,7 +420,11 @@ mod tests {
         });
 
         let reg = GuildAchievementRegistryLikeCpp::new();
-        assert_eq!(reg.hydrate_guilds_from_port_like_cpp(&[900], 1, &StaticPort).await, 1);
+        assert_eq!(
+            reg.hydrate_guilds_from_port_like_cpp(&[900], 1, &StaticPort)
+                .await,
+            1
+        );
         reg.with_guild_state_mut_like_cpp(900, 1, |state| {
             let _ = state.update_guild_criteria_like_cpp(
                 14_002,
@@ -466,7 +471,11 @@ mod tests {
         reg.clear_member_tracking_like_cpp(member);
         assert!(reg.members_tracking_criteria_like_cpp(14_002).is_empty());
         reg.remove_guild_like_cpp(900);
-        assert!(reg.build_all_guild_achievements_packet_like_cpp(900, 0).earned.is_empty());
+        assert!(
+            reg.build_all_guild_achievements_packet_like_cpp(900, 0)
+                .earned
+                .is_empty()
+        );
     }
 
     #[tokio::test]
@@ -525,28 +534,73 @@ mod tests {
         let reg = GuildAchievementRegistryLikeCpp::new();
         reg.insert_or_replace_state_like_cpp(GuildAchievementStateLikeCpp::new(1, 1)); // clean
         reg.with_guild_state_mut_like_cpp(2, 1, |s| {
-            let _ = s.update_guild_criteria_like_cpp(100, CriteriaProgressModeLikeCpp::Set, 5, 10, 1000);
+            let _ = s.update_guild_criteria_like_cpp(
+                100,
+                CriteriaProgressModeLikeCpp::Set,
+                5,
+                10,
+                1000,
+            );
         });
         reg.with_guild_state_mut_like_cpp(3, 1, |s| {
-            let _ = s.update_guild_criteria_like_cpp(200, CriteriaProgressModeLikeCpp::Set, 9, 11, 1000);
+            let _ = s.update_guild_criteria_like_cpp(
+                200,
+                CriteriaProgressModeLikeCpp::Set,
+                9,
+                11,
+                1000,
+            );
         });
 
         let saved = Arc::new(Mutex::new(Vec::new()));
-        let port = RecordingPort { fail_guild: 3, saved: Arc::clone(&saved) };
+        let port = RecordingPort {
+            fail_guild: 3,
+            saved: Arc::clone(&saved),
+        };
         let res = reg.flush_dirty_guilds_to_port_like_cpp(&port).await;
-        assert_eq!(res, GuildAchievementFlushSummaryLikeCpp { guilds_flushed: 1, guilds_failed: 1 });
+        assert_eq!(
+            res,
+            GuildAchievementFlushSummaryLikeCpp {
+                guilds_flushed: 1,
+                guilds_failed: 1
+            }
+        );
         assert_eq!(saved.lock().unwrap().len(), 2);
 
         // Guild 2 is now clean; guild 3 remains dirty for retry.
-        assert_eq!(reg.with_guild_state_like_cpp(2, |s| s.to_dirty_persist_rows_like_cpp().1.len()), Some(0));
-        assert_eq!(reg.with_guild_state_like_cpp(3, |s| s.to_dirty_persist_rows_like_cpp().1.len()), Some(1));
+        assert_eq!(
+            reg.with_guild_state_like_cpp(2, |s| s.to_dirty_persist_rows_like_cpp().1.len()),
+            Some(0)
+        );
+        assert_eq!(
+            reg.with_guild_state_like_cpp(3, |s| s.to_dirty_persist_rows_like_cpp().1.len()),
+            Some(1)
+        );
 
         // Exact-incarnation ack keeps a concurrently modified row dirty while clearing an unchanged one.
         reg.with_guild_state_mut_like_cpp(2, 1, |s| {
-            let _ = s.update_guild_criteria_like_cpp(101, CriteriaProgressModeLikeCpp::Set, 1, 10, 1000);
-            let _ = s.update_guild_criteria_like_cpp(102, CriteriaProgressModeLikeCpp::Set, 1, 10, 1000);
+            let _ = s.update_guild_criteria_like_cpp(
+                101,
+                CriteriaProgressModeLikeCpp::Set,
+                1,
+                10,
+                1000,
+            );
+            let _ = s.update_guild_criteria_like_cpp(
+                102,
+                CriteriaProgressModeLikeCpp::Set,
+                1,
+                10,
+                1000,
+            );
             let (e_snap, p_snap) = s.to_dirty_persist_rows_like_cpp();
-            let _ = s.update_guild_criteria_like_cpp(102, CriteriaProgressModeLikeCpp::Set, 2, 10, 1001);
+            let _ = s.update_guild_criteria_like_cpp(
+                102,
+                CriteriaProgressModeLikeCpp::Set,
+                2,
+                10,
+                1001,
+            );
             s.mark_saved_snapshot_like_cpp(&e_snap, &p_snap);
             let (_, still_dirty) = s.to_dirty_persist_rows_like_cpp();
             assert_eq!(still_dirty.len(), 1);

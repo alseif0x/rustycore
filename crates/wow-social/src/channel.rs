@@ -776,7 +776,10 @@ impl ChannelRegistry {
 
         if !new_trimmed.is_empty() {
             for (channel_id, ch_name) in [
-                (builtin_channel_ids::GENERAL, format!("General - {new_trimmed}")),
+                (
+                    builtin_channel_ids::GENERAL,
+                    format!("General - {new_trimmed}"),
+                ),
                 (
                     builtin_channel_ids::LOCAL_DEFENSE,
                     format!("LocalDefense - {new_trimmed}"),
@@ -944,7 +947,10 @@ mod tests {
         assert!(enter_sw.left.is_empty());
         assert_eq!(enter_sw.joined.len(), 3);
         assert_eq!(enter_sw.joined[0].channel_name, "General - Stormwind City");
-        assert_eq!(enter_sw.joined[1].channel_name, "LocalDefense - Stormwind City");
+        assert_eq!(
+            enter_sw.joined[1].channel_name,
+            "LocalDefense - Stormwind City"
+        );
         assert_eq!(enter_sw.joined[2].channel_name, "Trade - City");
 
         // Move to Ironforge (still a city) -> leaves Stormwind General/LocalDefense, keeps Trade - City!

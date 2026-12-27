@@ -436,7 +436,14 @@ fn execute_map_creature_periodic_tick_like_cpp(
                 spell_id: spell_id_u32,
                 is_periodic: true,
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                pkt.to_bytes(),
+            );
         }
         return;
     }
@@ -547,7 +554,14 @@ fn execute_map_creature_periodic_tick_like_cpp(
                 guid: tick.target_guid,
                 health: after_hp as i64,
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, hp_pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                hp_pkt.to_bytes(),
+            );
             let log_pkt = SpellPeriodicAuraLogPkt {
                 target_guid: tick.target_guid,
                 caster_guid: tick.caster_guid,
@@ -563,7 +577,14 @@ fn execute_map_creature_periodic_tick_like_cpp(
                     crit: false,
                 }],
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, log_pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                log_pkt.to_bytes(),
+            );
         }
         aura_types::SPELL_AURA_PERIODIC_HEAL | aura_types::SPELL_AURA_OBS_MOD_HEALTH => {
             let is_obs_pct = tick.aura_type == aura_types::SPELL_AURA_OBS_MOD_HEALTH;
@@ -598,7 +619,14 @@ fn execute_map_creature_periodic_tick_like_cpp(
                 guid: tick.target_guid,
                 health: after_hp as i64,
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, hp_pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                hp_pkt.to_bytes(),
+            );
             let log_pkt = SpellPeriodicAuraLogPkt {
                 target_guid: tick.target_guid,
                 caster_guid: tick.caster_guid,
@@ -614,18 +642,26 @@ fn execute_map_creature_periodic_tick_like_cpp(
                     crit: false,
                 }],
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, log_pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                log_pkt.to_bytes(),
+            );
         }
         aura_types::SPELL_AURA_PERIODIC_ENERGIZE | aura_types::SPELL_AURA_OBS_MOD_POWER => {
             let is_obs_pct = tick.aura_type == aura_types::SPELL_AURA_OBS_MOD_POWER;
             let Some(creature) = map.get_typed_creature_mut(tick.target_guid) else {
                 return;
             };
-            let power_type = if is_obs_pct && tick.misc_value_1 == wow_world_spell::POWER_ALL_LIKE_CPP {
-                display_power_type(creature.unit())
-            } else {
-                power_type_from_i32(tick.misc_value_1)
-            };
+            let power_type =
+                if is_obs_pct && tick.misc_value_1 == wow_world_spell::POWER_ALL_LIKE_CPP {
+                    display_power_type(creature.unit())
+                } else {
+                    power_type_from_i32(tick.misc_value_1)
+                };
             let (cur, max_val) = read_unit_power_and_max(creature.unit(), power_type);
             if max_val <= 0 || (tick.is_permanent && cur >= max_val) {
                 return;
@@ -660,10 +696,18 @@ fn execute_map_creature_periodic_tick_like_cpp(
                     crit: false,
                 }],
             };
-            push_broadcast(broadcasts, map_id, instance_id, origin, &phase, log_pkt.to_bytes());
+            push_broadcast(
+                broadcasts,
+                map_id,
+                instance_id,
+                origin,
+                &phase,
+                log_pkt.to_bytes(),
+            );
         }
         aura_types::SPELL_AURA_PERIODIC_HEALTH_FUNNEL => {
-            let raw_donation = u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count);
+            let raw_donation =
+                u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count);
             if raw_donation == 0 || !tick.caster_guid.is_creature() {
                 return;
             }
@@ -687,13 +731,19 @@ fn execute_map_creature_periodic_tick_like_cpp(
             let Some((donated_hp, caster_after)) = donated else {
                 return;
             };
-            let mult = if tick.amplitude > 0.0 { tick.amplitude } else { 1.0 };
+            let mult = if tick.amplitude > 0.0 {
+                tick.amplitude
+            } else {
+                1.0
+            };
             let heal = ((donated_hp as f32) * mult).max(0.0) as u64;
             if let Some(target) = map.get_typed_creature_mut(tick.target_guid)
                 && heal > 0
             {
                 let prev = target.unit().data().health;
-                let next = prev.saturating_add(heal).min(target.unit().data().max_health);
+                let next = prev
+                    .saturating_add(heal)
+                    .min(target.unit().data().max_health);
                 let overheal = heal.saturating_sub(next.saturating_sub(prev));
                 target.unit_mut().set_health(next);
                 push_broadcast(
@@ -760,7 +810,11 @@ fn execute_map_creature_periodic_tick_like_cpp(
             let Some(drained_amount) = drained else {
                 return;
             };
-            let mult = if tick.amplitude > 0.0 { tick.amplitude } else { 1.0 };
+            let mult = if tick.amplitude > 0.0 {
+                tick.amplitude
+            } else {
+                1.0
+            };
             if tick.aura_type == aura_types::SPELL_AURA_PERIODIC_MANA_LEECH {
                 let gain = ((drained_amount as f32) * mult).max(0.0) as i32;
                 if gain > 0

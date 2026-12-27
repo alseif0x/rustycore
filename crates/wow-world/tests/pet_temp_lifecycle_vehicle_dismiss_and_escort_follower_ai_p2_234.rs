@@ -65,20 +65,51 @@ fn spawn_controlled_pet(
     pos: Position,
 ) {
     let mut pet = Pet::new(owner_guid, PetType::Hunter);
-    pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
-    pet.creature_mut().unit_mut().world_mut().object_mut().set_entry(299);
-    pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(pet_guid);
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(299);
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .set_map(0, 0)
+        .unwrap();
     pet.creature_mut().unit_mut().world_mut().relocate(pos);
-    pet.creature_mut().unit_mut().world_mut().object_mut().add_to_world();
-    pet.creature_mut().unit_mut().set_death_state(DeathState::Alive);
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .add_to_world();
+    pet.creature_mut()
+        .unit_mut()
+        .set_death_state(DeathState::Alive);
     pet.creature_mut().unit_mut().set_max_health(500);
     pet.creature_mut().unit_mut().set_health(500);
-    pet.creature_mut().unit_mut().subsystems_mut().control.owner_guid = Some(owner_guid);
-    pet.creature_mut().unit_mut().subsystems_mut().control.init_charm_info().pet_number = pet_number;
+    pet.creature_mut()
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .owner_guid = Some(owner_guid);
+    pet.creature_mut()
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .init_charm_info()
+        .pet_number = pet_number;
     map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_pet(pet).unwrap())
         .unwrap();
     let owner = map.get_typed_player_mut(owner_guid).unwrap();
-    owner.unit_mut().subsystems_mut().control.set_pet_guid(pet_guid);
+    owner
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .set_pet_guid(pet_guid);
     owner.gameplay_state_mut().pet_guid = Some(pet_guid);
 }
 
@@ -114,8 +145,18 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
         },
     ]);
     let vehs = VehicleStore::from_entries([
-        VehicleEntry { id: 2341, flags: 0, flags_b: 0, seat_ids: [2341, 0, 0, 0, 0, 0, 0, 0] },
-        VehicleEntry { id: 2342, flags: 0, flags_b: 0, seat_ids: [2342, 0, 0, 0, 0, 0, 0, 0] },
+        VehicleEntry {
+            id: 2341,
+            flags: 0,
+            flags_b: 0,
+            seat_ids: [2341, 0, 0, 0, 0, 0, 0, 0],
+        },
+        VehicleEntry {
+            id: 2342,
+            flags: 0,
+            flags_b: 0,
+            seat_ids: [2342, 0, 0, 0, 0, 0, 0, 0],
+        },
     ]);
 
     {
@@ -151,7 +192,10 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         assert!(enter_vehicle_on_map_like_cpp(map, owner_guid, veh_keep_guid, 0, None).is_some());
-        assert!(map.get_typed_pet(pet_guid).is_some(), "KEEP_PET seat must preserve active pet");
+        assert!(
+            map.get_typed_pet(pet_guid).is_some(),
+            "KEEP_PET seat must preserve active pet"
+        );
         assert!(exit_vehicle_on_map_like_cpp(map, owner_guid, None).is_some());
     }
 
@@ -160,7 +204,10 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         assert!(enter_vehicle_on_map_like_cpp(map, owner_guid, veh_drop_guid, 0, None).is_some());
-        assert!(map.get_typed_pet(pet_guid).is_none(), "non-KEEP_PET seat must temp-unsummon pet");
+        assert!(
+            map.get_typed_pet(pet_guid).is_none(),
+            "non-KEEP_PET seat must temp-unsummon pet"
+        );
         assert_eq!(
             map.get_typed_player(owner_guid)
                 .unwrap()
@@ -169,7 +216,10 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
             77
         );
         assert!(exit_vehicle_on_map_like_cpp(map, owner_guid, None).is_some());
-        assert!(map.get_typed_pet(pet_guid).is_some(), "exiting vehicle must resummon pet");
+        assert!(
+            map.get_typed_pet(pet_guid).is_some(),
+            "exiting vehicle must resummon pet"
+        );
     }
 
     // 3. Flying blocks premature resummon; landing resummons at new position with PetSpellsMessage.
@@ -197,10 +247,12 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
             .map_mut()
             .get_typed_player_mut(owner_guid)
             .unwrap();
-        pl.unit_mut().set_movement_flags_like_cpp(MovementFlag::empty());
+        pl.unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::empty());
         pl.unit_mut().world_mut().relocate(landing);
-        let re = resummon_pet_temporary_unsummoned_if_any_on_map_like_cpp(&mut mgr, 0, 0, owner_guid)
-            .expect("landing should resummon pet");
+        let re =
+            resummon_pet_temporary_unsummoned_if_any_on_map_like_cpp(&mut mgr, 0, 0, owner_guid)
+                .expect("landing should resummon pet");
         assert!(re.transitioned);
         assert!(
             re.owner_packets
@@ -226,10 +278,22 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         let pet = map.get_typed_pet_mut(pet_guid).unwrap();
-        pet.creature_mut().unit_mut().world_mut().relocate(Position::new(500.0, 60.0, 5.0, 0.0));
-        pet.creature_mut().unit_mut().add_unit_state(UnitState::POSSESSED.bits());
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(500.0, 60.0, 5.0, 0.0));
+        pet.creature_mut()
+            .unit_mut()
+            .add_unit_state(UnitState::POSSESSED.bits());
     }
-    let _ = tick_live_pets_on_maps_like_cpp(&pet_cat, &canonical, &registry, &|_| None, 200, &mut dirty);
+    let _ = tick_live_pets_on_maps_like_cpp(
+        &pet_cat,
+        &canonical,
+        &registry,
+        &|_| None,
+        200,
+        &mut dirty,
+    );
     assert!(
         canonical
             .lock()
@@ -252,7 +316,14 @@ fn temporary_pet_lifecycle_across_flight_vehicle_seats_and_out_of_visibility_lik
             .unit_mut()
             .clear_unit_state(UnitState::POSSESSED.bits());
     }
-    let _ = tick_live_pets_on_maps_like_cpp(&pet_cat, &canonical, &registry, &|_| None, 200, &mut dirty);
+    let _ = tick_live_pets_on_maps_like_cpp(
+        &pet_cat,
+        &canonical,
+        &registry,
+        &|_| None,
+        200,
+        &mut dirty,
+    );
     assert!(
         canonical
             .lock()
@@ -322,15 +393,27 @@ fn vehicle_ai_5s_idle_dismiss_and_escort_follower_ai_world_ticks_like_cpp() {
         let m = g.find_map_mut(0, 0).unwrap().map_mut();
         assert!(enter_vehicle_on_map_like_cpp(m, driver, veh, 0, None).is_some());
     }
-    assert_eq!(tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 200), 0);
+    assert_eq!(
+        tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 200),
+        0
+    );
     {
         let mut g = shared_veh.lock().unwrap();
         let m = g.find_map_mut(0, 0).unwrap().map_mut();
         assert!(exit_vehicle_on_map_like_cpp(m, driver, None).is_some());
     }
-    assert_eq!(tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 100), 0);
-    assert_eq!(tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 4_999), 0);
-    assert_eq!(tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 1), 1);
+    assert_eq!(
+        tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 100),
+        0
+    );
+    assert_eq!(
+        tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 4_999),
+        0
+    );
+    assert_eq!(
+        tick_vehicle_template_conditions_on_maps_like_cpp(&cat, &shared_veh, &reg, 1),
+        1
+    );
     assert!(
         shared_veh
             .lock()
@@ -353,9 +436,33 @@ fn vehicle_ai_5s_idle_dismiss_and_escort_follower_ai_world_ticks_like_cpp() {
     let attacker = ObjectGuid::create_creature_like_cpp(0, 0, 2348, 234_605);
     add_canonical_test_player_on_map(&sh, p1, Position::xyz(10.0, 10.0, 0.0), 0, 234);
     add_canonical_test_player_on_map(&sh, p2, Position::xyz(12.0, 10.0, 0.0), 0, 234);
-    add_canonical_test_creature_on_map(&sh, escort_npc, 2346, Position::xyz(10.0, 10.0, 0.0), 0, 0, 234);
-    add_canonical_test_creature_on_map(&sh, follow_npc, 2347, Position::xyz(10.0, 10.0, 0.0), 0, 0, 234);
-    add_canonical_test_creature_on_map(&sh, attacker, 2348, Position::xyz(11.0, 10.0, 0.0), 0, 0, 234);
+    add_canonical_test_creature_on_map(
+        &sh,
+        escort_npc,
+        2346,
+        Position::xyz(10.0, 10.0, 0.0),
+        0,
+        0,
+        234,
+    );
+    add_canonical_test_creature_on_map(
+        &sh,
+        follow_npc,
+        2347,
+        Position::xyz(10.0, 10.0, 0.0),
+        0,
+        0,
+        234,
+    );
+    add_canonical_test_creature_on_map(
+        &sh,
+        attacker,
+        2348,
+        Position::xyz(11.0, 10.0, 0.0),
+        0,
+        0,
+        234,
+    );
     {
         let mut g = sh.lock().unwrap();
         let m = g.find_map_mut(0, 234).unwrap().map_mut();
@@ -388,7 +495,11 @@ fn vehicle_ai_5s_idle_dismiss_and_escort_follower_ai_world_ticks_like_cpp() {
     assert!(escort.start(
         p1,
         234_01,
-        vec![EscortWaypointLikeCpp { id: 1, position: Position::xyz(40.0, 10.0, 0.0), wait_time_ms: 0 }],
+        vec![EscortWaypointLikeCpp {
+            id: 1,
+            position: Position::xyz(40.0, 10.0, 0.0),
+            wait_time_ms: 0
+        }],
         true,
     ));
     register_escort_ai_like_cpp(0, 234, escort_npc, escort);
@@ -399,15 +510,29 @@ fn vehicle_ai_5s_idle_dismiss_and_escort_follower_ai_world_ticks_like_cpp() {
 
     // Tick 1: escort moves toward waypoint; follower assists when owner attacked.
     let evs1 = tick_escort_and_follower_creatures_on_map_like_cpp(&sh, 0, 234, 500);
-    assert!(evs1.iter().any(|e| opcode_of(&e.packet_bytes) == ServerOpcodes::OnMonsterMove as u16));
-    assert_eq!(notify_follower_owner_attacked_by_like_cpp(&sh, p1, attacker), 1);
+    assert!(
+        evs1.iter()
+            .any(|e| opcode_of(&e.packet_bytes) == ServerOpcodes::OnMonsterMove as u16)
+    );
+    assert_eq!(
+        notify_follower_owner_attacked_by_like_cpp(&sh, p1, attacker),
+        1
+    );
 
     // Move group beyond 100y -> escort fails quest for BOTH group members and despawns; follower death fails quest 234_02.
     {
         let mut g = sh.lock().unwrap();
         let m = g.find_map_mut(0, 234).unwrap().map_mut();
-        m.get_typed_player_mut(p1).unwrap().unit_mut().world_mut().relocate(Position::xyz(250.0, 10.0, 0.0));
-        m.get_typed_player_mut(p2).unwrap().unit_mut().world_mut().relocate(Position::xyz(255.0, 10.0, 0.0));
+        m.get_typed_player_mut(p1)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::xyz(250.0, 10.0, 0.0));
+        m.get_typed_player_mut(p2)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::xyz(255.0, 10.0, 0.0));
     }
     let evs2 = tick_escort_and_follower_creatures_on_map_like_cpp(&sh, 0, 234, 500);
     assert!(
@@ -418,14 +543,27 @@ fn vehicle_ai_5s_idle_dismiss_and_escort_follower_ai_world_ticks_like_cpp() {
         "escort far-fail must emit SMSG_QUEST_UPDATE_FAILED to both group members"
     );
     let die_evs = notify_escort_or_follower_just_died_like_cpp(&sh, follow_npc);
-    assert!(die_evs.iter().any(|e| opcode_of(&e.packet_bytes) == ServerOpcodes::QuestUpdateFailed as u16));
+    assert!(
+        die_evs
+            .iter()
+            .any(|e| opcode_of(&e.packet_bytes) == ServerOpcodes::QuestUpdateFailed as u16)
+    );
 
     let g = sh.lock().unwrap();
     let m = g.find_map(0, 234).unwrap().map();
-    assert!(m.get_typed_creature(escort_npc).is_none(), "far escort NPC must despawn");
+    assert!(
+        m.get_typed_creature(escort_npc).is_none(),
+        "far escort NPC must despawn"
+    );
     for pg in [p1, p2] {
         let q = &m.get_typed_player(pg).unwrap().gameplay_state().quests;
-        assert_eq!(q.status_like_cpp(234_01).unwrap().status, QUEST_STATUS_FAILED_LIKE_CPP);
-        assert_eq!(q.status_like_cpp(234_02).unwrap().status, QUEST_STATUS_FAILED_LIKE_CPP);
+        assert_eq!(
+            q.status_like_cpp(234_01).unwrap().status,
+            QUEST_STATUS_FAILED_LIKE_CPP
+        );
+        assert_eq!(
+            q.status_like_cpp(234_02).unwrap().status,
+            QUEST_STATUS_FAILED_LIKE_CPP
+        );
     }
 }

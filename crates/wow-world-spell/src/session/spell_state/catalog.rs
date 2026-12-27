@@ -21,9 +21,9 @@ impl crate::SessionSpellState {
             }
             let charges = history.charges.get_mut(&category_id)?;
             charges.pop_back()?;
-            let now_ms = charges
-                .front()
-                .map_or(0, |front| charge_clock_now_ms_like_cpp(front.recharge_end_ms));
+            let now_ms = charges.front().map_or(0, |front| {
+                charge_clock_now_ms_like_cpp(front.recharge_end_ms)
+            });
             let snapshot = history.charge_packet_snapshot_like_cpp(category_id, now_ms);
             if history
                 .charges

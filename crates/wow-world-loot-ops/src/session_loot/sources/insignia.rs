@@ -53,11 +53,8 @@ pub async fn deliver_insignia_corpse_loot_like_cpp<H: LootSessionHostLikeCpp>(
     }
 
     let roll = wow_core::urand_like_cpp(50, 150);
-    let coins = insignia_loot_gold_like_cpp(
-        victim_level,
-        roll,
-        host.loot_drop_rates_like_cpp().money,
-    );
+    let coins =
+        insignia_loot_gold_like_cpp(victim_level, roll, host.loot_drop_rates_like_cpp().money);
 
     let mut items = if map_id == MAP_ALTERAC_VALLEY_LIKE_CPP || zone_id == AREA_WINTERGRASP_LIKE_CPP
     {

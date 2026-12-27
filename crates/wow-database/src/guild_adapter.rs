@@ -34,20 +34,17 @@ use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const LOAD_GUILDS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), name, CAST(leaderguid AS UNSIGNED), \
+const LOAD_GUILDS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), name, CAST(leaderguid AS UNSIGNED), \
      CAST(EmblemStyle AS SIGNED), CAST(EmblemColor AS SIGNED), CAST(BorderStyle AS SIGNED), \
      CAST(BorderColor AS SIGNED), CAST(BackgroundColor AS SIGNED), info, motd, \
      CAST(createdate AS UNSIGNED), CAST(BankMoney AS UNSIGNED) \
      FROM guild ORDER BY guildid ASC";
 
-const LOAD_GUILD_RANKS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), CAST(rid AS UNSIGNED), CAST(RankOrder AS UNSIGNED), \
+const LOAD_GUILD_RANKS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), CAST(rid AS UNSIGNED), CAST(RankOrder AS UNSIGNED), \
      rname, CAST(rights AS UNSIGNED), CAST(BankMoneyPerDay AS UNSIGNED) \
      FROM guild_rank ORDER BY guildid ASC, RankOrder ASC, rid ASC";
 
-const LOAD_GUILD_MEMBERS_SQL: &str =
-    "SELECT CAST(gm.guildid AS UNSIGNED), CAST(gm.guid AS UNSIGNED), CAST(gm.`rank` AS UNSIGNED), \
+const LOAD_GUILD_MEMBERS_SQL: &str = "SELECT CAST(gm.guildid AS UNSIGNED), CAST(gm.guid AS UNSIGNED), CAST(gm.`rank` AS UNSIGNED), \
      gm.pnote, gm.offnote, COALESCE(c.name, ''), CAST(COALESCE(c.level, 1) AS UNSIGNED), \
      CAST(COALESCE(c.race, 1) AS UNSIGNED), CAST(COALESCE(c.class, 1) AS UNSIGNED), \
      CAST(COALESCE(c.gender, 0) AS UNSIGNED), CAST(COALESCE(c.zone, 0) AS UNSIGNED), \
@@ -56,38 +53,32 @@ const LOAD_GUILD_MEMBERS_SQL: &str =
      LEFT JOIN characters c ON c.guid = gm.guid \
      ORDER BY gm.guildid ASC, gm.guid ASC";
 
-const LOAD_GUILD_BANK_RIGHTS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), CAST(TabId AS UNSIGNED), CAST(rid AS UNSIGNED), \
+const LOAD_GUILD_BANK_RIGHTS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), CAST(TabId AS UNSIGNED), CAST(rid AS UNSIGNED), \
      CAST(gbright AS SIGNED), CAST(SlotPerDay AS SIGNED) \
      FROM guild_bank_right ORDER BY guildid ASC, TabId ASC, rid ASC";
 
-const LOAD_GUILD_EVENTLOGS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), CAST(LogGuid AS UNSIGNED), CAST(EventType AS UNSIGNED), \
+const LOAD_GUILD_EVENTLOGS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), CAST(LogGuid AS UNSIGNED), CAST(EventType AS UNSIGNED), \
      CAST(PlayerGuid1 AS UNSIGNED), CAST(PlayerGuid2 AS UNSIGNED), CAST(NewRank AS UNSIGNED), \
      CAST(TimeStamp AS UNSIGNED) \
      FROM guild_eventlog ORDER BY guildid ASC, TimeStamp ASC, LogGuid ASC";
 
-const LOAD_GUILD_BANK_TABS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), CAST(TabId AS UNSIGNED), TabName, TabIcon, \
+const LOAD_GUILD_BANK_TABS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), CAST(TabId AS UNSIGNED), TabName, TabIcon, \
      COALESCE(TabText, '') \
      FROM guild_bank_tab ORDER BY guildid ASC, TabId ASC";
 
-const LOAD_GUILD_BANK_ITEMS_SQL: &str =
-    "SELECT CAST(gbi.guildid AS UNSIGNED), CAST(gbi.TabId AS UNSIGNED), CAST(gbi.SlotId AS UNSIGNED), \
+const LOAD_GUILD_BANK_ITEMS_SQL: &str = "SELECT CAST(gbi.guildid AS UNSIGNED), CAST(gbi.TabId AS UNSIGNED), CAST(gbi.SlotId AS UNSIGNED), \
      CAST(gbi.item_guid AS UNSIGNED), CAST(COALESCE(ii.itemEntry, 0) AS UNSIGNED), \
      CAST(COALESCE(ii.count, 1) AS UNSIGNED) \
      FROM guild_bank_item gbi \
      LEFT JOIN item_instance ii ON ii.guid = gbi.item_guid \
      ORDER BY gbi.guildid ASC, gbi.TabId ASC, gbi.SlotId ASC";
 
-const LOAD_GUILD_BANK_EVENTLOGS_SQL: &str =
-    "SELECT CAST(guildid AS UNSIGNED), CAST(LogGuid AS UNSIGNED), CAST(TabId AS UNSIGNED), \
+const LOAD_GUILD_BANK_EVENTLOGS_SQL: &str = "SELECT CAST(guildid AS UNSIGNED), CAST(LogGuid AS UNSIGNED), CAST(TabId AS UNSIGNED), \
      CAST(EventType AS UNSIGNED), CAST(PlayerGuid AS UNSIGNED), CAST(ItemOrMoney AS UNSIGNED), \
      CAST(ItemStackCount AS UNSIGNED), CAST(DestTabId AS UNSIGNED), CAST(TimeStamp AS UNSIGNED) \
      FROM guild_bank_eventlog ORDER BY guildid ASC, TabId ASC, TimeStamp ASC, LogGuid ASC";
 
-const LOAD_GUILD_MEMBER_WITHDRAW_SQL: &str =
-    "SELECT CAST(guid AS UNSIGNED), CAST(tab0 AS UNSIGNED), CAST(tab1 AS UNSIGNED), \
+const LOAD_GUILD_MEMBER_WITHDRAW_SQL: &str = "SELECT CAST(guid AS UNSIGNED), CAST(tab0 AS UNSIGNED), CAST(tab1 AS UNSIGNED), \
      CAST(tab2 AS UNSIGNED), CAST(tab3 AS UNSIGNED), CAST(tab4 AS UNSIGNED), \
      CAST(tab5 AS UNSIGNED), CAST(tab6 AS UNSIGNED), CAST(tab7 AS UNSIGNED), \
      CAST(money AS UNSIGNED) \
@@ -460,13 +451,25 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         Box::pin(async move {
             let stmts = vec![
-                stmt(CharStatements::DEL_GUILD_MEMBERS, |s| s.set_u64(0, guild_id)),
+                stmt(CharStatements::DEL_GUILD_MEMBERS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
                 stmt(CharStatements::DEL_GUILD_RANKS, |s| s.set_u64(0, guild_id)),
-                stmt(CharStatements::DEL_GUILD_BANK_RIGHTS, |s| s.set_u64(0, guild_id)),
-                stmt(CharStatements::DEL_GUILD_BANK_TABS, |s| s.set_u64(0, guild_id)),
-                stmt(CharStatements::DEL_GUILD_BANK_ITEMS, |s| s.set_u64(0, guild_id)),
-                stmt(CharStatements::DEL_GUILD_EVENTLOGS, |s| s.set_u64(0, guild_id)),
-                stmt(CharStatements::DEL_GUILD_BANK_EVENTLOGS, |s| s.set_u64(0, guild_id)),
+                stmt(CharStatements::DEL_GUILD_BANK_RIGHTS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
+                stmt(CharStatements::DEL_GUILD_BANK_TABS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
+                stmt(CharStatements::DEL_GUILD_BANK_ITEMS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
+                stmt(CharStatements::DEL_GUILD_EVENTLOGS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
+                stmt(CharStatements::DEL_GUILD_BANK_EVENTLOGS, |s| {
+                    s.set_u64(0, guild_id)
+                }),
                 stmt(CharStatements::DEL_GUILD, |s| s.set_u64(0, guild_id)),
             ];
             self.commit_statements(stmts).await
@@ -837,42 +840,50 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
         &self,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         Box::pin(async move {
-            self.commit_statements(vec![stmt(CharStatements::DEL_GUILD_MEMBER_WITHDRAW, |_| {})])
-                .await
+            self.commit_statements(vec![stmt(
+                CharStatements::DEL_GUILD_MEMBER_WITHDRAW,
+                |_| {},
+            )])
+            .await
         })
     }
 
     fn load_all_petitions_like_cpp(
         &self,
     ) -> PersistenceFutureLikeCpp<'_, Result<LoadedPetitionSnapshotLikeCpp, String>> {
-        Box::pin(crate::guild_petition_adapter::load_all_petitions_like_cpp(self))
+        Box::pin(crate::guild_petition_adapter::load_all_petitions_like_cpp(
+            self,
+        ))
     }
 
     fn buy_guild_petition_like_cpp(
         &self,
         request: BuyGuildPetitionPersistRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::buy_guild_petition_like_cpp(self, request))
+        Box::pin(crate::guild_petition_adapter::buy_guild_petition_like_cpp(
+            self, request,
+        ))
     }
 
     fn delete_petition_by_guid_like_cpp(
         &self,
         petition_guid_low: u64,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::delete_petition_by_guid_like_cpp(
-            self,
-            petition_guid_low,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::delete_petition_by_guid_like_cpp(
+                self,
+                petition_guid_low,
+            ),
+        )
     }
 
     fn delete_petitions_by_owner_like_cpp(
         &self,
         owner_guid_low: u64,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::delete_petitions_by_owner_like_cpp(
-            self,
-            owner_guid_low,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::delete_petitions_by_owner_like_cpp(self, owner_guid_low),
+        )
     }
 
     fn insert_petition_signature_like_cpp(
@@ -882,23 +893,27 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
         signer_guid_low: u64,
         signer_account_id: u32,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::insert_petition_signature_like_cpp(
-            self,
-            owner_guid_low,
-            petition_guid_low,
-            signer_guid_low,
-            signer_account_id,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::insert_petition_signature_like_cpp(
+                self,
+                owner_guid_low,
+                petition_guid_low,
+                signer_guid_low,
+                signer_account_id,
+            ),
+        )
     }
 
     fn delete_signatures_by_signer_like_cpp(
         &self,
         signer_guid_low: u64,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::delete_signatures_by_signer_like_cpp(
-            self,
-            signer_guid_low,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::delete_signatures_by_signer_like_cpp(
+                self,
+                signer_guid_low,
+            ),
+        )
     }
 
     fn update_petition_name_like_cpp(
@@ -906,30 +921,28 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
         petition_guid_low: u64,
         new_name: String,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::update_petition_name_like_cpp(
-            self,
-            petition_guid_low,
-            new_name,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::update_petition_name_like_cpp(
+                self,
+                petition_guid_low,
+                new_name,
+            ),
+        )
     }
 
     fn turn_in_guild_petition_like_cpp(
         &self,
         request: TurnInGuildPetitionPersistRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::turn_in_guild_petition_like_cpp(
-            self,
-            request,
-        ))
+        Box::pin(crate::guild_petition_adapter::turn_in_guild_petition_like_cpp(self, request))
     }
 
     fn save_guild_emblem_with_money_like_cpp(
         &self,
         request: SaveGuildEmblemPersistRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        Box::pin(crate::guild_petition_adapter::save_guild_emblem_with_money_like_cpp(
-            self,
-            request,
-        ))
+        Box::pin(
+            crate::guild_petition_adapter::save_guild_emblem_with_money_like_cpp(self, request),
+        )
     }
 }

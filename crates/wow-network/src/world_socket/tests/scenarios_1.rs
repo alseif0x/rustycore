@@ -618,7 +618,10 @@ async fn handle_auth_session_sends_auth_response_error_for_banned_and_ip_locked_
             "{label}: expected SMSG_AUTH_RESPONSE"
         );
         let result_code = u32::from_le_bytes([payload[0], payload[1], payload[2], payload[3]]);
-        assert_eq!(result_code, expected_code, "{label}: wrong AuthResponse result");
+        assert_eq!(
+            result_code, expected_code,
+            "{label}: wrong AuthResponse result"
+        );
         assert_eq!(payload[4], 0, "{label}: no success/wait bits expected");
     }
 }

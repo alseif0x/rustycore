@@ -212,8 +212,13 @@ pub async fn arm_auto_repeat_spell_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .with_state(SpellState::Idle),
         );
     });
-    tick_auto_repeat_spell_with_diff_like_cpp(host, 0, item_guid_generator, creature_spawn_catalogs)
-        .await;
+    tick_auto_repeat_spell_with_diff_like_cpp(
+        host,
+        0,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
     Ok(())
 }
 
@@ -408,47 +413,47 @@ pub async fn tick_auto_repeat_spell_with_diff_like_cpp<H: SpellExecutionHostLike
     }
 
     // C++ `Unit.cpp:2915-2924`: ranged CheckCast (items/ammo, range with GetRangedModRange, LOS).
-    let fail_reason = match check_ranged_weapon_and_ammo_like_cpp(host, repeat.spell_id, difficulty_id)
-    {
-        Err(reason) => Some(reason),
-        Ok(()) => {
-            if !los_ok {
-                Some(SpellCastResult::LineOfSight)
-            } else if let Some(d) = dist {
-                let (min_r, max_r) = {
-                    let hub = host.hub_ref();
-                    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-                    let range_idx = hub
-                        .catalogs
-                        .spell_store()
-                        .and_then(|s| {
-                            s.range_index_for_difficulty_like_cpp(
-                                repeat.spell_id,
-                                difficulty_id,
-                                difficulties,
-                            )
-                        })
-                        .unwrap_or(0);
-                    hub.catalogs
-                        .spell_catalogs
-                        .spell_range_store
-                        .as_deref()
-                        .and_then(|rs| rs.get(u32::from(range_idx)))
-                        .map_or((0.0_f32, 35.0_f32), |r| (r.range_min[0], r.range_max[0]))
-                };
-                let effective_max = max_r * ranged_mod_range_multiplier_like_cpp(host);
-                if effective_max > 0.0 && d > effective_max {
-                    Some(SpellCastResult::OutOfRange)
-                } else if min_r > 0.0 && d < min_r {
-                    Some(SpellCastResult::OutOfRange)
+    let fail_reason =
+        match check_ranged_weapon_and_ammo_like_cpp(host, repeat.spell_id, difficulty_id) {
+            Err(reason) => Some(reason),
+            Ok(()) => {
+                if !los_ok {
+                    Some(SpellCastResult::LineOfSight)
+                } else if let Some(d) = dist {
+                    let (min_r, max_r) = {
+                        let hub = host.hub_ref();
+                        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+                        let range_idx = hub
+                            .catalogs
+                            .spell_store()
+                            .and_then(|s| {
+                                s.range_index_for_difficulty_like_cpp(
+                                    repeat.spell_id,
+                                    difficulty_id,
+                                    difficulties,
+                                )
+                            })
+                            .unwrap_or(0);
+                        hub.catalogs
+                            .spell_catalogs
+                            .spell_range_store
+                            .as_deref()
+                            .and_then(|rs| rs.get(u32::from(range_idx)))
+                            .map_or((0.0_f32, 35.0_f32), |r| (r.range_min[0], r.range_max[0]))
+                    };
+                    let effective_max = max_r * ranged_mod_range_multiplier_like_cpp(host);
+                    if effective_max > 0.0 && d > effective_max {
+                        Some(SpellCastResult::OutOfRange)
+                    } else if min_r > 0.0 && d < min_r {
+                        Some(SpellCastResult::OutOfRange)
+                    } else {
+                        None
+                    }
                 } else {
-                    None
+                    Some(SpellCastResult::BadTargets)
                 }
-            } else {
-                Some(SpellCastResult::BadTargets)
             }
-        }
-    };
+        };
 
     if let Some(reason) = fail_reason {
         if !is_auto_shot {

@@ -26,21 +26,22 @@ use std::sync::{Arc, Mutex};
 use wow_constants::{DeathState, PowerType, ServerOpcodes, SpellState, UnitState};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
-use wow_data::spell::spell_effect_types::{SPELL_EFFECT_INTERRUPT_CAST, SPELL_EFFECT_SCHOOL_DAMAGE};
+use wow_data::spell::spell_effect_types::{
+    SPELL_EFFECT_INTERRUPT_CAST, SPELL_EFFECT_SCHOOL_DAMAGE,
+};
 use wow_data::{
     DifficultyStore, DisableMgrLikeCpp, MapEntry, MapStore, SpellCooldownsEntry,
     SpellCooldownsStore, SpellDurationEntry, SpellDurationStore, SpellEffectInfo,
     SpellHitMetadataLikeCpp, SpellInfo, SpellMiscEntry, SpellMiscStore, SpellPowerCostInfoLikeCpp,
-    SpellStore, SpellTargetRestrictionsEntry, SpellTargetRestrictionsStore,
-    SpellXSpellVisualEntry, SpellXSpellVisualStore,
+    SpellStore, SpellTargetRestrictionsEntry, SpellTargetRestrictionsStore, SpellXSpellVisualEntry,
+    SpellXSpellVisualStore,
 };
 use wow_entities::{Creature, CurrentSpellSlot, MapObjectRecord, Player, SpellCastMetadata};
 use wow_map::MapManager;
-use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
 use wow_packet::WorldPacket;
+use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
 use wow_world::session::WorldSession;
 use wow_world::session::registry::build_dispatch_table;
-use wow_world_spell::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp;
 use wow_world_core::runtime_plan::RecipientRule;
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -58,6 +59,7 @@ use wow_world_creature::canonical_creatures::all_canonical_creatures_selection_l
 use wow_world_creature::run_creature_spell_phase_on_manager_like_cpp;
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 use wow_world_entities::creature_aggro_contracts::CreatureSpellTickOutcomeLikeCpp;
+use wow_world_spell::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp;
 use wow_world_test_support::creature_ai::creature_ai_spell_test_config_like_cpp;
 
 const SPELL_ATTR0_IS_ABILITY: u32 = 0x0000_0010;
@@ -128,7 +130,8 @@ fn build_config(
     range_max: f32,
 ) -> CreatureAggroConfigLikeCpp {
     let primary_id = primary_spell.spell_id as u32;
-    let mut config = creature_ai_spell_test_config_like_cpp(primary_spell.clone(), false, range_max);
+    let mut config =
+        creature_ai_spell_test_config_like_cpp(primary_spell.clone(), false, range_max);
     let mut spell_store = SpellStore::new();
     let mut misc_entries = Vec::new();
     let mut visual_entries = Vec::new();
@@ -271,15 +274,8 @@ fn spawn_combat_pair(
     mana: i32,
 ) -> (MapManager, ObjectGuid, ObjectGuid, wow_map::PlayerHandle) {
     let mut manager = MapManager::new(300_000, 10);
-    let creature_guid = ObjectGuid::create_world_object(
-        HighGuid::Creature,
-        0,
-        1,
-        0,
-        0,
-        91_800,
-        creature_counter,
-    );
+    let creature_guid =
+        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 91_800, creature_counter);
     let victim_guid = ObjectGuid::create_player(1, player_counter);
     let _ = manager.create_world_map(0, 0);
 
@@ -387,7 +383,13 @@ fn creature_noninstant_cast_start_hold_complete_and_cooldown_power_parity_like_c
     const SPELL_ID: i32 = 72_180;
     let mut attrs = [0_u32; 15];
     attrs[0] = SPELL_ATTR0_IS_ABILITY; // non-passive AICOND_AGGRO via permanent duration_index
-    let config = build_config(damage_spell(SPELL_ID, 1_500, 150), Vec::new(), attrs, 8_000, 30.0);
+    let config = build_config(
+        damage_spell(SPELL_ID, 1_500, 150),
+        Vec::new(),
+        attrs,
+        8_000,
+        30.0,
+    );
     let (mut manager, creature_guid, _victim_guid, _) =
         spawn_combat_pair(1, 101, "CombatAI", &[SPELL_ID as u32], 1_000);
 
@@ -475,7 +477,10 @@ fn creature_noninstant_cast_start_hold_complete_and_cooldown_power_parity_like_c
     } else {
         vec![ServerOpcodes::SpellGo as u16]
     };
-    assert_eq!(opcodes, expected, "unexpected completed non-instant cast packets");
+    assert_eq!(
+        opcodes, expected,
+        "unexpected completed non-instant cast packets"
+    );
     let go_cast_id = extract_cast_id_from_spell_packet(&tick3.plan.events[0].packet_bytes);
     assert_eq!(
         go_cast_id, start_cast_id,
@@ -510,7 +515,13 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
     // locks school, drains SMSG_SPELL_FAILURE + SMSG_SPELL_FAILED_OTHER, blocks re-cast during lockout!
     let mut aggro_attrs = [0_u32; 15];
     aggro_attrs[0] = SPELL_ATTR0_IS_ABILITY;
-    let config = build_config(damage_spell(SPELL_CAST, 1_500, 200), Vec::new(), aggro_attrs, 0, 30.0);
+    let config = build_config(
+        damage_spell(SPELL_CAST, 1_500, 200),
+        Vec::new(),
+        aggro_attrs,
+        0,
+        30.0,
+    );
     let (manager_raw, creature_guid, victim_guid, handle) =
         spawn_combat_pair(10, 110, "TurretAI", &[SPELL_CAST as u32], 1_000);
     let manager = Arc::new(Mutex::new(manager_raw));
@@ -518,7 +529,10 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
     {
         let mut mgr = manager.lock().unwrap();
         let start_out = run_spell_tick(&mut mgr, &config);
-        assert_eq!(event_opcodes(&start_out), vec![ServerOpcodes::SpellStart as u16]);
+        assert_eq!(
+            event_opcodes(&start_out),
+            vec![ServerOpcodes::SpellStart as u16]
+        );
         assert!(
             mgr.find_map(0, 0)
                 .unwrap()
@@ -668,7 +682,9 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
 
     let mut saw_interrupt_log = false;
     while let Ok(raw) = send_rx.try_recv() {
-        if raw.len() >= 2 && u16::from_le_bytes([raw[0], raw[1]]) == ServerOpcodes::SpellInterruptLog as u16 {
+        if raw.len() >= 2
+            && u16::from_le_bytes([raw[0], raw[1]]) == ServerOpcodes::SpellInterruptLog as u16
+        {
             saw_interrupt_log = true;
         }
     }
@@ -724,7 +740,10 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
         let (mut mgr, c_guid, v_guid, _) =
             spawn_combat_pair(11, 111, "CombatAI", &[SPELL_CAST as u32], 1_000);
         let start = run_spell_tick(&mut mgr, &config);
-        assert_eq!(event_opcodes(&start), vec![ServerOpcodes::SpellStart as u16]);
+        assert_eq!(
+            event_opcodes(&start),
+            vec![ServerOpcodes::SpellStart as u16]
+        );
         mgr.find_map_mut(0, 0)
             .unwrap()
             .map_mut()
@@ -760,10 +779,18 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
 
     // 3. Death and evade/schedule-reset mid-cast both clear UnitState::CASTING & emit cancel packets.
     for is_death in [true, false] {
-        let (mut mgr, c_guid, _, _) =
-            spawn_combat_pair(12 + i64::from(is_death), 112 + i64::from(is_death), "CombatAI", &[SPELL_CAST as u32], 1_000);
+        let (mut mgr, c_guid, _, _) = spawn_combat_pair(
+            12 + i64::from(is_death),
+            112 + i64::from(is_death),
+            "CombatAI",
+            &[SPELL_CAST as u32],
+            1_000,
+        );
         let start = run_spell_tick(&mut mgr, &config);
-        assert_eq!(event_opcodes(&start), vec![ServerOpcodes::SpellStart as u16]);
+        assert_eq!(
+            event_opcodes(&start),
+            vec![ServerOpcodes::SpellStart as u16]
+        );
         mgr.find_map_mut(0, 0)
             .unwrap()
             .map_mut()
@@ -837,7 +864,13 @@ async fn creature_noninstant_cast_interrupt_evade_death_range_and_attrs_like_cpp
         let mut chan_attrs = [0_u32; 15];
         chan_attrs[0] = SPELL_ATTR0_IS_ABILITY;
         chan_attrs[1] = SPELL_ATTR1_IS_CHANNELLED;
-        let chan_cfg = build_config(damage_spell(SPELL_CHANNEL, 2_000, 0), Vec::new(), chan_attrs, 0, 30.0);
+        let chan_cfg = build_config(
+            damage_spell(SPELL_CHANNEL, 2_000, 0),
+            Vec::new(),
+            chan_attrs,
+            0,
+            30.0,
+        );
         let (mut mgr, _, _, _) =
             spawn_combat_pair(16, 116, "CombatAI", &[SPELL_CHANNEL as u32], 500);
         let out = run_spell_tick(&mut mgr, &chan_cfg);
@@ -857,19 +890,20 @@ fn creature_spell_target_restrictions_full_flags_disjunction_and_passenger_parit
 
     let make_cfg = |targets: i32| {
         let mut cfg = build_config(damage_spell(SPELL_ID, 0, 0), Vec::new(), attrs, 0, 30.0);
-        cfg.spell_target_restrictions_store = Some(Arc::new(
-            SpellTargetRestrictionsStore::from_entries([SpellTargetRestrictionsEntry {
-                id: 1,
-                difficulty_id: 0,
-                cone_degrees: 0.0,
-                max_targets: 0,
-                max_target_level: 0,
-                target_creature_type: 0,
-                targets,
-                width: 0.0,
-                spell_id: SPELL_ID as u32,
-            }]),
-        ));
+        cfg.spell_target_restrictions_store =
+            Some(Arc::new(SpellTargetRestrictionsStore::from_entries([
+                SpellTargetRestrictionsEntry {
+                    id: 1,
+                    difficulty_id: 0,
+                    cone_degrees: 0.0,
+                    max_targets: 0,
+                    max_target_level: 0,
+                    target_creature_type: 0,
+                    targets,
+                    width: 0.0,
+                    spell_id: SPELL_ID as u32,
+                },
+            ])));
         cfg
     };
 
@@ -902,8 +936,14 @@ fn creature_spell_target_restrictions_full_flags_disjunction_and_passenger_parit
             500,
         );
         let out = run_spell_tick(&mut mgr, &cfg);
-        assert_eq!(out.spell_effects_unrepresented, 0, "{label} must not be unrepresented");
-        assert_eq!(out.canonical_cast_target_rejections, 1, "{label} must reject target live");
+        assert_eq!(
+            out.spell_effects_unrepresented, 0,
+            "{label} must not be unrepresented"
+        );
+        assert_eq!(
+            out.canonical_cast_target_rejections, 1,
+            "{label} must reject target live"
+        );
         assert_eq!(out.casts_ready, 0);
     }
 
@@ -912,7 +952,10 @@ fn creature_spell_target_restrictions_full_flags_disjunction_and_passenger_parit
         ("UNIT", TARGET_FLAG_UNIT),
         ("UNIT_ENEMY", TARGET_FLAG_UNIT_ENEMY),
         ("UNIT_DEAD (part of UNIT_MASK)", TARGET_FLAG_UNIT_DEAD),
-        ("UNIT_ENEMY | UNIT_ALLY", TARGET_FLAG_UNIT_ENEMY | TARGET_FLAG_UNIT_ALLY),
+        (
+            "UNIT_ENEMY | UNIT_ALLY",
+            TARGET_FLAG_UNIT_ENEMY | TARGET_FLAG_UNIT_ALLY,
+        ),
         (
             "UNIT_ENEMY | UNIT_PARTY | UNIT_RAID",
             TARGET_FLAG_UNIT_ENEMY | TARGET_FLAG_UNIT_PARTY | TARGET_FLAG_UNIT_RAID,
@@ -937,8 +980,14 @@ fn creature_spell_target_restrictions_full_flags_disjunction_and_passenger_parit
             500,
         );
         let out = run_spell_tick(&mut mgr, &cfg);
-        assert_eq!(out.spell_effects_unrepresented, 0, "{label} must not be unrepresented");
-        assert_eq!(out.canonical_cast_target_rejections, 0, "{label} must NOT reject target");
+        assert_eq!(
+            out.spell_effects_unrepresented, 0,
+            "{label} must not be unrepresented"
+        );
+        assert_eq!(
+            out.canonical_cast_target_rejections, 0,
+            "{label} must NOT reject target"
+        );
         assert_eq!(out.casts_ready, 1, "{label} must execute live cast");
     }
 
@@ -983,8 +1032,13 @@ fn creature_spell_target_restrictions_full_flags_disjunction_and_passenger_parit
             cfg.evaluate_creature_target_restrictions_like_cpp(SPELL_ID as u32, 0, 1, 0, false),
             CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented
         );
-        let (mut mgr, _, _, _) =
-            spawn_combat_pair(80 + idx as i64, 180 + idx as i64, "CombatAI", &[SPELL_ID as u32], 500);
+        let (mut mgr, _, _, _) = spawn_combat_pair(
+            80 + idx as i64,
+            180 + idx as i64,
+            "CombatAI",
+            &[SPELL_ID as u32],
+            500,
+        );
         let out = run_spell_tick(&mut mgr, &cfg);
         assert_eq!(out.spell_effects_unrepresented, 1);
         assert_eq!(out.casts_ready, 0);

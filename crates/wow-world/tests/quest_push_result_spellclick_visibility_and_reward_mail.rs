@@ -23,6 +23,7 @@ use wow_constants::mail::{mail_check_mask, mail_message_type};
 use wow_constants::{ClientOpcodes, DeathState, InventoryType, ItemClass, ServerOpcodes};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
+use wow_data::ConditionEntriesByTypeStore;
 use wow_data::item::{ItemRecord, ItemSparseTemplateEntry, ItemStatsStore, ItemStore};
 use wow_data::quest::{
     QUEST_ITEM_DROP_COUNT, QUEST_REWARD_CHOICES_COUNT, QUEST_REWARD_CURRENCY_COUNT,
@@ -34,7 +35,6 @@ use wow_data::spell_click::{
     SPELL_CLICK_USER_PARTY_LIKE_CPP, SPELL_CLICK_USER_RAID_LIKE_CPP,
     UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
-use wow_data::ConditionEntriesByTypeStore;
 use wow_entities::{Creature, MapObjectRecord, Player, PlayerGroupState};
 use wow_loot::{LootStore, LootStoreItem, LootStoreKind, LootStores, LootTemplateRow};
 use wow_map::{MapKey, MapManager};
@@ -139,7 +139,11 @@ fn build_session_with_player(
 
     let pos = Position::new(10.0, 0.0, 0.0, 0.0);
     let mut player = Player::new(Some(player_guid.counter() as u64), false);
-    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(player_guid);
     player.unit_mut().set_race(1);
     player.unit_mut().set_class(1);
     player.unit_mut().set_level(80);
@@ -238,7 +242,11 @@ fn spawn_spellclick_summon(
     let guid = ObjectGuid::create_creature_like_cpp(1, map_id, entry, counter);
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature
         .unit_mut()
         .world_mut()
@@ -470,7 +478,13 @@ async fn quest_push_result_delivers_smsg_to_online_sharer_on_realm_socket_like_c
     pkt.write_packed_guid(&sharer_guid);
     pkt.write_uint32(9101);
     pkt.write_uint8(QUEST_PUSH_REASON_ACCEPTED);
-    dispatch(&mut receiver, &catalogs, ClientOpcodes::QuestPushResult, pkt).await;
+    dispatch(
+        &mut receiver,
+        &catalogs,
+        ClientOpcodes::QuestPushResult,
+        pkt,
+    )
+    .await;
 
     let realm_packets = drain_opcodes(&sharer_realm_rx);
     let inst_packets = drain_opcodes(&sharer_inst_rx);
@@ -511,9 +525,9 @@ async fn quest_push_result_delivers_smsg_to_online_sharer_on_realm_socket_like_c
     .await;
 
     assert!(drain_opcodes(&sharer_realm_rx).is_empty());
-    let pending_after = receiver
-        .core()
-        .with_owned_player_like_cpp(|player| player.gameplay_state().quests.pending_share_like_cpp());
+    let pending_after = receiver.core().with_owned_player_like_cpp(|player| {
+        player.gameplay_state().quests.pending_share_like_cpp()
+    });
     assert_eq!(pending_after, Some(None));
 }
 

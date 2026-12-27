@@ -68,9 +68,14 @@ enum CreatureTargetKind {
     },
 }
 
-fn classify_creature_multi_target(spell_info: &SpellInfo) -> Option<(u32, u32, bool, CreatureTargetKind)> {
+fn classify_creature_multi_target(
+    spell_info: &SpellInfo,
+) -> Option<(u32, u32, bool, CreatureTargetKind)> {
     for eff in spell_info.effects().iter().filter(|e| e.effect != 0) {
-        for (is_b, raw) in [(true, eff.implicit_target_2), (false, eff.implicit_target_1)] {
+        for (is_b, raw) in [
+            (true, eff.implicit_target_2),
+            (false, eff.implicit_target_1),
+        ] {
             let kind = match raw {
                 tgt::TARGET_UNIT_SRC_AREA_ENEMY => Some(CreatureTargetKind::Area {
                     dest_on_primary: false,
@@ -190,7 +195,8 @@ pub(crate) fn resolve_creature_smart_cast_targets_like_cpp(
     let Some(info) = spell_info else {
         return vec![primary_target_guid];
     };
-    let Some((eff_idx, radius_idx_1, is_slot_b, kind)) = classify_creature_multi_target(info) else {
+    let Some((eff_idx, radius_idx_1, is_slot_b, kind)) = classify_creature_multi_target(info)
+    else {
         return vec![primary_target_guid];
     };
     let Some(caster_unit) = map
@@ -259,7 +265,8 @@ pub(crate) fn resolve_creature_smart_cast_targets_like_cpp(
             let mut candidates: Vec<(ObjectGuid, f32)> = Vec::new();
             for cand_guid in map.collect_alive_units_in_radius_like_cpp(center, radius) {
                 let cand_unit = if cand_guid.is_player() {
-                    map.get_typed_player(cand_guid).map(wow_entities::Player::unit)
+                    map.get_typed_player(cand_guid)
+                        .map(wow_entities::Player::unit)
                 } else if cand_guid.is_creature() {
                     map.get_typed_creature(cand_guid)
                         .map(wow_entities::Creature::unit)
@@ -325,7 +332,8 @@ pub(crate) fn resolve_creature_smart_cast_targets_like_cpp(
             let mut candidates: Vec<ObjectGuid> = Vec::new();
             for cand_guid in map.collect_alive_units_in_radius_like_cpp(caster_position, radius) {
                 let cand_unit = if cand_guid.is_player() {
-                    map.get_typed_player(cand_guid).map(wow_entities::Player::unit)
+                    map.get_typed_player(cand_guid)
+                        .map(wow_entities::Player::unit)
                 } else if cand_guid.is_creature() {
                     map.get_typed_creature(cand_guid)
                         .map(wow_entities::Creature::unit)

@@ -43,29 +43,26 @@ fn remove_first_scene_aura_like_cpp(
     if scene_id == 0 {
         return None;
     }
-    let effect_matches = |spell_id: i32,
-                          difficulty_id: u8,
-                          effect_mask: u32,
-                          repr_misc: Option<i32>|
-     -> bool {
-        let Some(store) = spell_store else {
-            return false;
+    let effect_matches =
+        |spell_id: i32, difficulty_id: u8, effect_mask: u32, repr_misc: Option<i32>| -> bool {
+            let Some(store) = spell_store else {
+                return false;
+            };
+            let Some(effects) = store
+                .effects_for_difficulty_like_cpp(spell_id, difficulty_id, None)
+                .filter(|e| !e.is_empty())
+                .or_else(|| store.get(spell_id).map(|info| info.effects.as_slice()))
+            else {
+                return false;
+            };
+            effects.iter().any(|eff| {
+                eff.effect_aura == SPELL_AURA_PLAY_SCENE
+                    && 1u32
+                        .checked_shl(eff.effect_index)
+                        .is_some_and(|bit| effect_mask & bit != 0)
+                    && (repr_misc.unwrap_or(eff.effect_misc_value_1) as u32) == scene_id
+            })
         };
-        let Some(effects) = store
-            .effects_for_difficulty_like_cpp(spell_id, difficulty_id, None)
-            .filter(|e| !e.is_empty())
-            .or_else(|| store.get(spell_id).map(|info| info.effects.as_slice()))
-        else {
-            return false;
-        };
-        effects.iter().any(|eff| {
-            eff.effect_aura == SPELL_AURA_PLAY_SCENE
-                && 1u32
-                    .checked_shl(eff.effect_index)
-                    .is_some_and(|bit| effect_mask & bit != 0)
-                && (repr_misc.unwrap_or(eff.effect_misc_value_1) as u32) == scene_id
-        })
-    };
 
     let mut visible_slots: Vec<u8> = player
         .unit()
@@ -109,7 +106,11 @@ fn remove_first_scene_aura_like_cpp(
             .filter(|aref| aref.slot == slot && aref.spell_id == spell_id)
             .collect();
         for aref in applied_refs {
-            let _ = player.unit_mut().subsystems_mut().auras.remove_applied(aref);
+            let _ = player
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .remove_applied(aref);
         }
         return cleared.then_some(slot);
     }
@@ -150,7 +151,11 @@ fn remove_first_scene_aura_like_cpp(
         })
         .collect();
     for aref in base_refs {
-        let _ = player.unit_mut().subsystems_mut().auras.remove_applied(aref);
+        let _ = player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_applied(aref);
     }
     let matches_visible = player
         .unit()
@@ -158,7 +163,11 @@ fn remove_first_scene_aura_like_cpp(
         .auras
         .runtime_application_like_cpp(matched_applied.slot)
         .is_some_and(|a| a.spell_id as u32 == matched_applied.spell_id);
-    if matches_visible && player.remove_player_visible_aura_like_cpp(matched_applied.slot).is_some() {
+    if matches_visible
+        && player
+            .remove_player_visible_aura_like_cpp(matched_applied.slot)
+            .is_some()
+    {
         Some(matched_applied.slot)
     } else {
         None
@@ -185,11 +194,8 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                         .scenes
                         .complete_like_cpp(scene_instance_id)
                 }?;
-                let removed_slot = remove_first_scene_aura_like_cpp(
-                    player,
-                    end.scene_id,
-                    spell_store.as_deref(),
-                );
+                let removed_slot =
+                    remove_first_scene_aura_like_cpp(player, end.scene_id, spell_store.as_deref());
                 Some((player.guid(), removed_slot, end))
             })
             .flatten();
@@ -459,22 +465,50 @@ mod tests {
         player.insert_player_visible_aura_like_cpp(make_vis(1, 70_001));
         player.insert_player_visible_aura_like_cpp(make_vis(2, 70_002));
         let applied_1 = AppliedAuraRef::new(70_001, p_guid, 1, 1);
-        player.unit_mut().subsystems_mut().auras.add_applied(applied_1);
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(applied_1);
 
         // `scene_id == 0` never removes auras.
-        assert_eq!(remove_first_scene_aura_like_cpp(&mut player, 0, Some(&store)), None);
+        assert_eq!(
+            remove_first_scene_aura_like_cpp(&mut player, 0, Some(&store)),
+            None
+        );
         // `NotCancelable` returns `None` from `cancel_like_cpp`, leaving auras untouched.
         let locked_inst = player
             .gameplay_state_mut()
             .scenes
             .allocate_like_cpp(55, SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP);
-        assert!(player.gameplay_state_mut().scenes.cancel_like_cpp(locked_inst).is_none());
-        assert_eq!(player.unit().subsystems().auras.runtime_applications_like_cpp().len(), 3);
+        assert!(
+            player
+                .gameplay_state_mut()
+                .scenes
+                .cancel_like_cpp(locked_inst)
+                .is_none()
+        );
+        assert_eq!(
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .len(),
+            3
+        );
 
         // Removes ONLY the first matching visible aura (slot 1) and its matching applied ref;
         // leaves non-matching slot 0 and second matching slot 2 intact (`SceneMgr.cpp:215`).
-        assert_eq!(remove_first_scene_aura_like_cpp(&mut player, 55, Some(&store)), Some(1));
-        let vis = player.unit().subsystems().auras.runtime_applications_like_cpp();
+        assert_eq!(
+            remove_first_scene_aura_like_cpp(&mut player, 55, Some(&store)),
+            Some(1)
+        );
+        let vis = player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp();
         assert!(vis.contains_key(&0));
         assert!(!vis.contains_key(&1));
         assert!(vis.contains_key(&2));
@@ -485,7 +519,10 @@ mod tests {
         let auras = &mut player.unit_mut().subsystems_mut().auras;
         auras.add_applied(hidden);
         auras.register_applied_aura_effect_like_cpp(hidden, SPELL_AURA_PLAY_SCENE, 0, 88);
-        assert_eq!(remove_first_scene_aura_like_cpp(&mut player, 88, Some(&store)), None);
+        assert_eq!(
+            remove_first_scene_aura_like_cpp(&mut player, 88, Some(&store)),
+            None
+        );
         assert!(!player.unit().subsystems().auras.has_applied(hidden));
     }
 }

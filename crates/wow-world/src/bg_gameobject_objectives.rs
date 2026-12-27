@@ -197,7 +197,8 @@ pub(crate) async fn handle_game_obj_use_with_bg_objectives_like_cpp(
     if !player_alive {
         return;
     }
-    let Some(player_team) = resolve_player_bg_team_like_cpp(session, map_id, instance_id, player_guid)
+    let Some(player_team) =
+        resolve_player_bg_team_like_cpp(session, map_id, instance_id, player_guid)
     else {
         return;
     };

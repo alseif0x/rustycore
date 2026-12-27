@@ -15,6 +15,9 @@ mod corpse_registrations;
 mod creature;
 pub mod creature_aggro_contracts;
 mod creature_aura_tracking;
+#[cfg(test)]
+#[path = "../unit_tests/creature_incarnation_tests.rs"]
+mod creature_incarnation_tests;
 mod creature_interaction;
 mod creature_kill;
 mod creature_kill_session;
@@ -23,6 +26,9 @@ mod creature_publication;
 mod creature_publication_session;
 mod creature_query;
 mod creature_registry;
+#[cfg(test)]
+#[path = "../unit_tests/creature_spawn_rules_tests.rs"]
+mod creature_spawn_rules_tests;
 pub mod creature_spell_admission;
 pub mod creature_spell_hit;
 pub mod creature_spell_metadata;
@@ -39,6 +45,9 @@ mod gameobject_access;
 mod gameobject_contracts;
 mod gameobject_handlers;
 mod gameobject_interaction;
+#[cfg(test)]
+#[path = "../unit_tests/gameobject_interaction_rules_tests.rs"]
+mod gameobject_interaction_rules_tests;
 mod gameobject_overrides;
 mod gameobject_publication_session;
 mod gameobject_query;
@@ -54,17 +63,16 @@ mod gameobject_use_support;
 mod gameobject_use_types;
 mod melee_publication;
 mod module_hooks;
-mod pet_ops;
-mod pet_spell_cast;
-mod pet_stable_handlers;
-mod pet_stable_ops;
-pub mod pet_temporary_lifecycle;
-mod world_combat_ops;
 mod movement_acks;
 mod movement_handlers;
 mod movement_host;
 mod movement_opcodes;
 mod pending_runtime;
+mod pet_ops;
+mod pet_spell_cast;
+mod pet_stable_handlers;
+mod pet_stable_ops;
+pub mod pet_temporary_lifecycle;
 mod player_attack;
 mod player_death;
 mod player_release;
@@ -83,22 +91,14 @@ mod teleport_session;
 pub mod threat_sync;
 mod travel_handlers;
 pub mod vehicle_accessories;
-mod vehicle_handlers;
-pub mod vehicle_runtime;
-#[cfg(test)]
-#[path = "../unit_tests/creature_incarnation_tests.rs"]
-mod creature_incarnation_tests;
-#[cfg(test)]
-#[path = "../unit_tests/creature_spawn_rules_tests.rs"]
-mod creature_spawn_rules_tests;
-#[cfg(test)]
-#[path = "../unit_tests/gameobject_interaction_rules_tests.rs"]
-mod gameobject_interaction_rules_tests;
 #[cfg(test)]
 #[path = "../unit_tests/vehicle_handler_actions.rs"]
 mod vehicle_handler_actions_tests;
+mod vehicle_handlers;
+pub mod vehicle_runtime;
 mod vehicle_session;
 mod visibility_session;
+mod world_combat_ops;
 mod world_entities_host;
 
 pub use aggro::{
@@ -158,6 +158,14 @@ pub use module_hooks::CreatureKillHookEventLikeCpp;
 pub use spirit_healer::send_spirit_resurrect;
 // The exact `ApplicationCorpse` owner facade the handler-contract checker
 // requires (#1263 F5 deferred families).
+pub use charm_possess_runtime::{
+    CharmTransitionOutcomeLikeCpp, PendingControlPacketLikeCpp,
+    apply_charm_or_possess_aura_from_core_like_cpp, build_remove_control_bar_packet_like_cpp,
+    build_vehicle_spell_bar_packet_like_cpp, deliver_charm_transition_packets_from_core_like_cpp,
+    execute_controlled_creature_spell_cast_from_core_like_cpp,
+    remove_charm_or_possess_aura_from_core_like_cpp, remove_charmed_by_on_map_like_cpp,
+    set_charmed_by_on_map_like_cpp,
+};
 pub use corpse_registrations::{CorpseHandlerHostLikeCpp, register_corpse_handlers_like_cpp};
 pub use creature::creature_message_to_set_target_allows_like_cpp;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -273,6 +281,28 @@ pub use movement_opcodes::{
     apply_movement_side_effects_like_cpp, handle_move_spline_done, handle_movement_ack_message,
     handle_movement_info_with_catalogs_like_cpp, handle_movement_with_catalogs_like_cpp,
 };
+pub use pet_stable_handlers::{
+    SPELL_HUNTER_BEAST_MASTERY_LIKE_CPP, find_first_empty_active_slot_like_cpp,
+    find_first_empty_stabled_slot_like_cpp, resolve_pet_talent_spell_like_cpp,
+    select_active_pet_number_for_stable_like_cpp, set_warden_boundary_active_like_cpp,
+    warden_boundary_snapshot_like_cpp,
+};
+pub use pet_stable_ops::{
+    PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP, PET_STABLE_RESULT_INVALID_SLOT_LIKE_CPP,
+    PET_STABLE_RESULT_NO_PET_LIKE_CPP, PET_STABLE_RESULT_NOT_ENOUGH_MONEY_LIKE_CPP,
+    PET_STABLE_RESULT_STABLE_SUCCESS_LIKE_CPP, PET_STABLE_RESULT_UNSTABLE_SUCCESS_LIKE_CPP,
+    PET_STABLE_TOTAL_SLOTS_LIKE_CPP, PetTalentStateLikeCpp,
+    hydrate_player_pet_stable_from_db_like_cpp, persist_row_to_stable_row_like_cpp,
+    pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
+    reset_pet_talents_and_persist_like_cpp, set_pet_slot_durable_like_cpp,
+    set_pet_slot_with_port_like_cpp,
+};
+pub use pet_temporary_lifecycle::{
+    TemporaryPetTransitionOutcomeLikeCpp, clear_stashed_temporary_pet_for_owner_like_cpp,
+    is_pet_need_be_temporary_unsummoned_like_cpp,
+    resummon_pet_temporary_unsummoned_if_any_on_map_like_cpp,
+    unsummon_pet_temporary_if_any_on_map_like_cpp,
+};
 pub use player_attack::{
     PLAYER_FLAGS_UBER_LIKE_CPP, PlayerAttackStartLikeCppResult,
     handle_apply_player_melee_result_like_cpp_command_like_cpp, handle_attack_swing,
@@ -301,6 +331,12 @@ pub use resurrection_request::{
     revive_player_for_teleport,
 };
 pub use state::WorldEntitiesState;
+pub use summon_cleanup::{
+    SummonCleanupOutcomeLikeCpp, cleanup_creature_totems_and_controlled_from_core_like_cpp,
+    cleanup_player_totems_and_controlled_from_core_like_cpp,
+    cleanup_unit_totems_and_controlled_on_map_like_cpp, remove_all_controlled_on_map_like_cpp,
+    unsummon_all_totems_on_map_like_cpp,
+};
 pub use taxi_flight::{
     TAXI_STATUS_LEARNED_LIKE_CPP, TAXI_STATUS_NONE_LIKE_CPP, TAXI_STATUS_NOT_ELIGIBLE_LIKE_CPP,
     TAXI_STATUS_UNLEARNED_LIKE_CPP, UNIT_NPC_FLAG_FLIGHTMASTER_LIKE_CPP,
@@ -314,17 +350,36 @@ pub use teleport_session::schedule_represented_resurrection_after_teleport;
 pub use teleport_session::{
     CLASS_DEATH_KNIGHT_LIKE_CPP, DEATH_KNIGHT_ESCAPE_SPELL_LIKE_CPP,
     DEATH_KNIGHT_START_MAP_LIKE_CPP, PlayerTeleportHostLikeCpp, TELE_REVIVE_AT_TELEPORT_LIKE_CPP,
-    TELE_TO_NONE_LIKE_CPP, TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP,
-    TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP, TELE_TO_SPELL_LIKE_CPP,
-    TRANSFER_ABORT_INSUF_EXPAN_LVL_LIKE_CPP, TRANSFER_ABORT_MAP_NOT_ALLOWED_LIKE_CPP,
-    TRANSFER_ABORT_UNIQUE_MESSAGE_LIKE_CPP, handle_move_teleport_ack_like_cpp,
-    pending_teleport_save_destination_like_cpp,
+    TELE_TO_NONE_LIKE_CPP, TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP, TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP,
+    TELE_TO_SPELL_LIKE_CPP, TRANSFER_ABORT_INSUF_EXPAN_LVL_LIKE_CPP,
+    TRANSFER_ABORT_MAP_NOT_ALLOWED_LIKE_CPP, TRANSFER_ABORT_UNIQUE_MESSAGE_LIKE_CPP,
+    handle_move_teleport_ack_like_cpp, pending_teleport_save_destination_like_cpp,
     process_represented_delayed_resurrection_after_teleport_like_cpp,
     process_represented_delayed_teleport_after_update_like_cpp, teleport_to_with_options,
     teleport_to_with_options_and_resurrection, teleport_to_with_options_checked,
 };
+pub use threat_sync::{
+    PendingCreatureThreatPacketLikeCpp, SPELL_HUNTER_MISDIRECTION_LIKE_CPP,
+    SPELL_HUNTER_MISDIRECTION_PROC_LIKE_CPP, SPELL_ROGUE_TRICKS_OF_THE_TRADE_LIKE_CPP,
+    SPELL_ROGUE_TRICKS_OF_THE_TRADE_PROC_LIKE_CPP, add_threat_with_redirects_on_map_like_cpp,
+    apply_creature_threat_delta_with_redirects_from_core_like_cpp,
+    flush_creatures_pending_threat_packets_from_core_like_cpp,
+    on_player_redirect_aura_removed_like_cpp, on_unit_redirect_aura_removed_like_cpp,
+    register_redirect_threat_on_map_like_cpp, serialize_pending_threat_sync_packets_like_cpp,
+    unregister_redirect_threat_on_map_like_cpp,
+};
 pub use travel_handlers::{
     TravelHandlerCxLikeCpp, TravelHandlerHostLikeCpp, register_travel_handlers_like_cpp,
+};
+pub use vehicle_accessories::{
+    VehicleAccessoryInstallOutcomeLikeCpp, VehicleResetExecutionOutcomeLikeCpp,
+    apply_vehicle_immunities_on_map_like_cpp, apply_vehicle_parachute_on_exit_like_cpp,
+    despawn_vehicle_accessory_if_minion_on_map_like_cpp,
+    install_all_vehicle_accessories_on_map_like_cpp,
+    install_player_mount_accessories_from_core_like_cpp,
+    relocate_vehicle_passengers_from_core_like_cpp, relocate_vehicle_passengers_on_map_like_cpp,
+    reset_creature_vehicle_on_map_like_cpp, sync_vehicle_npc_flags_on_map_like_cpp,
+    update_vehicle_base_movement_and_relocate_from_core_like_cpp,
 };
 pub use vehicle_handlers::{
     VehicleHandlerAction, eject_passenger_action_like_cpp,
@@ -334,6 +389,15 @@ pub use vehicle_handlers::{
 };
 pub use vehicle_handlers::{
     VehicleHandlerCxLikeCpp, VehicleHandlerHostLikeCpp, register_vehicle_handlers_like_cpp,
+};
+pub use vehicle_runtime::{
+    change_vehicle_seat_from_core_like_cpp, change_vehicle_seat_on_map_like_cpp,
+    cleanup_player_vehicles_and_charms_from_core_like_cpp, eject_passenger_from_core_like_cpp,
+    eject_passenger_on_map_like_cpp, ensure_creature_vehicle_kit_on_map_like_cpp,
+    enter_vehicle_from_core_like_cpp, enter_vehicle_on_map_like_cpp,
+    exit_vehicle_from_core_like_cpp, exit_vehicle_on_map_like_cpp,
+    pack_vehicle_seat_flags_like_cpp, uninstall_vehicle_and_eject_all_from_core_like_cpp,
+    uninstall_vehicle_and_eject_all_on_map_like_cpp,
 };
 pub use vehicle_session::{
     VehicleSessionHostLikeCpp, handle_move_change_vehicle_seats, handle_move_dismiss_vehicle,
@@ -368,69 +432,5 @@ pub use visibility_session::{
     normalize_creature_template_speed_run_like_cpp,
     normalize_creature_template_speed_walk_like_cpp, normalized_creature_wander_distance_like_cpp,
     spawn_difficulties_contains_spawn_mode_like_cpp,
-};
-pub use pet_stable_handlers::{
-    SPELL_HUNTER_BEAST_MASTERY_LIKE_CPP, find_first_empty_active_slot_like_cpp,
-    find_first_empty_stabled_slot_like_cpp, resolve_pet_talent_spell_like_cpp, select_active_pet_number_for_stable_like_cpp,
-    set_warden_boundary_active_like_cpp, warden_boundary_snapshot_like_cpp,
-};
-pub use pet_stable_ops::{
-    PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP, PET_STABLE_RESULT_INVALID_SLOT_LIKE_CPP,
-    PET_STABLE_RESULT_NO_PET_LIKE_CPP, PET_STABLE_RESULT_NOT_ENOUGH_MONEY_LIKE_CPP,
-    PET_STABLE_RESULT_STABLE_SUCCESS_LIKE_CPP, PET_STABLE_RESULT_UNSTABLE_SUCCESS_LIKE_CPP,
-    PET_STABLE_TOTAL_SLOTS_LIKE_CPP, PetTalentStateLikeCpp,
-    hydrate_player_pet_stable_from_db_like_cpp, persist_row_to_stable_row_like_cpp,
-    pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
-    reset_pet_talents_and_persist_like_cpp, set_pet_slot_durable_like_cpp,
-    set_pet_slot_with_port_like_cpp,
-};
-pub use pet_temporary_lifecycle::{
-    TemporaryPetTransitionOutcomeLikeCpp, clear_stashed_temporary_pet_for_owner_like_cpp,
-    is_pet_need_be_temporary_unsummoned_like_cpp,
-    resummon_pet_temporary_unsummoned_if_any_on_map_like_cpp,
-    unsummon_pet_temporary_if_any_on_map_like_cpp,
-};
-pub use threat_sync::{
-    PendingCreatureThreatPacketLikeCpp, SPELL_HUNTER_MISDIRECTION_LIKE_CPP,
-    SPELL_HUNTER_MISDIRECTION_PROC_LIKE_CPP, SPELL_ROGUE_TRICKS_OF_THE_TRADE_LIKE_CPP,
-    SPELL_ROGUE_TRICKS_OF_THE_TRADE_PROC_LIKE_CPP, add_threat_with_redirects_on_map_like_cpp,
-    apply_creature_threat_delta_with_redirects_from_core_like_cpp,
-    flush_creatures_pending_threat_packets_from_core_like_cpp,
-    on_player_redirect_aura_removed_like_cpp, on_unit_redirect_aura_removed_like_cpp,
-    register_redirect_threat_on_map_like_cpp,
-    serialize_pending_threat_sync_packets_like_cpp, unregister_redirect_threat_on_map_like_cpp,
-};
-pub use charm_possess_runtime::{
-    CharmTransitionOutcomeLikeCpp, PendingControlPacketLikeCpp,
-    apply_charm_or_possess_aura_from_core_like_cpp, build_remove_control_bar_packet_like_cpp,
-    build_vehicle_spell_bar_packet_like_cpp, deliver_charm_transition_packets_from_core_like_cpp,
-    execute_controlled_creature_spell_cast_from_core_like_cpp,
-    remove_charm_or_possess_aura_from_core_like_cpp, remove_charmed_by_on_map_like_cpp,
-    set_charmed_by_on_map_like_cpp,
-};
-pub use summon_cleanup::{
-    SummonCleanupOutcomeLikeCpp, cleanup_creature_totems_and_controlled_from_core_like_cpp,
-    cleanup_player_totems_and_controlled_from_core_like_cpp,
-    cleanup_unit_totems_and_controlled_on_map_like_cpp, remove_all_controlled_on_map_like_cpp,
-    unsummon_all_totems_on_map_like_cpp,
-};
-pub use vehicle_accessories::{
-    VehicleAccessoryInstallOutcomeLikeCpp, VehicleResetExecutionOutcomeLikeCpp,
-    apply_vehicle_immunities_on_map_like_cpp, apply_vehicle_parachute_on_exit_like_cpp,
-    despawn_vehicle_accessory_if_minion_on_map_like_cpp,
-    install_all_vehicle_accessories_on_map_like_cpp,
-    install_player_mount_accessories_from_core_like_cpp,
-    relocate_vehicle_passengers_from_core_like_cpp, relocate_vehicle_passengers_on_map_like_cpp,
-    reset_creature_vehicle_on_map_like_cpp, sync_vehicle_npc_flags_on_map_like_cpp,
-    update_vehicle_base_movement_and_relocate_from_core_like_cpp,
-};
-pub use vehicle_runtime::{
-    change_vehicle_seat_from_core_like_cpp, change_vehicle_seat_on_map_like_cpp,
-    cleanup_player_vehicles_and_charms_from_core_like_cpp, eject_passenger_from_core_like_cpp,
-    eject_passenger_on_map_like_cpp, ensure_creature_vehicle_kit_on_map_like_cpp,
-    enter_vehicle_from_core_like_cpp, enter_vehicle_on_map_like_cpp,
-    exit_vehicle_from_core_like_cpp, exit_vehicle_on_map_like_cpp,
-    pack_vehicle_seat_flags_like_cpp, uninstall_vehicle_and_eject_all_from_core_like_cpp,
-    uninstall_vehicle_and_eject_all_on_map_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

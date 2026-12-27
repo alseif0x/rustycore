@@ -16,13 +16,11 @@ pub(super) fn is_hidden_by_smooth_phasing_like_cpp(
     world: &wow_entities::WorldObject,
     viewer_guid: Option<wow_core::ObjectGuid>,
 ) -> bool {
-    viewer_guid
-        .filter(|g| !g.is_empty())
-        .is_some_and(|seer| {
-            world
-                .smooth_phasing_like_cpp()
-                .is_some_and(|sp| sp.is_being_replaced_for_seer_like_cpp(seer))
-        })
+    viewer_guid.filter(|g| !g.is_empty()).is_some_and(|seer| {
+        world
+            .smooth_phasing_like_cpp()
+            .is_some_and(|sp| sp.is_being_replaced_for_seer_like_cpp(seer))
+    })
 }
 
 /// C++ `WorldObject::GetSmoothPhasing()->GetInfoForSeer(target->GetGUID())` (`Object.cpp:154-155`).
@@ -159,10 +157,8 @@ pub fn visible_dynamic_objects_from_canonical_map_like_cpp<H: VisibilitySessionH
         {
             continue;
         }
-        let mut create_data = dynamic_object_create_data_from_canonical_like_cpp(
-            guid,
-            dynamic_object,
-        );
+        let mut create_data =
+            dynamic_object_create_data_from_canonical_like_cpp(guid, dynamic_object);
         create_data.smooth_phasing = smooth_phasing_info_for_viewer_like_cpp(object, viewer_guid);
         dynamic_objects.push(create_data);
     }

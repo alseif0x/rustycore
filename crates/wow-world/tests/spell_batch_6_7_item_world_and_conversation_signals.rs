@@ -58,9 +58,7 @@ use wow_loot::{LootStore, LootStoreItem, LootStoreKind, LootStores, LootTemplate
 use wow_map::{MapKey, MapManager, PlayerHandle};
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData, TargetLocation};
 use wow_world::session::registry::build_dispatch_table;
-use wow_world::session::{
-    CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession,
-};
+use wow_world::session::{CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_core::session::{
     ConversationScriptEventKindLikeCpp, SessionHubHostLikeCpp, SessionState,
     global_conversation_script_registry_like_cpp,
@@ -226,7 +224,11 @@ fn make_session(
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Box::new(Player::new(Some(u64::from(account_id)), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_race(1);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(80);
@@ -268,7 +270,8 @@ fn make_session(
         let cat = wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut session);
         cat.spell_catalogs.spell_store = Some(spell_store);
         cat.spell_catalogs.spell_misc_store = Some(spell_misc_store);
-        cat.spell_catalogs.spell_duration_store = Some(Arc::new(SpellDurationStore::from_entries([])));
+        cat.spell_catalogs.spell_duration_store =
+            Some(Arc::new(SpellDurationStore::from_entries([])));
         cat.difficulty_store = Some(Arc::new(DifficultyStore::from_entries([])));
         cat.maps.store = Some(Arc::new(MapStore::from_entries([MapEntry {
             id: u32::from(map_id),
@@ -361,16 +364,88 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
     const ITEM_RANDOM_REWARD: u32 = 33_445;
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (SPELL_HEIRLOOM, [0; 15], db2_eff(1, SPELL_HEIRLOOM, SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 0, 0, 0, 0)),
-        (SPELL_RECHARGE, [0; 15], db2_eff(2, SPELL_RECHARGE, SPELL_EFFECT_RECHARGE_ITEM, 0, 0, 0, 0, ITEM_CHARGED)),
-        (SPELL_RANDOM_LOOT, [0; 15], db2_eff(3, SPELL_RANDOM_LOOT, SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, 0, 0)),
-        (SPELL_GUILD_TAB, [0; 15], db2_eff(4, SPELL_GUILD_TAB, SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 0, 7, 0, 0, 0)),
-        (SPELL_QUEST_CHOICE, [0; 15], db2_eff(5, SPELL_QUEST_CHOICE, SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 0, 321, 0, 0)),
+        (
+            SPELL_HEIRLOOM,
+            [0; 15],
+            db2_eff(
+                1,
+                SPELL_HEIRLOOM,
+                SPELL_EFFECT_CREATE_HEIRLOOM_ITEM,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ),
+        ),
+        (
+            SPELL_RECHARGE,
+            [0; 15],
+            db2_eff(
+                2,
+                SPELL_RECHARGE,
+                SPELL_EFFECT_RECHARGE_ITEM,
+                0,
+                0,
+                0,
+                0,
+                ITEM_CHARGED,
+            ),
+        ),
+        (
+            SPELL_RANDOM_LOOT,
+            [0; 15],
+            db2_eff(
+                3,
+                SPELL_RANDOM_LOOT,
+                SPELL_EFFECT_CREATE_RANDOM_ITEM,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ),
+        ),
+        (
+            SPELL_GUILD_TAB,
+            [0; 15],
+            db2_eff(
+                4,
+                SPELL_GUILD_TAB,
+                SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB,
+                0,
+                7,
+                0,
+                0,
+                0,
+            ),
+        ),
+        (
+            SPELL_QUEST_CHOICE,
+            [0; 15],
+            db2_eff(
+                5,
+                SPELL_QUEST_CHOICE,
+                SPELL_EFFECT_LAUNCH_QUEST_CHOICE,
+                0,
+                0,
+                321,
+                0,
+                0,
+            ),
+        ),
     ]);
 
     let p_guid = ObjectGuid::create_player(1, 144_001);
-    let (mut session, manager, handle, srx) =
-        make_session(144_001, p_guid, 0, 0, MAP_COMMON, spell_store, spell_misc_store);
+    let (mut session, manager, handle, srx) = make_session(
+        144_001,
+        p_guid,
+        0,
+        0,
+        MAP_COMMON,
+        spell_store,
+        spell_misc_store,
+    );
 
     // Install ItemEffectStore for RechargeItem + LootStores(Spell) for CreateRandomItem.
     session.set_item_effect_store(Arc::new(ItemEffectStore::from_entries([ItemEffectEntry {
@@ -407,9 +482,10 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
     let mut loot_stores = LootStores::new();
     loot_stores.insert(LootStoreKind::Spell, spell_loot);
     session.set_loot_stores(Arc::new(loot_stores));
-    session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([
-        (ITEM_RANDOM_REWARD, sparse_template(20, 0)),
-    ])));
+    session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([(
+        ITEM_RANDOM_REWARD,
+        sparse_template(20, 0),
+    )])));
 
     // Put a depleted ITEM_CHARGED (0 charges) in slot 23.
     let charged_guid = ObjectGuid::create_item(1, 144_901);
@@ -446,7 +522,15 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
 
     // 1. Negative gate: unowned heirloom creates nothing.
     let _ = drain_opcodes(&srx);
-    exec_spell(&mut session, &hc, SPELL_HEIRLOOM, p_guid, SpellTargetData::default(), heirloom_meta).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_HEIRLOOM,
+        p_guid,
+        SpellTargetData::default(),
+        heirloom_meta,
+    )
+    .await;
     assert!(
         !drain_opcodes(&srx)
             .iter()
@@ -463,7 +547,15 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
         })
         .unwrap();
     let _ = drain_opcodes(&srx);
-    exec_spell(&mut session, &hc, SPELL_HEIRLOOM, p_guid, SpellTargetData::default(), heirloom_meta).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_HEIRLOOM,
+        p_guid,
+        SpellTargetData::default(),
+        heirloom_meta,
+    )
+    .await;
     assert!(
         drain_opcodes(&srx)
             .iter()
@@ -483,7 +575,15 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
     assert!(has_heirloom, "created heirloom must be in backpack");
 
     // 3. RechargeItem (66) restores charges via effect_item_type from 0 -> 5.
-    exec_spell(&mut session, &hc, SPELL_RECHARGE, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_RECHARGE,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     let recharged = manager
         .lock()
         .unwrap()
@@ -500,7 +600,15 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
 
     // 4. CreateRandomItem (59) rolls LootStoreKind::Spell and adds 2 items to backpack.
     let _ = drain_opcodes(&srx);
-    exec_spell(&mut session, &hc, SPELL_RANDOM_LOOT, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_RANDOM_LOOT,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     assert!(
         drain_opcodes(&srx)
             .iter()
@@ -523,8 +631,24 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
 
     // 5. Bounded re-queue: UnlockGuildVaultTab (173) stays queued; LaunchQuestChoice (205)
     //    is consumed live in P2.145 (no longer left in remaining_batch6).
-    exec_spell(&mut session, &hc, SPELL_GUILD_TAB, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
-    exec_spell(&mut session, &hc, SPELL_QUEST_CHOICE, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_GUILD_TAB,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_QUEST_CHOICE,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     let plan = take_and_classify_spell_batch_signals_like_cpp(p_guid);
     assert_eq!(plan.unlock_guild_vault_tabs, vec![6]);
     assert!(plan.remaining_batch6.is_empty());
@@ -541,8 +665,34 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
     const OVERRIDE_GO: u32 = 180_102;
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (SPELL_CHANGE_ITEM, [0; 15], db2_eff(1, SPELL_CHANGE_ITEM, SPELL_EFFECT_SUMMON_CHANGE_ITEM, 0, 0, 0, 0, NEW_ITEM)),
-        (SPELL_TRANS_DOOR, [0; 15], db2_eff(2, SPELL_TRANS_DOOR, SPELL_EFFECT_TRANS_DOOR, 0, 0, BASE_GO as i32, 0, 0)),
+        (
+            SPELL_CHANGE_ITEM,
+            [0; 15],
+            db2_eff(
+                1,
+                SPELL_CHANGE_ITEM,
+                SPELL_EFFECT_SUMMON_CHANGE_ITEM,
+                0,
+                0,
+                0,
+                0,
+                NEW_ITEM,
+            ),
+        ),
+        (
+            SPELL_TRANS_DOOR,
+            [0; 15],
+            db2_eff(
+                2,
+                SPELL_TRANS_DOOR,
+                SPELL_EFFECT_TRANS_DOOR,
+                0,
+                0,
+                BASE_GO as i32,
+                0,
+                0,
+            ),
+        ),
         (
             AURA_OVERRIDE_GO,
             [0; 15],
@@ -560,11 +710,19 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
     ]);
 
     let p_guid = ObjectGuid::create_player(1, 144_101);
-    let (mut session, manager, handle, srx) =
-        make_session(144_101, p_guid, 0, 0, MAP_COMMON, spell_store, spell_misc_store);
-    session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([
-        (NEW_ITEM, sparse_template(1, 80)),
-    ])));
+    let (mut session, manager, handle, srx) = make_session(
+        144_101,
+        p_guid,
+        0,
+        0,
+        MAP_COMMON,
+        spell_store,
+        spell_misc_store,
+    );
+    session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([(
+        NEW_ITEM,
+        sparse_template(1, 80),
+    )])));
     let go_tpl = |entry: u32| GameObjectTemplateLifecycleRecordLikeCpp {
         entry,
         go_type: 0,
@@ -618,9 +776,26 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
 
     let hc = SessionHandlerCatalogsLikeCpp::default();
     // 1. Negative gate: SummonChangeItem without cast_item_guid leaves old item intact.
-    exec_spell(&mut session, &hc, SPELL_CHANGE_ITEM, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_CHANGE_ITEM,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     assert_eq!(
-        manager.lock().unwrap().with_player_like_cpp(handle, |p| p.inventory_runtime_like_cpp().inventory_items().get(&25).unwrap().entry_id).unwrap(),
+        manager
+            .lock()
+            .unwrap()
+            .with_player_like_cpp(handle, |p| p
+                .inventory_runtime_like_cpp()
+                .inventory_items()
+                .get(&25)
+                .unwrap()
+                .entry_id)
+            .unwrap(),
         OLD_ITEM
     );
 
@@ -638,7 +813,11 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
         },
     )
     .await;
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16));
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
+    );
     let (new_entry, perm_id, temp_id, dur, max_dur, old_gone) = manager
         .lock()
         .unwrap()
@@ -656,7 +835,10 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
             )
         })
         .unwrap();
-    assert_eq!((new_entry, perm_id, temp_id, dur, max_dur, old_gone), (NEW_ITEM, 700, 701, 40, 80, true));
+    assert_eq!(
+        (new_entry, perm_id, temp_id, dur, max_dur, old_gone),
+        (NEW_ITEM, 700, 701, 40, 80, true)
+    );
 
     // 3. SummonTransDoor (50) spawns BASE_GO at dst_location, then with aura 258 spawns OVERRIDE_GO.
     let dst = SpellTargetData {
@@ -666,14 +848,25 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
         }),
         ..Default::default()
     };
-    exec_spell(&mut session, &hc, SPELL_TRANS_DOOR, p_guid, dst.clone(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_TRANS_DOOR,
+        p_guid,
+        dst.clone(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     let base_count = {
         let mgr = manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
         map.nearby_cell_guids_like_cpp(22.0, 33.0, 100.0)
             .all_guids()
             .into_iter()
-            .filter(|g| map.get_typed_game_object(*g).is_some_and(|go| go.world().object().entry() == BASE_GO))
+            .filter(|g| {
+                map.get_typed_game_object(*g)
+                    .is_some_and(|go| go.world().object().entry() == BASE_GO)
+            })
             .count()
     };
     assert_eq!(base_count, 1);
@@ -696,24 +889,41 @@ async fn p2_144_batch7_summon_change_item_and_trans_door_with_override_258() {
                 aura_interrupt_flags2: 0,
                 represented_effect: None,
                 represented_amount: 0,
-                represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp { effect_index: 0, amount: 0 }],
+                represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp {
+                    effect_index: 0,
+                    amount: 0,
+                }],
                 represented_misc_value: None,
                 represented_multiplier: 1.0,
                 applied_at: Instant::now(),
             });
         })
         .unwrap();
-    exec_spell(&mut session, &hc, SPELL_TRANS_DOOR, p_guid, dst, SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut session,
+        &hc,
+        SPELL_TRANS_DOOR,
+        p_guid,
+        dst,
+        SpellCastMetadata::default(),
+    )
+    .await;
     let override_count = {
         let mgr = manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
         map.nearby_cell_guids_like_cpp(22.0, 33.0, 100.0)
             .all_guids()
             .into_iter()
-            .filter(|g| map.get_typed_game_object(*g).is_some_and(|go| go.world().object().entry() == OVERRIDE_GO))
+            .filter(|g| {
+                map.get_typed_game_object(*g)
+                    .is_some_and(|go| go.world().object().entry() == OVERRIDE_GO)
+            })
             .count()
     };
-    assert_eq!(override_count, 1, "SPELL_AURA_OVERRIDE_SUMMONED_OBJECT (258) must override TransDoor entry");
+    assert_eq!(
+        override_count, 1,
+        "SPELL_AURA_OVERRIDE_SUMMONED_OBJECT (258) must override TransDoor entry"
+    );
 }
 
 #[tokio::test]
@@ -724,9 +934,48 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
     const CONV_ID: u32 = 77_144;
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (SPELL_CONV_PUB, [0; 15], db2_eff(1, SPELL_CONV_PUB, SPELL_EFFECT_CREATE_CONVERSATION, 0, 0, CONV_ID as i32, 0, 0)),
-        (SPELL_CONV_PRIV, [0; 15], db2_eff(2, SPELL_CONV_PRIV, SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION, 0, 0, CONV_ID as i32, 0, 0)),
-        (SPELL_SKIN_CORPSE, [0; 15], db2_eff(3, SPELL_SKIN_CORPSE, SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, 0)),
+        (
+            SPELL_CONV_PUB,
+            [0; 15],
+            db2_eff(
+                1,
+                SPELL_CONV_PUB,
+                SPELL_EFFECT_CREATE_CONVERSATION,
+                0,
+                0,
+                CONV_ID as i32,
+                0,
+                0,
+            ),
+        ),
+        (
+            SPELL_CONV_PRIV,
+            [0; 15],
+            db2_eff(
+                2,
+                SPELL_CONV_PRIV,
+                SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION,
+                0,
+                0,
+                CONV_ID as i32,
+                0,
+                0,
+            ),
+        ),
+        (
+            SPELL_SKIN_CORPSE,
+            [0; 15],
+            db2_eff(
+                3,
+                SPELL_SKIN_CORPSE,
+                SPELL_EFFECT_SKIN_PLAYER_CORPSE,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ),
+        ),
     ]);
 
     let p_guid = ObjectGuid::create_player(1, 144_201);
@@ -742,10 +991,41 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
     );
 
     let conv_store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
-        [ConversationLineEntryLikeCpp { id: 1001, broadcast_text_id: 1, spell_visual_kit_id: 0, additional_duration_ms: 2500, next_conversation_line_id: 0, anim_kit_id: 0, speech_type: 0, start_animation: 0, end_animation: 0 }],
-        [ConversationLineTemplateLikeCpp { id: 1001, ui_camera_id: 0, actor_idx: 0, flags: 0, chat_type: 0 }],
-        [ConversationActorRowLikeCpp { conversation_id: CONV_ID, conversation_actor_id: 50, conversation_actor_guid: 0, idx: 0, creature_id: 1234, creature_display_info_id: 5678, no_actor_object: 1, active_player_object: 0 }],
-        [ConversationTemplateRowLikeCpp { id: CONV_ID, first_line_id: 1001, texture_kit_id: 7, flags: 0, script_name: "p2_144_conv_script".to_string() }],
+        [ConversationLineEntryLikeCpp {
+            id: 1001,
+            broadcast_text_id: 1,
+            spell_visual_kit_id: 0,
+            additional_duration_ms: 2500,
+            next_conversation_line_id: 0,
+            anim_kit_id: 0,
+            speech_type: 0,
+            start_animation: 0,
+            end_animation: 0,
+        }],
+        [ConversationLineTemplateLikeCpp {
+            id: 1001,
+            ui_camera_id: 0,
+            actor_idx: 0,
+            flags: 0,
+            chat_type: 0,
+        }],
+        [ConversationActorRowLikeCpp {
+            conversation_id: CONV_ID,
+            conversation_actor_id: 50,
+            conversation_actor_guid: 0,
+            idx: 0,
+            creature_id: 1234,
+            creature_display_info_id: 5678,
+            no_actor_object: 1,
+            active_player_object: 0,
+        }],
+        [ConversationTemplateRowLikeCpp {
+            id: CONV_ID,
+            first_line_id: 1001,
+            texture_kit_id: 7,
+            flags: 0,
+            script_name: "p2_144_conv_script".to_string(),
+        }],
         |_| true,
         |_| false,
         |_| true,
@@ -762,9 +1042,26 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
     );
 
     let hc = SessionHandlerCatalogsLikeCpp::default();
-    exec_spell(&mut bg_session, &hc, SPELL_CONV_PUB, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
-    exec_spell(&mut bg_session, &hc, SPELL_CONV_PRIV, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
-    global_conversation_script_registry_like_cpp().unregister_handler_like_cpp("p2_144_conv_script");
+    exec_spell(
+        &mut bg_session,
+        &hc,
+        SPELL_CONV_PUB,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
+    exec_spell(
+        &mut bg_session,
+        &hc,
+        SPELL_CONV_PRIV,
+        p_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
+    global_conversation_script_registry_like_cpp()
+        .unregister_handler_like_cpp("p2_144_conv_script");
 
     let convs: Vec<(u32, ObjectGuid, usize)> = {
         let mgr = bg_mgr.lock().unwrap();
@@ -774,14 +1071,26 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
             .into_iter()
             .filter_map(|g| {
                 map.with_conversation_like_cpp(g, |c| {
-                    (c.world().object().entry(), c.private_object_owner(), c.data().lines.len())
+                    (
+                        c.world().object().entry(),
+                        c.private_object_owner(),
+                        c.data().lines.len(),
+                    )
                 })
             })
             .collect()
     };
     assert_eq!(convs.len(), 2);
-    assert!(convs.iter().any(|&(id, priv_owner, lines)| id == CONV_ID && priv_owner.is_empty() && lines == 1));
-    assert!(convs.iter().any(|&(id, priv_owner, lines)| id == CONV_ID && priv_owner == p_guid && lines == 1));
+    assert!(
+        convs
+            .iter()
+            .any(|&(id, priv_owner, lines)| id == CONV_ID && priv_owner.is_empty() && lines == 1)
+    );
+    assert!(
+        convs
+            .iter()
+            .any(|&(id, priv_owner, lines)| id == CONV_ID && priv_owner == p_guid && lines == 1)
+    );
     assert_eq!(
         *script_events.lock().unwrap(),
         vec![
@@ -800,23 +1109,45 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
         let mut corpse = Corpse::new_at(CorpseType::ResurrectablePvp, 100);
         corpse.world_mut().object_mut().create(corpse_guid);
         corpse.world_mut().set_map(489, 144).unwrap();
-        corpse.world_mut().relocate(Position::new(11.0, 10.0, 0.0, 0.0));
+        corpse
+            .world_mut()
+            .relocate(Position::new(11.0, 10.0, 0.0, 0.0));
         corpse.set_owner_guid(victim_guid);
         map.add_corpse_to_map_like_cpp(corpse).unwrap();
     }
-    exec_spell(&mut bg_session, &hc, SPELL_SKIN_CORPSE, corpse_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut bg_session,
+        &hc,
+        SPELL_SKIN_CORPSE,
+        corpse_guid,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     {
         let mgr = bg_mgr.lock().unwrap();
         let map = mgr.find_map(489, 144).unwrap().map();
-        assert!(map.corpse_guid_by_player_like_cpp(victim_guid).is_none(), "resurrectable corpse must be converted to bones");
-        let bones = map.get_typed_corpse(corpse_guid).expect("bones with same counter must exist");
+        assert!(
+            map.corpse_guid_by_player_like_cpp(victim_guid).is_none(),
+            "resurrectable corpse must be converted to bones"
+        );
+        let bones = map
+            .get_typed_corpse(corpse_guid)
+            .expect("bones with same counter must exist");
         assert_eq!(bones.corpse_type(), CorpseType::Bones);
         assert_ne!(bones.data().dynamic_flags & CORPSE_DYNFLAG_LOOTABLE, 0);
     }
 
     // Negative gate: SkinPlayerCorpse on normal map (0) outside Wintergrasp leaves corpse untouched.
-    let (mut world_session, world_mgr, _wh, _wsrx) =
-        make_session(144_209, p_guid, 0, 0, MAP_COMMON, spell_store, spell_misc_store);
+    let (mut world_session, world_mgr, _wh, _wsrx) = make_session(
+        144_209,
+        p_guid,
+        0,
+        0,
+        MAP_COMMON,
+        spell_store,
+        spell_misc_store,
+    );
     let world_corpse = ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, 0, 0, 0, 144_556);
     {
         let mut mgr = world_mgr.lock().unwrap();
@@ -824,13 +1155,29 @@ async fn p2_144_conversations_and_skin_player_corpse_bg_and_world_gates() {
         let mut corpse = Corpse::new_at(CorpseType::ResurrectablePvp, 100);
         corpse.world_mut().object_mut().create(world_corpse);
         corpse.world_mut().set_map(0, 0).unwrap();
-        corpse.world_mut().relocate(Position::new(11.0, 10.0, 0.0, 0.0));
+        corpse
+            .world_mut()
+            .relocate(Position::new(11.0, 10.0, 0.0, 0.0));
         corpse.set_owner_guid(victim_guid);
         map.add_corpse_to_map_like_cpp(corpse).unwrap();
     }
-    exec_spell(&mut world_session, &hc, SPELL_SKIN_CORPSE, world_corpse, SpellTargetData::default(), SpellCastMetadata::default()).await;
+    exec_spell(
+        &mut world_session,
+        &hc,
+        SPELL_SKIN_CORPSE,
+        world_corpse,
+        SpellTargetData::default(),
+        SpellCastMetadata::default(),
+    )
+    .await;
     assert_eq!(
-        world_mgr.lock().unwrap().find_map(0, 0).unwrap().map().corpse_guid_by_player_like_cpp(victim_guid),
+        world_mgr
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .corpse_guid_by_player_like_cpp(victim_guid),
         Some(world_corpse),
         "non-BG non-Wintergrasp map must NOT convert corpse on SkinPlayerCorpse"
     );

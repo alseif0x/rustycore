@@ -502,13 +502,13 @@ fn creature_spell_level_for_difficulty_like_cpp(
         return Err(());
     };
     let entry = creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, config)
-    .into_iter()
-    .find_map(|diff| {
-        levels_store
-            .entries_like_cpp()
-            .filter(|e| e.spell_id == spell_id && e.difficulty_id == diff)
-            .max_by_key(|e| e.id)
-    });
+        .into_iter()
+        .find_map(|diff| {
+            levels_store
+                .entries_like_cpp()
+                .filter(|e| e.spell_id == spell_id && e.difficulty_id == diff)
+                .max_by_key(|e| e.id)
+        });
     Ok(entry.map_or(0, |e| u32::try_from(e.spell_level).unwrap_or(0)))
 }
 

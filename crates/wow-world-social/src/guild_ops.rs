@@ -110,7 +110,9 @@ impl GuildHandlerCxLikeCpp<'_> {
         let realm_id = core.realm_id();
         let guild_id = req.guild_guid.counter() as u64;
         let info = core
-            .directory.guild_registry.as_ref()
+            .directory
+            .guild_registry
+            .as_ref()
             .and_then(|reg| reg.get_by_id(guild_id))
             .map(|guild| GuildInfoData {
                 guild_guid: guild.guid(realm_id),
@@ -144,7 +146,9 @@ impl GuildHandlerCxLikeCpp<'_> {
             return;
         };
         let Some(guild) = core
-            .directory.guild_registry.as_ref()
+            .directory
+            .guild_registry
+            .as_ref()
             .and_then(|reg| reg.get_by_player(&player_guid))
         else {
             return;
@@ -211,7 +215,9 @@ impl GuildHandlerCxLikeCpp<'_> {
         let core = self.hub.shared().core;
         let guild_id = req.guild_guid.counter() as u64;
         let Some(guild) = core
-            .directory.guild_registry.as_ref()
+            .directory
+            .guild_registry
+            .as_ref()
             .and_then(|reg| reg.get_by_id(guild_id))
         else {
             return;
@@ -247,7 +253,9 @@ impl GuildHandlerCxLikeCpp<'_> {
             return;
         };
         let Some(guild) = core
-            .directory.guild_registry.as_ref()
+            .directory
+            .guild_registry
+            .as_ref()
             .and_then(|reg| reg.get_by_player(&player_guid))
         else {
             return;
@@ -274,7 +282,9 @@ impl GuildHandlerCxLikeCpp<'_> {
             return;
         };
         let Some(guild) = core
-            .directory.guild_registry.as_ref()
+            .directory
+            .guild_registry
+            .as_ref()
             .and_then(|reg| reg.get_by_player(&player_guid))
         else {
             return;
@@ -446,7 +456,9 @@ impl GuildHandlerCxLikeCpp<'_> {
     /// Clear any pending invite in `GuildRegistry` when declining.
     pub(crate) fn decline_guild_invite_in_registry_like_cpp(&self) {
         let core = self.hub.shared().core;
-        if let (Some(guid), Some(reg)) = (core.player_guid(), core.directory.guild_registry.as_ref()) {
+        if let (Some(guid), Some(reg)) =
+            (core.player_guid(), core.directory.guild_registry.as_ref())
+        {
             let _ = reg.decline_invite(&guid);
         }
     }
@@ -465,7 +477,15 @@ impl GuildHandlerCxLikeCpp<'_> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref().cloned() else {
+        let Some(reg) = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .cloned()
+        else {
             self.send_guild_command_result(
                 GuildCommandType::LeaveGuild,
                 GuildCommandError::PlayerNotInGuild,
@@ -515,8 +535,7 @@ impl GuildHandlerCxLikeCpp<'_> {
                 ..
             }) => {
                 self.set_canonical_player_guild_id(0);
-                let ach_reg =
-                    wow_world_core::session::global_guild_achievement_registry_like_cpp();
+                let ach_reg = wow_world_core::session::global_guild_achievement_registry_like_cpp();
                 for &member_guid in &former_members {
                     ach_reg.clear_member_tracking_like_cpp(member_guid);
                 }
@@ -765,8 +784,7 @@ impl GuildHandlerCxLikeCpp<'_> {
         match reg.disband_guild(actor_guid) {
             Ok((guild_id, _, members)) => {
                 self.set_canonical_player_guild_id(0);
-                let ach_reg =
-                    wow_world_core::session::global_guild_achievement_registry_like_cpp();
+                let ach_reg = wow_world_core::session::global_guild_achievement_registry_like_cpp();
                 for &member_guid in &members {
                     ach_reg.clear_member_tracking_like_cpp(member_guid);
                 }

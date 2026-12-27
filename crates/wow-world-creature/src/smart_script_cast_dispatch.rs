@@ -557,7 +557,9 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
         let go_basic_bytes = go_pkt.to_bytes();
         let go_full_bytes = go_pkt.to_full_log_bytes_like_cpp(&cast.caster_log_data);
 
-        let dmg_pair = (cast.damage_raw > 0 || cast.damage_absorbed > 0 || cast.damage_resisted > 0)
+        let dmg_pair = (cast.damage_raw > 0
+            || cast.damage_absorbed > 0
+            || cast.damage_resisted > 0)
             .then(|| {
                 let original_damage = cast
                     .damage_raw
@@ -640,29 +642,30 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
                 heal_pkt.to_full_log_bytes_like_cpp(log_data),
             )
         });
-        let encode_aura = |aura: &crate::smart_script_pending_casts::SmartScriptAppliedAuraLikeCpp| {
-            AuraUpdate {
-                unit_guid: aura.target_guid,
-                update_all: false,
-                auras: vec![AuraInfoLikeCpp {
-                    slot: aura.slot,
-                    aura_data: Some(AuraDataInfoLikeCpp {
-                        cast_id,
-                        spell_id: cast.spell_id as i32,
-                        spell_visual_id: spell_visual_id as i32,
-                        flags: aura.aura_flags,
-                        active_flags: aura.effect_mask,
-                        caster_guid: cast.caster_guid,
-                        cast_level: aura.cast_level,
-                        applications: aura.stack_count,
-                        duration_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
-                        remaining_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
-                        points: aura.points.clone(),
-                    }),
-                }],
-            }
-            .to_bytes()
-        };
+        let encode_aura =
+            |aura: &crate::smart_script_pending_casts::SmartScriptAppliedAuraLikeCpp| {
+                AuraUpdate {
+                    unit_guid: aura.target_guid,
+                    update_all: false,
+                    auras: vec![AuraInfoLikeCpp {
+                        slot: aura.slot,
+                        aura_data: Some(AuraDataInfoLikeCpp {
+                            cast_id,
+                            spell_id: cast.spell_id as i32,
+                            spell_visual_id: spell_visual_id as i32,
+                            flags: aura.aura_flags,
+                            active_flags: aura.effect_mask,
+                            caster_guid: cast.caster_guid,
+                            cast_level: aura.cast_level,
+                            applications: aura.stack_count,
+                            duration_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
+                            remaining_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
+                            points: aura.points.clone(),
+                        }),
+                    }],
+                }
+                .to_bytes()
+            };
         let aura_bytes = cast.applied_aura.as_ref().map(encode_aura);
         let reflected_aura_bytes = cast.reflected_applied_aura.as_ref().map(encode_aura);
 

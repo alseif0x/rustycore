@@ -332,7 +332,10 @@ impl TaxiNetworkCatalogLikeCpp {
         if from_node_id == to_node_id {
             return Vec::new();
         }
-        if self.get_taxi_path_like_cpp(from_node_id, to_node_id).is_some() {
+        if self
+            .get_taxi_path_like_cpp(from_node_id, to_node_id)
+            .is_some()
+        {
             return vec![from_node_id, to_node_id];
         }
         if !self.nodes.contains_key(&from_node_id) || !self.nodes.contains_key(&to_node_id) {
@@ -447,10 +450,38 @@ mod tests {
     #[test]
     fn nearest_node_reachable_mask_and_dijkstra_route_work_like_cpp() {
         let nodes = TaxiNodesDb2Store::from_entries([
-            node(2, 0, -8835.0, 490.0, 109.6, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP),
-            node(6, 0, -4821.0, -1152.0, 502.2, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP),
-            node(7, 0, -3793.0, -824.0, 14.0, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP),
-            node(23, 1, 1676.0, -4313.0, 61.5, TAXI_NODE_FLAG_SHOW_ON_HORDE_MAP),
+            node(
+                2,
+                0,
+                -8835.0,
+                490.0,
+                109.6,
+                TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
+            ),
+            node(
+                6,
+                0,
+                -4821.0,
+                -1152.0,
+                502.2,
+                TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
+            ),
+            node(
+                7,
+                0,
+                -3793.0,
+                -824.0,
+                14.0,
+                TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
+            ),
+            node(
+                23,
+                1,
+                1676.0,
+                -4313.0,
+                61.5,
+                TAXI_NODE_FLAG_SHOW_ON_HORDE_MAP,
+            ),
         ]);
         let paths = TaxiPathStore::from_entries([
             TaxiPathEntry {
@@ -469,7 +500,11 @@ mod tests {
         let path_nodes = TaxiPathNodeStore::from_entries([
             TaxiPathNodeEntry {
                 id: 1,
-                loc: Db2Position3 { x: -8835.0, y: 490.0, z: 109.6 },
+                loc: Db2Position3 {
+                    x: -8835.0,
+                    y: 490.0,
+                    z: 109.6,
+                },
                 path_id: 10,
                 node_index: 0,
                 continent_id: 0,
@@ -480,7 +515,11 @@ mod tests {
             },
             TaxiPathNodeEntry {
                 id: 2,
-                loc: Db2Position3 { x: -4821.0, y: -1152.0, z: 502.2 },
+                loc: Db2Position3 {
+                    x: -4821.0,
+                    y: -1152.0,
+                    z: 502.2,
+                },
                 path_id: 10,
                 node_index: 1,
                 continent_id: 0,
@@ -491,7 +530,11 @@ mod tests {
             },
             TaxiPathNodeEntry {
                 id: 3,
-                loc: Db2Position3 { x: -4821.0, y: -1152.0, z: 502.2 },
+                loc: Db2Position3 {
+                    x: -4821.0,
+                    y: -1152.0,
+                    z: 502.2,
+                },
                 path_id: 11,
                 node_index: 0,
                 continent_id: 0,
@@ -502,7 +545,11 @@ mod tests {
             },
             TaxiPathNodeEntry {
                 id: 4,
-                loc: Db2Position3 { x: -3793.0, y: -824.0, z: 14.0 },
+                loc: Db2Position3 {
+                    x: -3793.0,
+                    y: -824.0,
+                    z: 14.0,
+                },
                 path_id: 11,
                 node_index: 1,
                 continent_id: 0,
@@ -522,9 +569,18 @@ mod tests {
             catalog.nearest_taxi_node_like_cpp(-8830.0, 492.0, 110.0, 0, false),
             None
         );
-        assert_eq!(catalog.complete_node_route_like_cpp(2, 7, true), vec![2, 6, 7]);
-        assert_eq!(catalog.mount_creature_id_for_node_like_cpp(2, true, false), 541);
-        assert_eq!(catalog.mount_creature_id_for_node_like_cpp(2, false, false), 2224);
+        assert_eq!(
+            catalog.complete_node_route_like_cpp(2, 7, true),
+            vec![2, 6, 7]
+        );
+        assert_eq!(
+            catalog.mount_creature_id_for_node_like_cpp(2, true, false),
+            541
+        );
+        assert_eq!(
+            catalog.mount_creature_id_for_node_like_cpp(2, false, false),
+            2224
+        );
 
         let reachable = catalog.reachable_nodes_mask_like_cpp(2);
         assert_eq!(reachable.len() % 8, 0);

@@ -32,9 +32,8 @@ use wow_data::{
     DisableMgrLikeCpp, DisableMgrRefsLikeCpp, ItemRandomPropertyTemplateEntry, ItemStatsStore,
     LFG_TYPE_HEROIC_LIKE_CPP, LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonRewardLikeCpp,
     LfgDungeonRewardRowLikeCpp, LfgDungeonStoreLikeCpp, LfgDungeonTemplateRowLikeCpp,
-    LfgDungeonsEntry, LfgDungeonsStore,
-    MapDifficultyEntry, MapDifficultyStore, MapEntry, MapStore, PlayerConditionEntry,
-    PlayerConditionStore,
+    LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry, MapDifficultyStore, MapEntry, MapStore,
+    PlayerConditionEntry, PlayerConditionStore,
 };
 use wow_entities::{
     AuraApplicationLikeCpp, MapObjectRecord, Player, PlayerAchievementRecord, PlayerInventoryItem,
@@ -196,18 +195,50 @@ fn conversation_line_conditions_evaluate_base_reputation_gm_battle_pets_and_play
         faction_store: Some(&factions),
         player_condition_store: Some(&player_conditions),
     };
-    assert!(is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 101, &player, None, full_extras
-    ));
-    assert!(is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 102, &player, None, full_extras
-    ));
-    assert!(is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 103, &player, None, full_extras
-    ));
-    assert!(is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 104, &player, None, full_extras
-    ));
+    assert!(
+        is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            101,
+            &player,
+            None,
+            full_extras
+        )
+    );
+    assert!(
+        is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            102,
+            &player,
+            None,
+            full_extras
+        )
+    );
+    assert!(
+        is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            103,
+            &player,
+            None,
+            full_extras
+        )
+    );
+    assert!(
+        is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            104,
+            &player,
+            None,
+            full_extras
+        )
+    );
 
     // Negative cases: non-GM, wrong battle-pet count, Horde race (Hostile base rep -> fails 101 & 104).
     let non_gm_extras = ConversationLineConditionExtrasLikeCpp {
@@ -215,19 +246,51 @@ fn conversation_line_conditions_evaluate_base_reputation_gm_battle_pets_and_play
         battle_pet_counts: &[(42, 1)],
         ..full_extras
     };
-    assert!(!is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 102, &player, None, non_gm_extras
-    ));
-    assert!(!is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 103, &player, None, non_gm_extras
-    ));
+    assert!(
+        !is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            102,
+            &player,
+            None,
+            non_gm_extras
+        )
+    );
+    assert!(
+        !is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            103,
+            &player,
+            None,
+            non_gm_extras
+        )
+    );
     player.unit_mut().set_race(2); // Orc -> base standing -3000 (Hostile)
-    assert!(!is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 101, &player, None, full_extras
-    ));
-    assert!(!is_conversation_line_condition_met_for_player_with_extras_like_cpp(
-        Some(&conditions), None, None, 104, &player, None, full_extras
-    ));
+    assert!(
+        !is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            101,
+            &player,
+            None,
+            full_extras
+        )
+    );
+    assert!(
+        !is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+            Some(&conditions),
+            None,
+            None,
+            104,
+            &player,
+            None,
+            full_extras
+        )
+    );
 }
 
 #[test]
@@ -243,7 +306,10 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
         let mut player = Player::new(Some(1), false);
         player.unit_mut().world_mut().object_mut().create(p_guid);
         player.unit_mut().world_mut().set_map(571, 0).unwrap();
-        player.unit_mut().world_mut().relocate(Position::new(1.0, 2.0, 3.0, 0.0));
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(1.0, 2.0, 3.0, 0.0));
         player.unit_mut().set_race(1);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(80);
@@ -269,11 +335,17 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
                 inventory_type: Some(19),
             },
         );
-        player.gameplay_state_mut().achievements.push(PlayerAchievementRecord {
-            achievement_id: 4_530,
-            completed_at: None,
-        });
-        player.gameplay_state_mut().quests.set_rewarded_like_cpp(24_500, true);
+        player
+            .gameplay_state_mut()
+            .achievements
+            .push(PlayerAchievementRecord {
+                achievement_id: 4_530,
+                completed_at: None,
+            });
+        player
+            .gameplay_state_mut()
+            .quests
+            .set_rewarded_like_cpp(24_500, true);
         player
             .unit_mut()
             .subsystems_mut()
@@ -382,20 +454,25 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
         lfg_entry(246, LFG_TYPE_HEROIC_LIKE_CPP, 601, 2, 1, 0.0, 0),   // DISABLE_TYPE_MAP
         lfg_entry(247, LFG_TYPE_HEROIC_LIKE_CPP, 602, 2, 1, 0.0, 0),   // DISABLE_TYPE_LFG_MAP
     ]);
-    let maps = MapStore::from_entries(
-        [574, 576, 595, 600, 601, 602].into_iter().map(|id| MapEntry {
-            id,
-            instance_type: 1,
-            expansion_id: 2,
-            parent_map_id: -1,
-            cosmetic_parent_map_id: -1,
-            flags1: 0,
-            flags2: 0,
-        }),
-    );
+    let maps =
+        MapStore::from_entries(
+            [574, 576, 595, 600, 601, 602]
+                .into_iter()
+                .map(|id| MapEntry {
+                    id,
+                    instance_type: 1,
+                    expansion_id: 2,
+                    parent_map_id: -1,
+                    cosmetic_parent_map_id: -1,
+                    flags1: 0,
+                    flags2: 0,
+                }),
+        );
     let diffs = MapDifficultyStore::from_entries(
-        [574, 576, 595, 600, 601, 602].into_iter().enumerate().map(|(i, map_id)| {
-            MapDifficultyEntry {
+        [574, 576, 595, 600, 601, 602]
+            .into_iter()
+            .enumerate()
+            .map(|(i, map_id)| MapDifficultyEntry {
                 id: (i + 1) as u32,
                 message: String::new(),
                 map_id,
@@ -404,8 +481,7 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
                 reset_interval: 1,
                 max_players: 5,
                 flags: 0,
-            }
-        }),
+            }),
     );
     let lfg_store = LfgDungeonStoreLikeCpp::from_sources_like_cpp(
         &db2,
@@ -519,14 +595,34 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
         |_| true,
         |_, _| false,
     );
-    let status_map: std::collections::HashMap<u32, u32> =
-        locks.iter().map(|(id, info)| (*id, info.lock_status)).collect();
-    assert_eq!(status_map.get(&242), Some(&LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP));
-    assert_eq!(status_map.get(&243), Some(&LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP));
-    assert_eq!(status_map.get(&244), Some(&LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP));
-    assert_eq!(status_map.get(&245), Some(&LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP));
-    assert_eq!(status_map.get(&246), Some(&LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP));
-    assert_eq!(status_map.get(&247), Some(&LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP));
+    let status_map: std::collections::HashMap<u32, u32> = locks
+        .iter()
+        .map(|(id, info)| (*id, info.lock_status))
+        .collect();
+    assert_eq!(
+        status_map.get(&242),
+        Some(&LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP)
+    );
+    assert_eq!(
+        status_map.get(&243),
+        Some(&LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP)
+    );
+    assert_eq!(
+        status_map.get(&244),
+        Some(&LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP)
+    );
+    assert_eq!(
+        status_map.get(&245),
+        Some(&LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP)
+    );
+    assert_eq!(
+        status_map.get(&246),
+        Some(&LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
+    );
+    assert_eq!(
+        status_map.get(&247),
+        Some(&LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
+    );
 
     // Low-level remote member blocks party join via `get_compatible_dungeons_like_cpp`.
     let low_lvl_member = LfgMemberLockSnapshotLikeCpp {
@@ -674,19 +770,54 @@ fn lfg_mixed_random_and_specific_group_matches_and_rewards_only_random_participa
 
     // 2 Random Heroic (selected = [262], expanded queue_slots = [242]) + 3 Specific ([242]).
     let _ = mgr.join_lfg_with_selected_dungeons_like_cpp(
-        p_rand_tank, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![242], vec![262], false, 100,
+        p_rand_tank,
+        None,
+        &[],
+        LFG_ROLE_TANK_LIKE_CPP,
+        vec![242],
+        vec![262],
+        false,
+        100,
     );
     let _ = mgr.join_lfg_with_selected_dungeons_like_cpp(
-        p_rand_heal, None, &[], LFG_ROLE_HEALER_LIKE_CPP, vec![242], vec![262], false, 101,
+        p_rand_heal,
+        None,
+        &[],
+        LFG_ROLE_HEALER_LIKE_CPP,
+        vec![242],
+        vec![262],
+        false,
+        101,
     );
     let _ = mgr.join_lfg_with_selected_dungeons_like_cpp(
-        p_spec_1, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![242], vec![242], false, 102,
+        p_spec_1,
+        None,
+        &[],
+        LFG_ROLE_DAMAGE_LIKE_CPP,
+        vec![242],
+        vec![242],
+        false,
+        102,
     );
     let _ = mgr.join_lfg_with_selected_dungeons_like_cpp(
-        p_spec_2, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![242], vec![242], false, 103,
+        p_spec_2,
+        None,
+        &[],
+        LFG_ROLE_DAMAGE_LIKE_CPP,
+        vec![242],
+        vec![242],
+        false,
+        103,
     );
     let last = mgr.join_lfg_with_selected_dungeons_like_cpp(
-        p_spec_3, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![242], vec![242], false, 104,
+        p_spec_3,
+        None,
+        &[],
+        LFG_ROLE_DAMAGE_LIKE_CPP,
+        vec![242],
+        vec![242],
+        false,
+        104,
     );
     let proposal_id = match last {
         LfgJoinOutcomeLikeCpp::Queued {
@@ -701,9 +832,18 @@ fn lfg_mixed_random_and_specific_group_matches_and_rewards_only_random_participa
     };
 
     // Per-player GetSelectedRandomDungeon returns Some(262) ONLY for Random-queued players.
-    assert_eq!(mgr.get_selected_random_dungeon_like_cpp(p_rand_tank, &lfg_store), Some(262));
-    assert_eq!(mgr.get_selected_random_dungeon_like_cpp(p_rand_heal, &lfg_store), Some(262));
-    assert_eq!(mgr.get_selected_random_dungeon_like_cpp(p_spec_1, &lfg_store), None);
+    assert_eq!(
+        mgr.get_selected_random_dungeon_like_cpp(p_rand_tank, &lfg_store),
+        Some(262)
+    );
+    assert_eq!(
+        mgr.get_selected_random_dungeon_like_cpp(p_rand_heal, &lfg_store),
+        Some(262)
+    );
+    assert_eq!(
+        mgr.get_selected_random_dungeon_like_cpp(p_spec_1, &lfg_store),
+        None
+    );
 
     // All 5 accept -> start_run_for_accepted_proposal_with_picker_like_cpp preserves per-player selections.
     let mut final_players = Vec::new();

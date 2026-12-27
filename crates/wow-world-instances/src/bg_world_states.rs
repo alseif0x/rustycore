@@ -26,10 +26,10 @@ use crate::bg_match_runtime::BgObjectivesRuntimeLikeCpp;
 use crate::bg_match_tracker::{
     BG_AB_MAX_TEAM_SCORE_LIKE_CPP, BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
     BG_EY_MAX_TEAM_SCORE_LIKE_CPP, BG_IOC_INITIAL_REINFORCEMENTS_LIKE_CPP,
-    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
-    BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
-    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_MATCH_REGISTRY,
-    BG_WSG_MAX_TEAM_SCORE_LIKE_CPP, BgMatchStateLikeCpp, BgTeamLikeCpp,
+    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP, BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+    BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+    BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_MATCH_REGISTRY, BG_WSG_MAX_TEAM_SCORE_LIKE_CPP,
+    BgMatchStateLikeCpp, BgTeamLikeCpp,
 };
 use crate::bg_objectives::{AbNodeStateLikeCpp, EyFlagStateLikeCpp, WsgFlagStateLikeCpp};
 use crate::bg_objectives_av::{AvNodeLikeCpp, AvNodeStateLikeCpp};
@@ -270,7 +270,10 @@ pub(crate) fn bg_world_states_from_match_like_cpp(bg: &BgMatchStateLikeCpp) -> V
                 BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP as i32,
             ));
             let snowfall = av.nodes[AvNodeLikeCpp::SnowfallGrave.index()];
-            out.push((1966, i32::from(snowfall.state == AvNodeStateLikeCpp::Neutral)));
+            out.push((
+                1966,
+                i32::from(snowfall.state == AvNodeStateLikeCpp::Neutral),
+            ));
             out.push((
                 1341,
                 i32::from(
@@ -318,9 +321,18 @@ pub(crate) fn bg_world_states_from_match_like_cpp(bg: &BgMatchStateLikeCpp) -> V
                     None => 0,
                 };
                 out.push((owner_ws, owner_val));
-                out.push((ctrl_ws, i32::from(info.state == AvNodeStateLikeCpp::Controlled)));
-                out.push((assault_ws, i32::from(info.state == AvNodeStateLikeCpp::Assaulted)));
-                out.push((destr_ws, i32::from(info.state == AvNodeStateLikeCpp::Destroyed)));
+                out.push((
+                    ctrl_ws,
+                    i32::from(info.state == AvNodeStateLikeCpp::Controlled),
+                ));
+                out.push((
+                    assault_ws,
+                    i32::from(info.state == AvNodeStateLikeCpp::Assaulted),
+                ));
+                out.push((
+                    destr_ws,
+                    i32::from(info.state == AvNodeStateLikeCpp::Destroyed),
+                ));
             }
         }
         BgObjectivesRuntimeLikeCpp::Sota(sota) => {

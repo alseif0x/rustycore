@@ -560,8 +560,12 @@ impl WorldSocket {
                 WorldSocketError::AuthFailed("account not found for ticket".into())
             })?;
 
-        self.handle_auth_session_with_lookup_like_cpp(&auth_session, &account, Some(account_lookup))
-            .await?;
+        self.handle_auth_session_with_lookup_like_cpp(
+            &auth_session,
+            &account,
+            Some(account_lookup),
+        )
+        .await?;
 
         // Send EnterEncryptedMode only — AuthResponse is sent later as an
         // encrypted packet from the WorldSession (matches C# flow).

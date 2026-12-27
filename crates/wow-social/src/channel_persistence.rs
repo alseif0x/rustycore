@@ -348,8 +348,10 @@ impl ChannelRegistry {
         }
 
         let needle = name_part.trim().to_lowercase();
-        let mut matches: Vec<(String, Result<ChannelAddonSayOutcomeLikeCpp, (String, i32, u8)>)> =
-            Vec::new();
+        let mut matches: Vec<(
+            String,
+            Result<ChannelAddonSayOutcomeLikeCpp, (String, i32, u8)>,
+        )> = Vec::new();
         for entry in &self.channels {
             let ch = entry.value();
             if !ch.members.contains_key(&sender_guid) {
@@ -397,7 +399,10 @@ mod tests {
 
     #[test]
     fn cpp_team_mapping_matches_channel_mgr_for_team() {
-        assert_eq!(team_mask_to_cpp_team_like_cpp(1), CPP_TEAM_ALLIANCE_LIKE_CPP);
+        assert_eq!(
+            team_mask_to_cpp_team_like_cpp(1),
+            CPP_TEAM_ALLIANCE_LIKE_CPP
+        );
         assert_eq!(team_mask_to_cpp_team_like_cpp(2), CPP_TEAM_HORDE_LIKE_CPP);
         assert_eq!(cpp_team_to_team_mask_like_cpp(469, false), Some(1));
         assert_eq!(cpp_team_to_team_mask_like_cpp(67, false), Some(2));

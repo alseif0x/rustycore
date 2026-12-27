@@ -429,7 +429,10 @@ fn make_session(
     );
     session.set_canonical_map_manager(Arc::clone(manager));
     session.set_player_registry(Arc::clone(registry));
-    session.set_group_registry(Arc::clone(group_registry), Arc::new(PendingInvites::default()));
+    session.set_group_registry(
+        Arc::clone(group_registry),
+        Arc::new(PendingInvites::default()),
+    );
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
         core.player_guid = Some(guid);
@@ -531,8 +534,7 @@ async fn request_lfg_list_blacklist_and_rbac_deny_gate_match_cpp() {
     );
     let disable_mgr = Arc::new(disable_mgr_raw);
 
-    let (mut session, send_rx) =
-        make_session(p1, h1, &manager, &registry, &group_registry, None);
+    let (mut session, send_rx) = make_session(p1, h1, &manager, &registry, &group_registry, None);
     session.set_map_store(Arc::clone(&map_store));
     session.set_access_requirement_store(ar_store);
     session.set_disable_mgr(disable_mgr);
@@ -555,7 +557,10 @@ async fn request_lfg_list_blacklist_and_rbac_deny_gate_match_cpp() {
         .collect();
     let slot_of = |id: u32| lfg_store.get(id).unwrap().entry_like_cpp();
     assert!(!by_slot.contains_key(&slot_of(1261)));
-    assert_eq!(by_slot[&slot_of(1262)].0, LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP);
+    assert_eq!(
+        by_slot[&slot_of(1262)].0,
+        LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP
+    );
     assert_eq!(
         by_slot[&slot_of(1263)],
         (LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP, 180, 0)
@@ -564,7 +569,10 @@ async fn request_lfg_list_blacklist_and_rbac_deny_gate_match_cpp() {
         by_slot[&slot_of(1264)].0,
         LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP
     );
-    assert_eq!(by_slot[&slot_of(1265)].0, LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
+    assert_eq!(
+        by_slot[&slot_of(1265)].0,
+        LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP
+    );
 
     // 2. Denying `RBAC_PERM_JOIN_DUNGEON_FINDER` (`6`) locks EVERY dungeon with RAID_LOCKED (`6`),
     //    blocks `DfGetSystemInfo` with RAID_LOCKED (`6`), and rejects solo `DfJoin` with NO_SLOTS (`0x22`).
@@ -721,7 +729,10 @@ async fn lfg_proposal_begin_accept_decline_and_group_found_fanout_to_all_partici
             mk_df_join(false, role, &[slot_id]),
         )
         .await;
-        assert_eq!(decode_join_result(&rx.try_recv().unwrap()), LFG_JOIN_OK_LIKE_CPP);
+        assert_eq!(
+            decode_join_result(&rx.try_recv().unwrap()),
+            LFG_JOIN_OK_LIKE_CPP
+        );
         let (reason, _, _, joined, lfg_joined, queued) =
             decode_update_status(&rx.try_recv().unwrap());
         assert_eq!(reason, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP);
@@ -757,7 +768,10 @@ async fn lfg_proposal_begin_accept_decline_and_group_found_fanout_to_all_partici
         let (reason, slots, _, joined, _, _) = decode_update_status(&rx.try_recv().unwrap());
         assert_eq!(reason, LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP);
         assert!(joined);
-        assert_eq!(slots, vec![lfg_store.get(slot_id).unwrap().entry_like_cpp()]);
+        assert_eq!(
+            slots,
+            vec![lfg_store.get(slot_id).unwrap().entry_like_cpp()]
+        );
         let (pid, state, count, responded) = decode_proposal_update(&rx.try_recv().unwrap());
         assert_eq!(state, LFG_PROPOSAL_INITIATING_LIKE_CPP);
         assert_eq!(count, 5);
@@ -862,8 +876,14 @@ async fn lfg_proposal_begin_accept_decline_and_group_found_fanout_to_all_partici
         let (r2, _, p2, _, lg2, _) = decode_update_status(&rx.try_recv().unwrap());
         let (r3, _, p3, _, lg3, _) = decode_update_status(&rx.try_recv().unwrap());
         assert_eq!((r1, p1), (LFG_UPDATETYPE_GROUP_FOUND_LIKE_CPP, false));
-        assert_eq!((r2, p2, lg2), (LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, true, false));
-        assert_eq!((r3, p3, lg3), (LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, false, false));
+        assert_eq!(
+            (r2, p2, lg2),
+            (LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, true, false)
+        );
+        assert_eq!(
+            (r3, p3, lg3),
+            (LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, false, false)
+        );
     }
 
     for (sess, guid) in [
@@ -888,8 +908,7 @@ async fn lfg_party_role_check_and_party_leave_fanout_with_cpp_enum_values() {
     let mate = ObjectGuid::create_player(1, 126_202);
     let (h_leader, rx_leader, _cmd_leader) =
         register_player(&manager, &registry, leader, "Leader", 80, true);
-    let (h_mate, rx_mate, _cmd_mate) =
-        register_player(&manager, &registry, mate, "Mate", 80, true);
+    let (h_mate, rx_mate, _cmd_mate) = register_player(&manager, &registry, mate, "Mate", 80, true);
 
     let mut grp = GroupInfo::new(leader);
     grp.add_member(mate);
@@ -966,7 +985,8 @@ async fn lfg_party_role_check_and_party_leave_fanout_with_cpp_enum_values() {
             decode_role_check_status(&rx.try_recv().unwrap()),
             LFG_ROLECHECK_FINISHED_LIKE_CPP
         );
-        let (reason, _, is_party, joined, _, queued) = decode_update_status(&rx.try_recv().unwrap());
+        let (reason, _, is_party, joined, _, queued) =
+            decode_update_status(&rx.try_recv().unwrap());
         assert_eq!(reason, LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP);
         assert!(is_party && joined && queued);
     }

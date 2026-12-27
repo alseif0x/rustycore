@@ -27,8 +27,8 @@ use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{aura_types, cast_prerequisites, spell_effect_types};
 use wow_data::{
     DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, SpellAuraRestrictionsEntry,
-    SpellAuraRestrictionsStore, SpellCastTimesStore, SpellCategoriesEntry, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellClassOptionsEntry, SpellClassOptionsStore,
+    SpellAuraRestrictionsStore, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesEntry, SpellCategoriesStore, SpellClassOptionsEntry, SpellClassOptionsStore,
     SpellCooldownsStore, SpellDurationEntry, SpellDurationStore, SpellEffectDb2Entry,
     SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsEntry, SpellInterruptsStore,
     SpellMiscEntry, SpellMiscStore, SpellPowerCostInfoLikeCpp, SpellPowerDifficultyStore,
@@ -225,7 +225,11 @@ fn setup_session_with_player(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -651,10 +655,9 @@ async fn cast_flag_immunity_mechanic_mask_for_spell_start_and_channel_start() {
             .entry(aura_types::SPELL_AURA_MECHANIC_IMMUNITY_MASK)
             .or_default()
             .push(a_int);
-        auras.applied_aura_misc_values.insert(
-            a_int,
-            (1_u32 << (MECHANIC_INTERRUPT_LIKE_CPP - 1)) as i32,
-        );
+        auras
+            .applied_aura_misc_values
+            .insert(a_int, (1_u32 << (MECHANIC_INTERRUPT_LIKE_CPP - 1)) as i32);
 
         let a_root = AppliedAuraRef::new(SPELL_MECH_ROOT_IMMUNE, player_guid, 2, 1);
         auras
@@ -667,7 +670,8 @@ async fn cast_flag_immunity_mechanic_mask_for_spell_start_and_channel_start() {
             .insert(a_root, MECHANIC_ROOT_LIKE_CPP as i32);
     }
 
-    let expected_mask = (1_u32 << MECHANIC_SILENCE_LIKE_CPP) | (1_u32 << MECHANIC_INTERRUPT_LIKE_CPP);
+    let expected_mask =
+        (1_u32 << MECHANIC_SILENCE_LIKE_CPP) | (1_u32 << MECHANIC_INTERRUPT_LIKE_CPP);
     let meta = SpellCastMetadata::default();
 
     // 1. Timed cast of silence-interruptible spell emits CAST_FLAG_IMMUNITY with SILENCE | INTERRUPT only.
@@ -715,15 +719,8 @@ async fn cast_flag_immunity_mechanic_mask_for_spell_start_and_channel_start() {
     let _ = drain_opcodes(&send_rx);
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 174_001);
     let spawn_catalogs = CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        0,
-        0,
-        0,
-        SPELL_CHANNELED_SILENCE,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 0, 0, 0, SPELL_CHANNELED_SILENCE, 1);
     let chan_meta = SpellCastMetadata {
         from_client: true,
         client_cast_id: Some(cast_id),
@@ -915,18 +912,16 @@ async fn death_knight_rune_list_reports_start_and_post_debit_or_activate_counts(
     // Cast 1: Spend 2 runes (6 -> 4 => start 0x3F, count 0x0F).
     let res_rev = SessionHubHostLikeCpp::core(&session)
         .player_handle_like_cpp
-        .and_then(|h| manager.lock().unwrap().player_active_residence_revision_like_cpp(h))
+        .and_then(|h| {
+            manager
+                .lock()
+                .unwrap()
+                .player_active_residence_revision_like_cpp(h)
+        })
         .map(|(_, rev)| rev);
     let _ = drain_opcodes(&send_rx);
-    let cast1 = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        0,
-        0,
-        0,
-        SPELL_RUNE_STRIKE_COST,
-        1,
-    );
+    let cast1 =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 0, 0, 0, SPELL_RUNE_STRIKE_COST, 1);
     let meta1 = SpellCastMetadata {
         from_client: true,
         client_cast_id: Some(cast1),
@@ -969,15 +964,8 @@ async fn death_knight_rune_list_reports_start_and_post_debit_or_activate_counts(
     assert_eq!(runes_after_debit, 4);
 
     // Cast 2: SPELL_EFFECT_ACTIVATE_RUNE restores 1 rune at launch before SendSpellGo (4 -> 5 => start 0x0F, count 0x1F).
-    let cast2 = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        0,
-        0,
-        0,
-        SPELL_BLOOD_TAP_ACTIVATE,
-        2,
-    );
+    let cast2 =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 0, 0, 0, SPELL_BLOOD_TAP_ACTIVATE, 2);
     let meta2 = SpellCastMetadata {
         from_client: true,
         client_cast_id: Some(cast2),
@@ -1213,10 +1201,12 @@ fn ability_ignore_aurastate_enables_ice_lance_frozen_triple_and_caster_aura_stat
     assert_eq!(base_dmg, 100);
     {
         let (spell_state, hub) = session.split_spell_state_ref();
-        assert!(!spell_state.represented_login_passive_spell_cast_gate_like_cpp(
-            hub,
-            SPELL_REQUIRES_CASTER_FROZEN as i32
-        ));
+        assert!(
+            !spell_state.represented_login_passive_spell_cast_gate_like_cpp(
+                hub,
+                SPELL_REQUIRES_CASTER_FROZEN as i32
+            )
+        );
     }
 
     // 2. Non-matching mask SPELL_AURA_ABILITY_IGNORE_AURASTATE does NOT trigger 3x or bypass gate.
@@ -1274,10 +1264,12 @@ fn ability_ignore_aurastate_enables_ice_lance_frozen_triple_and_caster_aura_stat
     assert_eq!(fof_dmg, 300);
     {
         let (spell_state, hub) = session.split_spell_state_ref();
-        assert!(spell_state.represented_login_passive_spell_cast_gate_like_cpp(
-            hub,
-            SPELL_REQUIRES_CASTER_FROZEN as i32
-        ));
+        assert!(
+            spell_state.represented_login_passive_spell_cast_gate_like_cpp(
+                hub,
+                SPELL_REQUIRES_CASTER_FROZEN as i32
+            )
+        );
     }
 }
 
@@ -1396,19 +1388,37 @@ async fn warlock_felhunter_shadow_bite_scales_thirty_pct_per_owner_dot() {
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
 
         let mut pet = Pet::new(owner_guid, PetType::Summon);
-        pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
-        pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(pet_guid);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .set_map(0, 0)
+            .unwrap();
         pet.creature_mut()
             .unit_mut()
             .world_mut()
             .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
-        pet.creature_mut().unit_mut().world_mut().object_mut().add_to_world();
-        pet.creature_mut().unit_mut().set_death_state(DeathState::Alive);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .add_to_world();
+        pet.creature_mut()
+            .unit_mut()
+            .set_death_state(DeathState::Alive);
         pet.creature_mut().unit_mut().set_level(80);
         pet.creature_mut().unit_mut().set_max_health(4_000);
         pet.creature_mut().unit_mut().set_health(4_000);
-        pet.creature_mut().unit_mut().set_max_power(PowerType::Mana, 2_000);
-        pet.creature_mut().unit_mut().set_power(PowerType::Mana, 2_000);
+        pet.creature_mut()
+            .unit_mut()
+            .set_max_power(PowerType::Mana, 2_000);
+        pet.creature_mut()
+            .unit_mut()
+            .set_power(PowerType::Mana, 2_000);
         pet.add_spell(
             SPELL_SHADOW_BITE,
             ActiveState::Enabled,
@@ -1422,8 +1432,11 @@ async fn warlock_felhunter_shadow_bite_scales_thirty_pct_per_owner_dot() {
             PetSpellType::Normal,
         );
         pet.creature_mut().set_react_state(ReactState::Defensive);
-        pet.creature_mut().unit_mut().subsystems_mut().control.charm_info =
-            Some(CharmInfoState::default());
+        pet.creature_mut()
+            .unit_mut()
+            .subsystems_mut()
+            .control
+            .charm_info = Some(CharmInfoState::default());
         map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_pet(pet).unwrap())
             .unwrap();
         map.get_typed_player_mut(owner_guid)
@@ -1466,7 +1479,15 @@ async fn warlock_felhunter_shadow_bite_scales_thirty_pct_per_owner_dot() {
     }
 
     // Case 1: 0 owner DoTs (only another warlock's DoT) -> exact base 100 damage.
-    dispatch_pet_cast(&mut session, &catalogs, pet_guid, target_guid, SPELL_SHADOW_BITE, 1).await;
+    dispatch_pet_cast(
+        &mut session,
+        &catalogs,
+        pet_guid,
+        target_guid,
+        SPELL_SHADOW_BITE,
+        1,
+    )
+    .await;
     let hp_after_1 = manager
         .lock()
         .unwrap()
@@ -1513,7 +1534,15 @@ async fn warlock_felhunter_shadow_bite_scales_thirty_pct_per_owner_dot() {
     }
 
     // Case 2: 2 owner DoTs -> +60% -> exact 160 damage.
-    dispatch_pet_cast(&mut session, &catalogs, pet_guid, target_guid, SPELL_SHADOW_BITE, 2).await;
+    dispatch_pet_cast(
+        &mut session,
+        &catalogs,
+        pet_guid,
+        target_guid,
+        SPELL_SHADOW_BITE,
+        2,
+    )
+    .await;
     let hp_after_2 = manager
         .lock()
         .unwrap()
@@ -1526,7 +1555,15 @@ async fn warlock_felhunter_shadow_bite_scales_thirty_pct_per_owner_dot() {
     assert_eq!(hp_after_1 - hp_after_2, 160);
 
     // Case 3: Non-Shadow-Bite pet spell under same 2 DoTs -> unscaled 100 damage.
-    dispatch_pet_cast(&mut session, &catalogs, pet_guid, target_guid, SPELL_OTHER_PET_BITE, 3).await;
+    dispatch_pet_cast(
+        &mut session,
+        &catalogs,
+        pet_guid,
+        target_guid,
+        SPELL_OTHER_PET_BITE,
+        3,
+    )
+    .await;
     let hp_after_3 = manager
         .lock()
         .unwrap()

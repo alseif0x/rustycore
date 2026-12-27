@@ -18,7 +18,8 @@ fn strip_totem_aura_from_map_unit_like_cpp(
         map.get_typed_pet_mut(target_guid)
             .map(|p| p.creature_mut().unit_mut())
     } else if target_guid.is_creature() {
-        map.get_typed_creature_mut(target_guid).map(|c| c.unit_mut())
+        map.get_typed_creature_mut(target_guid)
+            .map(|c| c.unit_mut())
     } else {
         None
     }?;
@@ -75,8 +76,8 @@ impl crate::session::HubMut<'_> {
             .unwrap_or_default();
         let mut destroyed_spells = Vec::new();
         for (client_slot, totem_guid) in slot_guids {
-            if let Some(created_spell_id) =
-                self.destroy_represented_totem_returning_created_spell_like_cpp(client_slot, totem_guid)
+            if let Some(created_spell_id) = self
+                .destroy_represented_totem_returning_created_spell_like_cpp(client_slot, totem_guid)
             {
                 destroyed_spells.push(created_spell_id);
             }
@@ -87,7 +88,8 @@ impl crate::session::HubMut<'_> {
     /// C++ `Spell::EffectDestroyAllTotems` (`SpellEffects.cpp:4271-4306`):
     /// destroys every occupied totem slot (`0..4`) owned by the active player.
     pub fn destroy_all_represented_totems_like_cpp(&mut self) -> u32 {
-        self.destroy_all_represented_totems_returning_spells_like_cpp().len() as u32
+        self.destroy_all_represented_totems_returning_spells_like_cpp()
+            .len() as u32
     }
 
     pub fn destroy_represented_totem_like_cpp(
@@ -162,7 +164,8 @@ impl crate::session::HubMut<'_> {
             let matches_cpp_totem = map
                 .with_creature_mut_like_cpp(slot_totem_guid, |totem| {
                     if !totem.is_totem_unit_type_like_cpp()
-                        || (!requested_totem_guid.is_empty() && totem.guid() != requested_totem_guid)
+                        || (!requested_totem_guid.is_empty()
+                            && totem.guid() != requested_totem_guid)
                     {
                         return false;
                     }
@@ -244,10 +247,7 @@ impl crate::session::HubMut<'_> {
                 }
             }
 
-            let destroyed = matches!(
-                map.remove_from_map_like_cpp(slot_totem_guid, true),
-                Ok(_)
-            );
+            let destroyed = matches!(map.remove_from_map_like_cpp(slot_totem_guid, true), Ok(_));
             if !destroyed {
                 return None;
             }

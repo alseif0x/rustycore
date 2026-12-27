@@ -67,7 +67,8 @@ pub fn evaluate_event_on_guild_like_cpp(
             continue;
         }
         let mut matched_ids: Vec<u32> = Vec::new();
-        matched_ids.extend_from_slice(catalog.criteria_ids_for_type_asset_like_cpp(ctype, ev_asset));
+        matched_ids
+            .extend_from_slice(catalog.criteria_ids_for_type_asset_like_cpp(ctype, ev_asset));
         if ev_asset != 0 && !exact_nonzero_asset {
             matched_ids.extend_from_slice(catalog.criteria_ids_for_type_asset_like_cpp(ctype, 0));
         }
@@ -235,7 +236,8 @@ pub fn evaluate_session_guild_criteria_like_cpp(
     let tz_offset = core.account_state.timezone_offset_minutes;
     let packed_date = wow_core::pack_session_wow_time(now_i64, tz_offset);
     for &(criteria_id, quantity, completed_guid_low) in &outcome.criteria_updated {
-        let tracking = registry.guild_members_tracking_criteria_like_cpp(criteria_id, &online_members);
+        let tracking =
+            registry.guild_members_tracking_criteria_like_cpp(criteria_id, &online_members);
         if tracking.is_empty() {
             continue;
         }
@@ -424,7 +426,10 @@ mod tests {
                 .build_guild_achievement_members_packet_like_cpp(5_100)
                 .unwrap()
                 .members,
-            vec![ObjectGuid::create_player(1, 10), ObjectGuid::create_player(1, 11)]
+            vec![
+                ObjectGuid::create_player(1, 10),
+                ObjectGuid::create_player(1, 11)
+            ]
         );
 
         // 4. Guild-scoped tracking query isolates Guild 42 from Guild 99 even on the same criteria ID.

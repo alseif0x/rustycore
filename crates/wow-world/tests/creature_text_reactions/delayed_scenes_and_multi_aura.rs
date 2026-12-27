@@ -262,7 +262,11 @@ async fn p2_111_multi_effect_apply_aura_combines_play_scene_and_category_cooldow
         },
     )
     .await;
-    assert_eq!(cast_res, Ok(true), "pure generic multi-effect APPLY_AURA cast must succeed");
+    assert_eq!(
+        cast_res,
+        Ok(true),
+        "pure generic multi-effect APPLY_AURA cast must succeed"
+    );
 
     // Both effects are grouped into ONE canonical AuraApplication with `effect_mask == 0b11`,
     // activating both `PlayScene(77)` and `CategoryCooldownMods(8, 1500)`.
@@ -286,9 +290,18 @@ async fn p2_111_multi_effect_apply_aura_combines_play_scene_and_category_cooldow
         .unwrap();
 
     let pkts = drain_packets(&srx);
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+    );
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+    );
 }
 
 #[tokio::test]
@@ -333,8 +346,8 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
         (SPELL_MOD_FROM_CASTER as u32, 0),
         (SPELL_LANG_FLAGS as u32, 0),
     ]);
-    let mk_db2 = |id: u32, spell_id: i32, idx: i32, aura: i32, period: i32, bp: i32| {
-        SpellEffectDb2Entry {
+    let mk_db2 =
+        |id: u32, spell_id: i32, idx: i32, aura: i32, period: i32, bp: i32| SpellEffectDb2Entry {
             id,
             spell_id: spell_id as u32,
             difficulty_id: 0,
@@ -365,16 +378,29 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
             effect_radius_index: [0; 2],
             effect_spell_class_mask: [0; 4],
             implicit_target: [1, 0],
-        }
-    };
+        };
     let db2_effects = vec![
         mk_db2(1, SPELL_HOT_100, 0, SPELL_AURA_PERIODIC_HEAL, 1000, 100),
         mk_db2(2, SPELL_OBS_PCT_10, 0, SPELL_AURA_OBS_MOD_HEALTH, 1000, 10),
         mk_db2(3, SPELL_MOD_HOT_POS, 0, SPELL_AURA_MOD_HOT_PCT, 0, 50),
         mk_db2(4, SPELL_MOD_HOT_NEG, 0, SPELL_AURA_MOD_HOT_PCT, 0, -20),
-        mk_db2(5, SPELL_MOD_FROM_CASTER, 0, SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER, 0, 25),
+        mk_db2(
+            5,
+            SPELL_MOD_FROM_CASTER,
+            0,
+            SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER,
+            0,
+            25,
+        ),
         mk_db2(6, SPELL_LANG_FLAGS, 0, SPELL_AURA_COMPREHEND_LANGUAGE, 0, 0),
-        mk_db2(7, SPELL_LANG_FLAGS, 1, SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE, 0, 0),
+        mk_db2(
+            7,
+            SPELL_LANG_FLAGS,
+            1,
+            SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE,
+            0,
+            0,
+        ),
     ];
     let spell_ids = [
         SPELL_HOT_100,
@@ -529,7 +555,12 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
 
     // 1. Cast SPELL_MOD_HOT_POS (+50%), SPELL_MOD_HOT_NEG (-20%), SPELL_MOD_FROM_CASTER (+25%),
     //    and SPELL_HOT_100 (100/tick). Multiplier = 0.8 * 1.5 * 1.25 = 1.5 -> 150 HP healed!
-    for &sid in &[SPELL_MOD_HOT_POS, SPELL_MOD_HOT_NEG, SPELL_MOD_FROM_CASTER, SPELL_HOT_100] {
+    for &sid in &[
+        SPELL_MOD_HOT_POS,
+        SPELL_MOD_HOT_NEG,
+        SPELL_MOD_FROM_CASTER,
+        SPELL_HOT_100,
+    ] {
         let res = wow_world_spell::try_cast_server_normal_player_spell_with_generator_like_cpp(
             &mut session,
             handler_catalogs.id_generators.item.as_ref(),
@@ -582,7 +613,10 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
         .unwrap()
         .with_player_like_cpp(handle, |p| p.unit().data().health)
         .unwrap();
-    assert_eq!(hp_after_obs, 800, "10% of 1000 max_hp (= 100) * 1.5 = 150 HP healed");
+    assert_eq!(
+        hp_after_obs, 800,
+        "10% of 1000 max_hp (= 100) * 1.5 = 150 HP healed"
+    );
 
     // 3. Language aura flags (`244` COMPREHEND_LANG & `489` ALTERNATIVE_DEFAULT_LANGUAGE) sync & clear.
     let res = wow_world_spell::try_cast_server_normal_player_spell_with_generator_like_cpp(
@@ -599,7 +633,11 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
         .lock()
         .unwrap()
         .with_player_like_cpp(handle, |p| {
-            assert!(p.unit().unit_flags2_like_cpp().contains(UnitFlags2::COMPREHEND_LANG));
+            assert!(
+                p.unit()
+                    .unit_flags2_like_cpp()
+                    .contains(UnitFlags2::COMPREHEND_LANG)
+            );
             assert!(
                 p.unit()
                     .unit_flags3_like_cpp()
@@ -616,7 +654,11 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
         .lock()
         .unwrap()
         .with_player_like_cpp(handle, |p| {
-            assert!(!p.unit().unit_flags2_like_cpp().contains(UnitFlags2::COMPREHEND_LANG));
+            assert!(
+                !p.unit()
+                    .unit_flags2_like_cpp()
+                    .contains(UnitFlags2::COMPREHEND_LANG)
+            );
             assert!(
                 !p.unit()
                     .unit_flags3_like_cpp()
@@ -644,7 +686,9 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
         CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP, instance_script_clear_like_cpp,
     };
 
-    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let (map_id, inst_id) = (574_u16, 114_001_u32);
     instance_script_clear_like_cpp(map_id, inst_id);
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
@@ -712,10 +756,20 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
 
     let (earner, earner_h, earner_inst, earner_realm) =
         reg(11_401, "Earner", "enUS", 77_001, Position::ZERO);
-    let (_es_witness, _es_h, _es_inst, es_realm) =
-        reg(11_402, "TestigoES", "esES", 77_002, Position::new(5.0, 0.0, 0.0, 0.0));
-    let (_de_witness, _de_h, _de_inst, de_realm) =
-        reg(11_403, "ZeugeDE", "deDE", 77_003, Position::new(6.0, 0.0, 0.0, 0.0));
+    let (_es_witness, _es_h, _es_inst, es_realm) = reg(
+        11_402,
+        "TestigoES",
+        "esES",
+        77_002,
+        Position::new(5.0, 0.0, 0.0, 0.0),
+    );
+    let (_de_witness, _de_h, _de_inst, de_realm) = reg(
+        11_403,
+        "ZeugeDE",
+        "deDE",
+        77_003,
+        Position::new(6.0, 0.0, 0.0, 0.0),
+    );
     manager
         .lock()
         .unwrap()
@@ -747,7 +801,10 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
         achievement_id: Some(114_501),
     });
     cat.insert_achievement_flags_like_cpp(114_501, ACHIEVEMENT_FLAG_ACCOUNT_LIKE_CPP);
-    assert_eq!(cat.criteria_flags_cu_like_cpp(114_301), CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP);
+    assert_eq!(
+        cat.criteria_flags_cu_like_cpp(114_301),
+        CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP
+    );
 
     cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
         id: 114_302,
@@ -803,7 +860,10 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
         flags: 0,
         achievement_id: Some(114_501),
     });
-    assert_eq!(cat.criteria_flags_cu_like_cpp(114_303), CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP);
+    assert_eq!(
+        cat.criteria_flags_cu_like_cpp(114_303),
+        CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP
+    );
 
     let bct = Arc::new(BroadcastTextStore::from_entries([BroadcastTextEntry {
         id: 29_245,
@@ -832,13 +892,15 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
         BossEncounterPostLifecycleConfigLikeCpp::default(),
     );
     let mut smart = SmartScriptTickSummaryLikeCpp::default();
-    smart.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
-        map_id,
-        instance_id: inst_id,
-        event_id: 114_201,
-        source_guid: Some(earner),
-        target_guid: None,
-    });
+    smart
+        .triggered_game_events
+        .push(SmartScriptTriggeredGameEventLikeCpp {
+            map_id,
+            instance_id: inst_id,
+            event_id: 114_201,
+            source_guid: Some(earner),
+            target_guid: None,
+        });
     let mut dirty = Vec::new();
     let deliv = hook(
         &catalogs,
@@ -879,7 +941,11 @@ fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
     assert!(acct_updates.contains(&(114_301, 1, expected_bnet, 0)));
     assert!(acct_updates.contains(&(114_302, 1, expected_bnet, 0)));
     assert!(acct_updates.contains(&(114_303, 0, expected_bnet, 1)));
-    assert!(!char_updates.iter().any(|&(id, _, _)| id == 114_301 || id == 114_303));
+    assert!(
+        !char_updates
+            .iter()
+            .any(|&(id, _, _)| id == 114_301 || id == 114_303)
+    );
     assert!(char_updates.contains(&(114_302, 1, earner)));
 
     // 2. Per-receiver BroadcastText localization (`enUS`, `esES`, and `deDE` fallback to `female-en`).
@@ -899,9 +965,7 @@ fn p2_114_battleground_leave_cleanup_keeps_dungeon_only_auras_and_clears_bg_and_
     use wow_data::SpellStore;
     use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, Player};
     use wow_packet::WorldPacket;
-    use wow_world_core::session::{
-        apply_at_end_of_encounter_to_player_like_cpp,
-    };
+    use wow_world_core::session::apply_at_end_of_encounter_to_player_like_cpp;
 
     let guid = ObjectGuid::create_player(1, 11_450);
     let mut player = Player::new(Some(1), false);
@@ -929,9 +993,13 @@ fn p2_114_battleground_leave_cleanup_keeps_dungeon_only_auras_and_clears_bg_and_
     player.insert_player_visible_aura_like_cpp(mk(0, 60_001, 0x0000_0200)); // EndOfEncounter -> removed
     player.insert_player_visible_aura_like_cpp(mk(1, 60_002, 0x0000_2000)); // LeaveArenaOrBattleground -> removed
     player.insert_player_visible_aura_like_cpp(mk(2, 60_003, 0x0100_0000)); // EndOfDungeonEncounter ONLY -> MUST STAY
-    player.insert_player_visible_aura_like_cpp(mk(3, 60_004, 0));           // normal -> MUST STAY
+    player.insert_player_visible_aura_like_cpp(mk(3, 60_004, 0)); // normal -> MUST STAY
     let applied_bg = AppliedAuraRef::new(60_005, guid, 4, 1);
-    player.unit_mut().subsystems_mut().auras.add_applied(applied_bg);
+    player
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .add_applied(applied_bg);
     player
         .unit_mut()
         .subsystems_mut()
@@ -944,8 +1012,18 @@ fn p2_114_battleground_leave_cleanup_keeps_dungeon_only_auras_and_clears_bg_and_
     attr10[10] = 0x0000_2000;
     spell_store.insert_spell_misc_attributes_like_cpp(2825, attr10);
     spell_store.insert_spell_misc_attributes_like_cpp(133, [0u32; 15]);
-    player.unit_mut().subsystems_mut().spells.history.set_cooldown(2825, 0, 300_000);
-    player.unit_mut().subsystems_mut().spells.history.set_cooldown(133, 0, 10_000);
+    player
+        .unit_mut()
+        .subsystems_mut()
+        .spells
+        .history
+        .set_cooldown(2825, 0, 300_000);
+    player
+        .unit_mut()
+        .subsystems_mut()
+        .spells
+        .history
+        .set_cooldown(133, 0, 10_000);
 
     // `is_dungeon_encounter = false`, `extra = LeaveArenaOrBattleground (0x2000)` (`Battleground.cpp:864-866`).
     let pkts = apply_at_end_of_encounter_to_player_like_cpp(
@@ -957,18 +1035,47 @@ fn p2_114_battleground_leave_cleanup_keeps_dungeon_only_auras_and_clears_bg_and_
         None,
     );
     assert_eq!(pkts.len(), 2);
-    assert_eq!(u16::from_le_bytes([pkts[0][0], pkts[0][1]]), ServerOpcodes::AuraUpdate as u16);
-    assert_eq!(u16::from_le_bytes([pkts[1][0], pkts[1][1]]), ServerOpcodes::ClearCooldowns as u16);
+    assert_eq!(
+        u16::from_le_bytes([pkts[0][0], pkts[0][1]]),
+        ServerOpcodes::AuraUpdate as u16
+    );
+    assert_eq!(
+        u16::from_le_bytes([pkts[1][0], pkts[1][1]]),
+        ServerOpcodes::ClearCooldowns as u16
+    );
     let mut cc = WorldPacket::from_bytes(&pkts[1][2..]);
     assert_eq!(cc.read_uint32().unwrap(), 1);
     assert_eq!(cc.read_int32().unwrap(), 2825);
 
-    let visible = player.unit().subsystems().auras.runtime_applications_like_cpp();
+    let visible = player
+        .unit()
+        .subsystems()
+        .auras
+        .runtime_applications_like_cpp();
     assert!(!visible.contains_key(&0));
     assert!(!visible.contains_key(&1));
-    assert!(visible.contains_key(&2), "EndOfDungeonEncounter-only aura must NOT be removed on BG leave");
+    assert!(
+        visible.contains_key(&2),
+        "EndOfDungeonEncounter-only aura must NOT be removed on BG leave"
+    );
     assert!(visible.contains_key(&3));
     assert!(!player.unit().subsystems().auras.has_applied(applied_bg));
-    assert!(!player.unit().subsystems().spells.history.cooldowns.contains_key(&2825));
-    assert!(player.unit().subsystems().spells.history.cooldowns.contains_key(&133));
+    assert!(
+        !player
+            .unit()
+            .subsystems()
+            .spells
+            .history
+            .cooldowns
+            .contains_key(&2825)
+    );
+    assert!(
+        player
+            .unit()
+            .subsystems()
+            .spells
+            .history
+            .cooldowns
+            .contains_key(&133)
+    );
 }

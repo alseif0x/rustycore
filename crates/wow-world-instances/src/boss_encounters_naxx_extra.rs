@@ -494,7 +494,10 @@ impl WotlkNaxxExtraBossLikeCpp {
                     }
                 }
                 (NaxxExtraBossKindLikeCpp::Razuvious, 1) => {
-                    out.push(cast(SPELL_RAZUVIOUS_UNBALANCING_STRIKE_LIKE_CPP, CurrentVictim));
+                    out.push(cast(
+                        SPELL_RAZUVIOUS_UNBALANCING_STRIKE_LIKE_CPP,
+                        CurrentVictim,
+                    ));
                 }
                 (NaxxExtraBossKindLikeCpp::Razuvious, 2) => {
                     out.push(cast(SPELL_RAZUVIOUS_DISRUPTING_SHOUT_LIKE_CPP, SelfUnit));
@@ -532,7 +535,10 @@ impl WotlkNaxxExtraBossLikeCpp {
                     out.push(trig(SPELL_GROBBULUS_POISON_CLOUD_LIKE_CPP, SelfUnit));
                 }
                 (NaxxExtraBossKindLikeCpp::Grobbulus, 2) => {
-                    out.push(cast(SPELL_GROBBULUS_MUTATING_INJECTION_LIKE_CPP, RandomPlayer));
+                    out.push(cast(
+                        SPELL_GROBBULUS_MUTATING_INJECTION_LIKE_CPP,
+                        RandomPlayer,
+                    ));
                 }
                 (NaxxExtraBossKindLikeCpp::Grobbulus, 3) => {
                     let s = if is25 {
@@ -542,8 +548,7 @@ impl WotlkNaxxExtraBossLikeCpp {
                     };
                     out.push(cast(s, CurrentVictim));
                 }
-                (NaxxExtraBossKindLikeCpp::Grobbulus, 4)
-                | (NaxxExtraBossKindLikeCpp::Gluth, 6) => {
+                (NaxxExtraBossKindLikeCpp::Grobbulus, 4) | (NaxxExtraBossKindLikeCpp::Gluth, 6) => {
                     out.push(trig(SPELL_NAXX_BERSERK_LIKE_CPP, SelfUnit));
                 }
                 (NaxxExtraBossKindLikeCpp::Gluth, 1) => {

@@ -862,10 +862,12 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
     // C++ `Player::StoreNewItem` (`Player.cpp:11186`): fire `AcquireItem` (`36`) after
     // the realm->instance ordering fence and post-COMMIT publication.
     if purchased_item_plan.item_entry > 0 && purchased_item_plan.quantity > 0 {
-        let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-            wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
-            purchased_item_plan.item_entry,
-            u64::from(purchased_item_plan.quantity),
-        );
+        let _ = host
+            .hub_ref()
+            .update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                purchased_item_plan.item_entry,
+                u64::from(purchased_item_plan.quantity),
+            );
     }
 }

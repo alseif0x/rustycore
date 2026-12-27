@@ -68,10 +68,7 @@ where
     }
 }
 
-fn collect_active_item_set_bonus_spells_like_cpp<H>(
-    host: &H,
-    filter_for_apply: bool,
-) -> Vec<i32>
+fn collect_active_item_set_bonus_spells_like_cpp<H>(host: &H, filter_for_apply: bool) -> Vec<i32>
 where
     H: TrainerSessionHostLikeCpp + VendorSessionHostLikeCpp,
 {
@@ -79,7 +76,8 @@ where
     let (inventory, hub) = host.split_inventory_ref();
     let modifiers = hub.core.owned_item_modifiers_access_like_cpp();
     let item_sets = hub.owned_item_set_access_like_cpp();
-    let Some(state) = inventory.player_item_modifier_runtime_snapshot_with_access_like_cpp(&modifiers)
+    let Some(state) =
+        inventory.player_item_modifier_runtime_snapshot_with_access_like_cpp(&modifiers)
     else {
         return Vec::new();
     };
@@ -215,8 +213,7 @@ where
         }
         changed += session_aura_application_cx_like_cpp(host)
             .apply_initial_item_equip_auras_like_cpp(*guid);
-        let ench_outcome =
-            apply_equipped_item_enchantments_with_update_like_cpp(host, *guid, true);
+        let ench_outcome = apply_equipped_item_enchantments_with_update_like_cpp(host, *guid, true);
         enchant_stats_changed |= ench_outcome.send_stat_update;
         if !ench_outcome.effect_actions.is_empty() {
             changed += 1;

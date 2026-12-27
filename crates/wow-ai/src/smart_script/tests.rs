@@ -61,8 +61,14 @@ fn store_prefers_per_guid_script_over_template_entry() {
 
     let store = SmartScriptStore::from_rows(vec![entry_row, guid_row]);
     assert_eq!(store.len(), 2);
-    assert_eq!(store.get_script_for_creature(299, 500)[0].action_params[0], 9);
-    assert_eq!(store.get_script_for_creature(299, 501)[0].action_params[0], 1);
+    assert_eq!(
+        store.get_script_for_creature(299, 500)[0].action_params[0],
+        9
+    );
+    assert_eq!(
+        store.get_script_for_creature(299, 501)[0].action_params[0],
+        1
+    );
 }
 
 #[test]
@@ -133,14 +139,20 @@ fn aggro_phase_transition_update_ic_timer_health_pct_and_reset_work_like_cpp() {
     rt.set_in_combat(true);
     let out = rt.process_events_for(SmartEventType::Aggro, &ctx, Some(&store));
     assert_eq!(out.len(), 1);
-    assert!(matches!(out[0], SmartActionOutput::Talk { group_id: 0, .. }));
+    assert!(matches!(
+        out[0],
+        SmartActionOutput::Talk { group_id: 0, .. }
+    ));
     assert_eq!(rt.phase(), 1);
 
     // 900ms IC -> timer not expired yet; +200ms -> casts Fireball (133).
     assert!(rt.on_update(900, &ctx, Some(&store)).is_empty());
     let out = rt.on_update(200, &ctx, Some(&store));
     assert_eq!(out.len(), 1);
-    assert!(matches!(out[0], SmartActionOutput::Cast { spell_id: 133, .. }));
+    assert!(matches!(
+        out[0],
+        SmartActionOutput::Cast { spell_id: 133, .. }
+    ));
 
     // Repeat interval 3000ms -> does not recast at +2900ms, recasts at +200ms.
     assert!(rt.on_update(2900, &ctx, Some(&store)).is_empty());
@@ -218,9 +230,8 @@ fn timed_events_counters_and_timed_action_list_execute_in_order() {
     tal_step2.event_params = [400, 400, 0, 0, 0];
     tal_step2.action_params[0] = 1000;
 
-    let store = SmartScriptStore::from_rows(vec![
-        create_te, on_te, on_counter, tal_step1, tal_step2,
-    ]);
+    let store =
+        SmartScriptStore::from_rows(vec![create_te, on_te, on_counter, tal_step1, tal_step2]);
     let mut rt = SmartScriptRuntime::new(store.get_script(200, SmartScriptType::Creature), 7);
     let ctx = SmartEventContext::default();
 
@@ -347,82 +358,239 @@ fn p2_79_actions_emit_expected_outputs() {
         .iter()
         .enumerate()
         .map(|(i, &(act, params))| {
-            let mut r = row(500, SmartScriptType::Creature, i as u32, SmartEventType::AiInit, act);
+            let mut r = row(
+                500,
+                SmartScriptType::Creature,
+                i as u32,
+                SmartEventType::AiInit,
+                act,
+            );
             r.action_params = params;
             r
         })
         .collect();
     let store = SmartScriptStore::from_rows(rows);
     let mut rt = SmartScriptRuntime::new(store.get_script(500, SmartScriptType::Creature), 1);
-    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    let emitted = rt.process_events_for(
+        SmartEventType::AiInit,
+        &SmartEventContext::default(),
+        Some(&store),
+    );
     assert_eq!(emitted.len(), 6);
-    assert!(matches!(emitted[0], SmartActionOutput::SetInstData64 { field: 7, .. }));
-    assert!(matches!(emitted[1], SmartActionOutput::SendTargetToTarget { id: 4, .. }));
-    assert!(matches!(emitted[2], SmartActionOutput::SetHealthRegen { enabled: false, .. }));
-    assert!(matches!(emitted[3], SmartActionOutput::RespawnBySpawnId { spawn_type: 0, spawn_id: 9001 }));
-    assert!(matches!(emitted[4], SmartActionOutput::PlayCinematic { cinematic_id: 444, .. }));
-    assert!(matches!(emitted[5], SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 44, transition_ms: 1000 }));
+    assert!(matches!(
+        emitted[0],
+        SmartActionOutput::SetInstData64 { field: 7, .. }
+    ));
+    assert!(matches!(
+        emitted[1],
+        SmartActionOutput::SendTargetToTarget { id: 4, .. }
+    ));
+    assert!(matches!(
+        emitted[2],
+        SmartActionOutput::SetHealthRegen { enabled: false, .. }
+    ));
+    assert!(matches!(
+        emitted[3],
+        SmartActionOutput::RespawnBySpawnId {
+            spawn_type: 0,
+            spawn_id: 9001
+        }
+    ));
+    assert!(matches!(
+        emitted[4],
+        SmartActionOutput::PlayCinematic {
+            cinematic_id: 444,
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[5],
+        SmartActionOutput::OverrideLight {
+            zone_id: 12,
+            area_light_id: 3,
+            override_light_id: 44,
+            transition_ms: 1000
+        }
+    ));
 }
 
 #[test]
 fn p2_83_actions_emit_expected_outputs() {
-    let mut move_off = row(501, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::MoveOffset);
+    let mut move_off = row(
+        501,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::MoveOffset,
+    );
     move_off.action_params = [9, 0, 0, 0, 0, 0, 0];
     move_off.target_x = 3.0;
     move_off.target_y = -4.0;
     move_off.target_z = 1.5;
     move_off.event_flags = smart_event_flags::WHILE_CHARMED;
 
-    let mut rand_move = row(501, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::RandomMove);
+    let mut rand_move = row(
+        501,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AiInit,
+        SmartActionType::RandomMove,
+    );
     rand_move.action_params = [15, 0, 0, 0, 0, 0, 0];
 
-    let mut pause = row(501, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::PauseMovement);
+    let mut pause = row(
+        501,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::AiInit,
+        SmartActionType::PauseMovement,
+    );
     pause.action_params = [1, 2500, 1, 0, 0, 0, 0];
 
-    let mut ranged = row(501, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::SetRangedMovement);
+    let mut ranged = row(
+        501,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::AiInit,
+        SmartActionType::SetRangedMovement,
+    );
     ranged.action_params = [20, 90, 0, 0, 0, 0, 0];
 
-    let mut equip = row(501, SmartScriptType::Creature, 4, SmartEventType::AiInit, SmartActionType::Equip);
+    let mut equip = row(
+        501,
+        SmartScriptType::Creature,
+        4,
+        SmartEventType::AiInit,
+        SmartActionType::Equip,
+    );
     equip.action_params = [0, 0b101, 100, 200, 300, 0, 0];
 
-    let mut load_eq = row(501, SmartScriptType::Creature, 5, SmartEventType::AiInit, SmartActionType::LoadEquipment);
+    let mut load_eq = row(
+        501,
+        SmartScriptType::Creature,
+        5,
+        SmartEventType::AiInit,
+        SmartActionType::LoadEquipment,
+    );
     load_eq.action_params = [2, 0, 0, 0, 0, 0, 0];
 
-    let store = SmartScriptStore::from_rows(vec![move_off, rand_move, pause, ranged, equip, load_eq]);
+    let store =
+        SmartScriptStore::from_rows(vec![move_off, rand_move, pause, ranged, equip, load_eq]);
     let mut rt = SmartScriptRuntime::new(store.get_script(501, SmartScriptType::Creature), 1);
-    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    let emitted = rt.process_events_for(
+        SmartEventType::AiInit,
+        &SmartEventContext::default(),
+        Some(&store),
+    );
     assert_eq!(emitted.len(), 6);
-    assert!(matches!(emitted[0], SmartActionOutput::MoveOffset { point_id: 9, offset: [x, y, z], while_charmed: true, .. } if x == 3.0 && y == -4.0 && z == 1.5));
-    assert!(matches!(emitted[1], SmartActionOutput::RandomMove { distance: 15, .. }));
-    assert!(matches!(emitted[2], SmartActionOutput::PauseMovement { movement_slot: 1, pause_timer_ms: 2500, force: true, .. }));
-    assert!(matches!(emitted[3], SmartActionOutput::SetRangedMovement { distance: 20, angle_deg: 90, .. }));
-    assert!(matches!(emitted[4], SmartActionOutput::Equip { entry: 0, mask: 5, slots: [100, 200, 300], .. }));
-    assert!(matches!(emitted[5], SmartActionOutput::LoadEquipment { id: 2, force: false, .. }));
+    assert!(
+        matches!(emitted[0], SmartActionOutput::MoveOffset { point_id: 9, offset: [x, y, z], while_charmed: true, .. } if x == 3.0 && y == -4.0 && z == 1.5)
+    );
+    assert!(matches!(
+        emitted[1],
+        SmartActionOutput::RandomMove { distance: 15, .. }
+    ));
+    assert!(matches!(
+        emitted[2],
+        SmartActionOutput::PauseMovement {
+            movement_slot: 1,
+            pause_timer_ms: 2500,
+            force: true,
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[3],
+        SmartActionOutput::SetRangedMovement {
+            distance: 20,
+            angle_deg: 90,
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[4],
+        SmartActionOutput::Equip {
+            entry: 0,
+            mask: 5,
+            slots: [100, 200, 300],
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[5],
+        SmartActionOutput::LoadEquipment {
+            id: 2,
+            force: false,
+            ..
+        }
+    ));
 }
 
 #[test]
 fn p2_86_actions_emit_expected_outputs_including_cross_cast_stored_casters() {
-    let mut pg_add = row(502, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::SetIngamePhaseGroup);
+    let mut pg_add = row(
+        502,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::SetIngamePhaseGroup,
+    );
     pg_add.action_params = [42, 1, 0, 0, 0, 0, 0];
 
     // Strict `apply == 1`: value 2 means remove, matching C++ SmartScript.cpp:1106.
-    let mut pg_rm = row(502, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SetIngamePhaseGroup);
+    let mut pg_rm = row(
+        502,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AiInit,
+        SmartActionType::SetIngamePhaseGroup,
+    );
     pg_rm.action_params = [42, 2, 0, 0, 0, 0, 0];
 
-    let mut cross = row(502, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::CrossCast);
+    let mut cross = row(
+        502,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::AiInit,
+        SmartActionType::CrossCast,
+    );
     cross.action_params = [5555, 0x21, SmartTargetType::Stored as u32, 7, 1, 2, 0];
 
-    let mut trig = row(502, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::TriggerGameEvent);
+    let mut trig = row(
+        502,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::AiInit,
+        SmartActionType::TriggerGameEvent,
+    );
     trig.action_params = [10_286, 1, 0, 0, 0, 0, 0];
 
     let stored_caster = ObjectGuid::new(0x2000, 77);
     let store = SmartScriptStore::from_rows(vec![pg_add, pg_rm, cross, trig]);
     let mut rt = SmartScriptRuntime::new(store.get_script(502, SmartScriptType::Creature), 1);
     rt.set_stored_targets(7, vec![stored_caster]);
-    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    let emitted = rt.process_events_for(
+        SmartEventType::AiInit,
+        &SmartEventContext::default(),
+        Some(&store),
+    );
     assert_eq!(emitted.len(), 4);
-    assert!(matches!(emitted[0], SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: true, .. }));
-    assert!(matches!(emitted[1], SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: false, .. }));
+    assert!(matches!(
+        emitted[0],
+        SmartActionOutput::SetIngamePhaseGroup {
+            phase_group_id: 42,
+            apply: true,
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[1],
+        SmartActionOutput::SetIngamePhaseGroup {
+            phase_group_id: 42,
+            apply: false,
+            ..
+        }
+    ));
     assert!(matches!(
         &emitted[2],
         SmartActionOutput::CrossCast { spell_id: 5555, cast_flags: 0x21, caster_target, .. }
@@ -430,30 +598,83 @@ fn p2_86_actions_emit_expected_outputs_including_cross_cast_stored_casters() {
                 && caster_target.stored == vec![stored_caster]
                 && caster_target.params == [7, 1, 2, 0]
     ));
-    assert!(matches!(emitted[3], SmartActionOutput::TriggerGameEvent { event_id: 10_286, use_sai_target_as_source: true, .. }));
+    assert!(matches!(
+        emitted[3],
+        SmartActionOutput::TriggerGameEvent {
+            event_id: 10_286,
+            use_sai_target_as_source: true,
+            ..
+        }
+    ));
 }
 
 #[test]
 fn p2_89_actions_emit_expected_outputs() {
-    let mut wp = row(503, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::StartClosestWaypoint);
+    let mut wp = row(
+        503,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::StartClosestWaypoint,
+    );
     wp.action_params = [10, 0, 20, 30, 0, 0, 40];
-    let mut taxi = row(503, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::ActivateTaxi);
+    let mut taxi = row(
+        503,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AiInit,
+        SmartActionType::ActivateTaxi,
+    );
     taxi.action_params = [584, 0, 0, 0, 0, 0, 0];
     let store = SmartScriptStore::from_rows(vec![wp, taxi]);
     let mut rt = SmartScriptRuntime::new(store.get_script(503, SmartScriptType::Creature), 1);
-    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    let emitted = rt.process_events_for(
+        SmartEventType::AiInit,
+        &SmartEventContext::default(),
+        Some(&store),
+    );
     assert_eq!(emitted.len(), 2);
-    assert!(matches!(emitted[0], SmartActionOutput::StartClosestWaypoint { path_ids: [10, 0, 20, 30, 0, 0, 40], .. }));
-    assert!(matches!(emitted[1], SmartActionOutput::ActivateTaxi { taxi_path_id: 584, .. }));
+    assert!(matches!(
+        emitted[0],
+        SmartActionOutput::StartClosestWaypoint {
+            path_ids: [10, 0, 20, 30, 0, 0, 40],
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[1],
+        SmartActionOutput::ActivateTaxi {
+            taxi_path_id: 584,
+            ..
+        }
+    ));
 }
 
 #[test]
 fn p2_92_update_template_and_spawn_group_actions_including_delay() {
-    let mut ut = row(504, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::UpdateTemplate);
+    let mut ut = row(
+        504,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::UpdateTemplate,
+    );
     ut.action_params = [12_345, 1, 0, 0, 0, 0, 0];
-    let mut sg_now = row(504, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SpawnSpawnGroup);
+    let mut sg_now = row(
+        504,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AiInit,
+        SmartActionType::SpawnSpawnGroup,
+    );
     sg_now.action_params = [77, 0, 0, 0x03, 0, 0, 0];
-    let mut sg_delay = row(504, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::DespawnSpawnGroup);
+    let mut sg_delay = row(
+        504,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::AiInit,
+        SmartActionType::DespawnSpawnGroup,
+    );
     sg_delay.action_params = [77, 500, 500, 0x04, 0, 0, 0];
     let store = SmartScriptStore::from_rows(vec![ut, sg_now, sg_delay]);
     let mut rt = SmartScriptRuntime::new(store.get_script(504, SmartScriptType::Creature), 1);
@@ -461,60 +682,157 @@ fn p2_92_update_template_and_spawn_group_actions_including_delay() {
 
     let emitted = rt.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
     assert_eq!(emitted.len(), 2);
-    assert!(matches!(emitted[0], SmartActionOutput::UpdateTemplate { entry: 12_345, update_level: true, .. }));
-    assert!(matches!(emitted[1], SmartActionOutput::SpawnSpawnGroup { group_id: 77, spawn_flags: 0x03 }));
+    assert!(matches!(
+        emitted[0],
+        SmartActionOutput::UpdateTemplate {
+            entry: 12_345,
+            update_level: true,
+            ..
+        }
+    ));
+    assert!(matches!(
+        emitted[1],
+        SmartActionOutput::SpawnSpawnGroup {
+            group_id: 77,
+            spawn_flags: 0x03
+        }
+    ));
 
     assert!(rt.on_update(400, &ctx, Some(&store)).is_empty());
     let delayed = rt.on_update(100, &ctx, Some(&store));
     assert_eq!(delayed.len(), 1);
-    assert!(matches!(delayed[0], SmartActionOutput::DespawnSpawnGroup { group_id: 77, spawn_flags: 0x04 }));
+    assert!(matches!(
+        delayed[0],
+        SmartActionOutput::DespawnSpawnGroup {
+            group_id: 77,
+            spawn_flags: 0x04
+        }
+    ));
     assert!(rt.on_update(1_000, &ctx, Some(&store)).is_empty());
 }
 
 #[test]
 fn p2_95_follow_summon_group_and_scene_actions_emit_expected_outputs() {
-    let mut flw = row(505, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::Follow);
+    let mut flw = row(
+        505,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::Follow,
+    );
     flw.action_params = [3, 90, 4444, 5555, 1, 0, 0];
-    let mut grp = row(505, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SummonCreatureGroup);
+    let mut grp = row(
+        505,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AiInit,
+        SmartActionType::SummonCreatureGroup,
+    );
     grp.action_params = [258, 1, 0, 0, 0, 0, 0]; // u8 cast -> 2
-    let mut play = row(505, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::ScenePlay);
+    let mut play = row(
+        505,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::AiInit,
+        SmartActionType::ScenePlay,
+    );
     play.action_params = [777, 0, 0, 0, 0, 0, 0];
-    let mut cancel = row(505, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::SceneCancel);
+    let mut cancel = row(
+        505,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::AiInit,
+        SmartActionType::SceneCancel,
+    );
     cancel.action_params = [777, 0, 0, 0, 0, 0, 0];
     let store = SmartScriptStore::from_rows(vec![flw, grp, play, cancel]);
     let mut rt = SmartScriptRuntime::new(store.get_script(505, SmartScriptType::Creature), 1);
     let inv = ObjectGuid::new(0x0800, 9);
-    let ctx = SmartEventContext { invoker: Some(inv), ..SmartEventContext::default() };
+    let ctx = SmartEventContext {
+        invoker: Some(inv),
+        ..SmartEventContext::default()
+    };
     let emitted = rt.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
     assert_eq!(emitted.len(), 4);
-    assert!(matches!(emitted[0], SmartActionOutput::Follow { dist: 3, angle: 90, entry: 4444, credit: 5555, credit_type: 1, .. }));
-    assert!(matches!(emitted[1], SmartActionOutput::SummonCreatureGroup { group: 2, attack_invoker: true, invoker: Some(g) } if g == inv));
-    assert!(matches!(emitted[2], SmartActionOutput::ScenePlay { scene_id: 777, .. }));
-    assert!(matches!(emitted[3], SmartActionOutput::SceneCancel { scene_id: 777, .. }));
+    assert!(matches!(
+        emitted[0],
+        SmartActionOutput::Follow {
+            dist: 3,
+            angle: 90,
+            entry: 4444,
+            credit: 5555,
+            credit_type: 1,
+            ..
+        }
+    ));
+    assert!(
+        matches!(emitted[1], SmartActionOutput::SummonCreatureGroup { group: 2, attack_invoker: true, invoker: Some(g) } if g == inv)
+    );
+    assert!(matches!(
+        emitted[2],
+        SmartActionOutput::ScenePlay { scene_id: 777, .. }
+    ));
+    assert!(matches!(
+        emitted[3],
+        SmartActionOutput::SceneCancel { scene_id: 777, .. }
+    ));
 }
 
 #[test]
 fn p2_98_create_conversation_and_personal_clone_truncate_and_resume_action_list() {
-    let mut conv = row(600, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::CreateConversation);
+    let mut conv = row(
+        600,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AiInit,
+        SmartActionType::CreateConversation,
+    );
     conv.action_params = [1234, 0, 0, 0, 0, 0, 0];
-    let mut al0 = row(600, SmartScriptType::TimedActionList, 0, SmartEventType::Update, SmartActionType::BecomePersonalCloneForPlayer);
+    let mut al0 = row(
+        600,
+        SmartScriptType::TimedActionList,
+        0,
+        SmartEventType::Update,
+        SmartActionType::BecomePersonalCloneForPlayer,
+    );
     al0.action_params = [1, 30_000, 0, 0, 0, 0, 0];
     al0.target_type = SmartTargetType::Position as u8;
     al0.target_x = 1.0;
     al0.target_y = 2.0;
     al0.target_z = 3.0;
     al0.target_o = 0.5;
-    let mut al1 = row(600, SmartScriptType::TimedActionList, 1, SmartEventType::Update, SmartActionType::SetFaction);
+    let mut al1 = row(
+        600,
+        SmartScriptType::TimedActionList,
+        1,
+        SmartEventType::Update,
+        SmartActionType::SetFaction,
+    );
     al1.action_params = [35, 0, 0, 0, 0, 0, 0];
-    let mut al2 = row(600, SmartScriptType::TimedActionList, 2, SmartEventType::Update, SmartActionType::SetFaction);
+    let mut al2 = row(
+        600,
+        SmartScriptType::TimedActionList,
+        2,
+        SmartEventType::Update,
+        SmartActionType::SetFaction,
+    );
     al2.event_params = [500, 500, 0, 0, 0];
     al2.action_params = [36, 0, 0, 0, 0, 0, 0];
     let store = SmartScriptStore::from_rows(vec![conv, al0, al1, al2]);
     let inv = ObjectGuid::create_player(1, 42);
     let mut orig = SmartScriptRuntime::new(store.get_script(600, SmartScriptType::Creature), 1);
-    let ctx = SmartEventContext { invoker: Some(inv), ..SmartEventContext::default() };
+    let ctx = SmartEventContext {
+        invoker: Some(inv),
+        ..SmartEventContext::default()
+    };
     let init = orig.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
-    assert!(matches!(init.as_slice(), [SmartActionOutput::CreateConversation { conversation_id: 1234, .. }]));
+    assert!(matches!(
+        init.as_slice(),
+        [SmartActionOutput::CreateConversation {
+            conversation_id: 1234,
+            ..
+        }]
+    ));
     assert!(orig.start_timed_action_list_from_like_cpp(600, 0, 2, Some(inv), &store));
     // Ticking 1ms fires event 0 (BecomePersonalCloneForPlayer) and truncates BOTH same-tick al1 and future al2.
     let tick = orig.on_update(1, &SmartEventContext::default(), Some(&store));
@@ -522,15 +840,24 @@ fn p2_98_create_conversation_and_personal_clone_truncate_and_resume_action_list(
         tick.as_slice(),
         [SmartActionOutput::BecomePersonalCloneForPlayer { summon_type: 1, duration_ms: 30_000, entry_or_guid: 600, event_id: 0, invoker: Some(g), .. }] if *g == inv
     ));
-    assert!(orig.on_update(1_000, &SmartEventContext::default(), Some(&store)).is_empty());
+    assert!(
+        orig.on_update(1_000, &SmartEventContext::default(), Some(&store))
+            .is_empty()
+    );
 
     // Clone resumes from event_id + 1 (1) with invoker preserved and does not re-fire event 0.
     let mut clone = SmartScriptRuntime::new(&[], 2);
     assert!(clone.start_timed_action_list_from_like_cpp(600, 1, 30_000, Some(inv), &store));
     let c1 = clone.on_update(1, &SmartEventContext::default(), Some(&store));
-    assert!(matches!(c1.as_slice(), [SmartActionOutput::SetFaction { faction_id: 35, .. }]));
+    assert!(matches!(
+        c1.as_slice(),
+        [SmartActionOutput::SetFaction { faction_id: 35, .. }]
+    ));
     let c2 = clone.on_update(500, &SmartEventContext::default(), Some(&store));
-    assert!(matches!(c2.as_slice(), [SmartActionOutput::SetFaction { faction_id: 36, .. }]));
+    assert!(matches!(
+        c2.as_slice(),
+        [SmartActionOutput::SetFaction { faction_id: 36, .. }]
+    ));
 }
 
 #[test]
@@ -646,8 +973,14 @@ fn on_game_event_matches_start_end_and_event_id_like_cpp() {
     let ctx = SmartEventContext::default();
 
     // Wrong event id does not fire.
-    assert!(rt.on_game_event_like_cpp(true, 99, &ctx, Some(&store)).is_empty());
-    assert!(rt.on_game_event_like_cpp(false, 99, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_game_event_like_cpp(true, 99, &ctx, Some(&store))
+            .is_empty()
+    );
+    assert!(
+        rt.on_game_event_like_cpp(false, 99, &ctx, Some(&store))
+            .is_empty()
+    );
 
     // Matching start/end fire their exact actions.
     let start_actions = rt.on_game_event_like_cpp(true, 42, &ctx, Some(&store));
@@ -806,38 +1139,85 @@ fn accepted_quest_and_reward_quest_filter_cooldown_and_repeat_like_cpp() {
     // Unmatched quest 2002 only triggers the wildcard event (event 1).
     let unmatched = rt.on_accepted_quest_like_cpp(player, 2002, &ctx, Some(&store));
     assert_eq!(unmatched.len(), 1);
-    assert!(matches!(unmatched[0], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+    assert!(matches!(
+        unmatched[0],
+        SmartActionOutput::SetData {
+            field: 1,
+            data: 7,
+            ..
+        }
+    ));
 
     // Matched quest 1001 triggers both event 0 (now on 5000ms cooldown) and wildcard event 1.
     let first = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
     assert_eq!(first.len(), 2);
-    assert!(matches!(first[0], SmartActionOutput::Talk { group_id: 1, .. }));
-    assert!(matches!(first[1], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+    assert!(matches!(
+        first[0],
+        SmartActionOutput::Talk { group_id: 1, .. }
+    ));
+    assert!(matches!(
+        first[1],
+        SmartActionOutput::SetData {
+            field: 1,
+            data: 7,
+            ..
+        }
+    ));
 
     // Immediately re-firing quest 1001: event 0 is suppressed by 5000ms cooldown; event 1 repeats.
     let during_cd = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
     assert_eq!(during_cd.len(), 1);
-    assert!(matches!(during_cd[0], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+    assert!(matches!(
+        during_cd[0],
+        SmartActionOutput::SetData {
+            field: 1,
+            data: 7,
+            ..
+        }
+    ));
 
     // Advance 5000ms via on_update -> event 0 cooldown expires and fires again!
     let _ = rt.on_update(5_000, &ctx, Some(&store));
     let after_cd = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
     assert_eq!(after_cd.len(), 2);
-    assert!(matches!(after_cd[0], SmartActionOutput::Talk { group_id: 1, .. }));
+    assert!(matches!(
+        after_cd[0],
+        SmartActionOutput::Talk { group_id: 1, .. }
+    ));
 
     // RewardQuest on unmatched quest 2002 triggers nothing.
-    assert!(rt.on_reward_quest_like_cpp(player, 2002, 0, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_reward_quest_like_cpp(player, 2002, 0, &ctx, Some(&store))
+            .is_empty()
+    );
 
     // RewardQuest on 1001 triggers both NOT_REPEATABLE Talk(2) and repeatable SetData(2, 9).
     let rew1 = rt.on_reward_quest_like_cpp(player, 1001, 55, &ctx, Some(&store));
     assert_eq!(rew1.len(), 2);
-    assert!(matches!(rew1[0], SmartActionOutput::Talk { group_id: 2, .. }));
-    assert!(matches!(rew1[1], SmartActionOutput::SetData { field: 2, data: 9, .. }));
+    assert!(matches!(
+        rew1[0],
+        SmartActionOutput::Talk { group_id: 2, .. }
+    ));
+    assert!(matches!(
+        rew1[1],
+        SmartActionOutput::SetData {
+            field: 2,
+            data: 9,
+            ..
+        }
+    ));
 
     // Second RewardQuest on 1001 repeats only SetData(2, 9); Talk(2) stays run_once.
     let rew2 = rt.on_reward_quest_like_cpp(player, 1001, 55, &ctx, Some(&store));
     assert_eq!(rew2.len(), 1);
-    assert!(matches!(rew2[0], SmartActionOutput::SetData { field: 2, data: 9, .. }));
+    assert!(matches!(
+        rew2[0],
+        SmartActionOutput::SetData {
+            field: 2,
+            data: 9,
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -909,8 +1289,14 @@ fn p2_181_gossip_hello_select_and_receive_emote_filters_and_cooldowns_like_cpp()
     // OnGossipHello (report_use = false): fires filter 0 and filter 1, skips filter 2.
     let hello = go_rt.on_gossip_hello_like_cpp(player, false, &ctx, Some(&store));
     assert_eq!(hello.len(), 2);
-    assert!(matches!(hello[0], SmartActionOutput::Talk { group_id: 1, .. }));
-    assert!(matches!(hello[1], SmartActionOutput::Talk { group_id: 2, .. }));
+    assert!(matches!(
+        hello[0],
+        SmartActionOutput::Talk { group_id: 1, .. }
+    ));
+    assert!(matches!(
+        hello[1],
+        SmartActionOutput::Talk { group_id: 2, .. }
+    ));
     // Repeats on second OnGossipHello because GossipHello has no cooldown / NOT_REPEATABLE.
     let hello2 = go_rt.on_gossip_hello_like_cpp(player, false, &ctx, Some(&store));
     assert_eq!(hello2.len(), 2);
@@ -918,25 +1304,61 @@ fn p2_181_gossip_hello_select_and_receive_emote_filters_and_cooldowns_like_cpp()
     // OnReportUse (report_use = true): fires filter 0 and filter 2, skips filter 1.
     let report = go_rt.on_gossip_hello_like_cpp(player, true, &ctx, Some(&store));
     assert_eq!(report.len(), 2);
-    assert!(matches!(report[0], SmartActionOutput::Talk { group_id: 1, .. }));
-    assert!(matches!(report[1], SmartActionOutput::Talk { group_id: 3, .. }));
+    assert!(matches!(
+        report[0],
+        SmartActionOutput::Talk { group_id: 1, .. }
+    ));
+    assert!(matches!(
+        report[1],
+        SmartActionOutput::Talk { group_id: 3, .. }
+    ));
 
     // GossipSelect requires exact (menu_id, option_id) and repeats without NOT_REPEATABLE.
-    assert!(go_rt.on_gossip_select_like_cpp(player, 500, 1, &ctx, Some(&store)).is_empty());
-    assert!(go_rt.on_gossip_select_like_cpp(player, 501, 2, &ctx, Some(&store)).is_empty());
-    assert_eq!(go_rt.on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store)).len(), 1);
-    assert_eq!(go_rt.on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store)).len(), 1);
+    assert!(
+        go_rt
+            .on_gossip_select_like_cpp(player, 500, 1, &ctx, Some(&store))
+            .is_empty()
+    );
+    assert!(
+        go_rt
+            .on_gossip_select_like_cpp(player, 501, 2, &ctx, Some(&store))
+            .is_empty()
+    );
+    assert_eq!(
+        go_rt
+            .on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store))
+            .len(),
+        1
+    );
+    assert_eq!(
+        go_rt
+            .on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store))
+            .len(),
+        1
+    );
 
     // ReceiveEmote requires exact emote match and respects cooldown countdown via on_update.
     let mut c_rt = SmartScriptRuntime::new(store.get_script(903, SmartScriptType::Creature), 19);
-    assert!(c_rt.on_receive_emote_like_cpp(player, 101, &ctx, Some(&store)).is_empty());
+    assert!(
+        c_rt.on_receive_emote_like_cpp(player, 101, &ctx, Some(&store))
+            .is_empty()
+    );
     let em1 = c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store));
     assert_eq!(em1.len(), 1);
-    assert!(matches!(em1[0], SmartActionOutput::Talk { group_id: 4, .. }));
+    assert!(matches!(
+        em1[0],
+        SmartActionOutput::Talk { group_id: 4, .. }
+    ));
     // Immediate repeat suppressed by 3000ms cooldown.
-    assert!(c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store)).is_empty());
+    assert!(
+        c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store))
+            .is_empty()
+    );
     let _ = c_rt.on_update(2_999, &ctx, Some(&store));
-    assert!(c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store)).is_empty());
+    assert!(
+        c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store))
+            .is_empty()
+    );
     let _ = c_rt.on_update(1, &ctx, Some(&store));
     let em2 = c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store));
     assert_eq!(em2.len(), 1);
@@ -1014,48 +1436,113 @@ fn p2_182_combat_callbacks_filters_cooldowns_and_while_charmed_like_cpp() {
     let ctx = SmartEventContext::default();
 
     // 1. SpellHit school filter + cooldown + repeat
-    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x10, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_spell_hit_like_cpp(Some(player), 133, 0x10, &ctx, Some(&store))
+            .is_empty()
+    );
     let hit1 = rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store));
     assert_eq!(hit1.len(), 1);
-    assert!(matches!(hit1[0], SmartActionOutput::Talk { group_id: 1, .. }));
-    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store)).is_empty());
+    assert!(matches!(
+        hit1[0],
+        SmartActionOutput::Talk { group_id: 1, .. }
+    ));
+    assert!(
+        rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store))
+            .is_empty()
+    );
     let _ = rt.on_update(4_000, &ctx, Some(&store));
-    assert_eq!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store)).len(), 1);
+    assert_eq!(
+        rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store))
+            .len(),
+        1
+    );
 
     // 2. Charmed creature blocks normal SpellHit but permits WHILE_CHARMED SpellHitTarget
-    let charmed_ctx = SmartEventContext { is_charmed: true, ..SmartEventContext::default() };
+    let charmed_ctx = SmartEventContext {
+        is_charmed: true,
+        ..SmartEventContext::default()
+    };
     let _ = rt.on_update(4_000, &ctx, Some(&store));
-    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &charmed_ctx, Some(&store)).is_empty());
-    assert!(rt.on_spell_hit_target_like_cpp(player, 999, 0x04, &charmed_ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &charmed_ctx, Some(&store))
+            .is_empty()
+    );
+    assert!(
+        rt.on_spell_hit_target_like_cpp(player, 999, 0x04, &charmed_ctx, Some(&store))
+            .is_empty()
+    );
     let target1 = rt.on_spell_hit_target_like_cpp(player, 133, 0x04, &charmed_ctx, Some(&store));
     assert_eq!(target1.len(), 1);
-    assert!(matches!(target1[0], SmartActionOutput::SetData { field: 1, data: 2, .. }));
+    assert!(matches!(
+        target1[0],
+        SmartActionOutput::SetData {
+            field: 1,
+            data: 2,
+            ..
+        }
+    ));
     // Repeats immediately because cd == 0.
-    assert_eq!(rt.on_spell_hit_target_like_cpp(player, 133, 0x04, &charmed_ctx, Some(&store)).len(), 1);
+    assert_eq!(
+        rt.on_spell_hit_target_like_cpp(player, 133, 0x04, &charmed_ctx, Some(&store))
+            .len(),
+        1
+    );
 
     // 3. ReceiveHeal strict [100, 500] bounds + 2000ms cooldown
-    assert!(rt.on_receive_heal_like_cpp(Some(player), 99, &ctx, Some(&store)).is_empty());
-    assert!(rt.on_receive_heal_like_cpp(Some(player), 501, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_receive_heal_like_cpp(Some(player), 99, &ctx, Some(&store))
+            .is_empty()
+    );
+    assert!(
+        rt.on_receive_heal_like_cpp(Some(player), 501, &ctx, Some(&store))
+            .is_empty()
+    );
     let heal1 = rt.on_receive_heal_like_cpp(Some(player), 250, &ctx, Some(&store));
     assert_eq!(heal1.len(), 1);
-    assert!(matches!(heal1[0], SmartActionOutput::Talk { group_id: 2, .. }));
-    assert!(rt.on_receive_heal_like_cpp(Some(player), 250, &ctx, Some(&store)).is_empty());
+    assert!(matches!(
+        heal1[0],
+        SmartActionOutput::Talk { group_id: 2, .. }
+    ));
+    assert!(
+        rt.on_receive_heal_like_cpp(Some(player), 250, &ctx, Some(&store))
+            .is_empty()
+    );
     let _ = rt.on_update(2_000, &ctx, Some(&store));
-    assert_eq!(rt.on_receive_heal_like_cpp(Some(player), 500, &ctx, Some(&store)).len(), 1);
+    assert_eq!(
+        rt.on_receive_heal_like_cpp(Some(player), 500, &ctx, Some(&store))
+            .len(),
+        1
+    );
 
     // 4. Kill playerOnly + creature entry + cooldown
     // Creature victim 5555 fires ev_kill_creature (Talk 4), skips ev_kill_player (playerOnly=1)
     let k_c = rt.on_kill_like_cpp(creature_victim, false, 5555, &ctx, Some(&store));
     assert_eq!(k_c.len(), 1);
-    assert!(matches!(k_c[0], SmartActionOutput::Talk { group_id: 4, .. }));
+    assert!(matches!(
+        k_c[0],
+        SmartActionOutput::Talk { group_id: 4, .. }
+    ));
     // Wrong creature entry 9999 fires neither
-    assert!(rt.on_kill_like_cpp(creature_victim, false, 9999, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_kill_like_cpp(creature_victim, false, 9999, &ctx, Some(&store))
+            .is_empty()
+    );
     // Player victim fires ev_kill_player (Talk 3), skips ev_kill_creature (entry=5555 != 0)
     let k_p1 = rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store));
     assert_eq!(k_p1.len(), 1);
-    assert!(matches!(k_p1[0], SmartActionOutput::Talk { group_id: 3, .. }));
+    assert!(matches!(
+        k_p1[0],
+        SmartActionOutput::Talk { group_id: 3, .. }
+    ));
     // Immediate second player kill suppressed by 1000ms cooldown; fires after on_update(1000)
-    assert!(rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store)).is_empty());
+    assert!(
+        rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store))
+            .is_empty()
+    );
     let _ = rt.on_update(1_000, &ctx, Some(&store));
-    assert_eq!(rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store)).len(), 1);
+    assert_eq!(
+        rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store))
+            .len(),
+        1
+    );
 }

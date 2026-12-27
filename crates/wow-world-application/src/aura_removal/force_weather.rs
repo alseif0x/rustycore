@@ -34,7 +34,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(effects) = spell_store
             .effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
             .filter(|e| !e.is_empty())
-            .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+            .or_else(|| {
+                spell_store
+                    .get(spell_id)
+                    .map(|info| info.effects.as_slice())
+            })
         else {
             return;
         };
@@ -55,9 +59,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         if apply {
             for weather_id in weather_ids {
                 let pkt = Weather::new(weather_id, 1.0, false);
-                self.player
-                    .packet_publication_like_cpp()
-                    .send_packet(&pkt);
+                self.player.packet_publication_like_cpp().send_packet(&pkt);
             }
             return;
         }
@@ -98,9 +100,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         if let Some((weather_id, intensity)) = self.player.zone_weather_restore_snapshot_like_cpp()
         {
             let pkt = Weather::new(weather_id, intensity, false);
-            self.player
-                .packet_publication_like_cpp()
-                .send_packet(&pkt);
+            self.player.packet_publication_like_cpp().send_packet(&pkt);
         }
     }
 }

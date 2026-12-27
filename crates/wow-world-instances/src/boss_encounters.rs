@@ -14,10 +14,13 @@
 
 use wow_map::Map;
 
-use crate::instance_blueprints::{INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP, INSTANCE_MAP_NAXXRAMAS_LIKE_CPP};
+use crate::instance_blueprints::{
+    INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP, INSTANCE_MAP_NAXXRAMAS_LIKE_CPP,
+};
 use crate::instance_blueprints_more::INSTANCE_MAP_OBSIDIAN_SANCTUM_LIKE_CPP;
 use crate::instance_script::{
-    EncounterStateLikeCpp, SetBossStateOutcomeLikeCpp, instance_script_set_boss_state_on_map_like_cpp,
+    EncounterStateLikeCpp, SetBossStateOutcomeLikeCpp,
+    instance_script_set_boss_state_on_map_like_cpp,
 };
 
 // ── Canonical WotLK 3.4.3 Boss Creature Entries ──────────────────────────────
@@ -344,7 +347,9 @@ impl WotlkBossEncounterLikeCpp {
             _ => 0,
         };
         vec![
-            BossEncounterActionLikeCpp::Talk { text_id: death_text },
+            BossEncounterActionLikeCpp::Talk {
+                text_id: death_text,
+            },
             BossEncounterActionLikeCpp::SetInstanceBossState {
                 map_id: self.map_id,
                 boss_id: self.boss_id,

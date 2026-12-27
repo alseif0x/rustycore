@@ -62,11 +62,15 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
             let hub = host.hub_ref();
             let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
             hub.catalogs.spell_store().is_some_and(|s| {
-                s.misc_attributes_for_difficulty_like_cpp(spell_id, spell_difficulty_id, difficulties)
-                    .is_some_and(|a| {
-                        a[5] & attributes::SPELL_ATTR5_TREAT_AS_AREA_EFFECT != 0
-                            || a[7] & attributes::SPELL_ATTR7_TREAT_AS_NPC_AOE != 0
-                    })
+                s.misc_attributes_for_difficulty_like_cpp(
+                    spell_id,
+                    spell_difficulty_id,
+                    difficulties,
+                )
+                .is_some_and(|a| {
+                    a[5] & attributes::SPELL_ATTR5_TREAT_AS_AREA_EFFECT != 0
+                        || a[7] & attributes::SPELL_ATTR7_TREAT_AS_NPC_AOE != 0
+                })
             })
         };
         !is_chain || treat_as_aoe
@@ -177,8 +181,12 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
                         direct_effect_bonus_coefficient_from_ap,
                         base_heal,
                     );
-                    let scaled =
-                        scale_multi_target_amount_like_cpp(bonus_heal, chain_mult, target_count, false);
+                    let scaled = scale_multi_target_amount_like_cpp(
+                        bonus_heal,
+                        chain_mult,
+                        target_count,
+                        false,
+                    );
                     if scaled > 0 {
                         apply_heal_from_caster_like_cpp(
                             host,
@@ -194,8 +202,12 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
             }
             x if x == spell_effect_types::SPELL_EFFECT_HEAL_MECHANICAL => {
                 if let Ok(base_heal) = u32::try_from(direct_effect_base_points) {
-                    let scaled =
-                        scale_multi_target_amount_like_cpp(base_heal, chain_mult, target_count, false);
+                    let scaled = scale_multi_target_amount_like_cpp(
+                        base_heal,
+                        chain_mult,
+                        target_count,
+                        false,
+                    );
                     if scaled > 0 {
                         apply_heal_from_caster_like_cpp(
                             host,

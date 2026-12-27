@@ -231,9 +231,13 @@ fn drain_trigger_summary_like_cpp(
         && let Some(hook) = catalogs.spawn_group_hook.as_deref()
     {
         for req in &summary.pending_spawn_group_actions.clone() {
-            if let Some(map_entry) =
-                map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
-                && hook(map_entry.map_mut(), req.group_id, req.spawn, req.spawn_flags)
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
+                && hook(
+                    map_entry.map_mut(),
+                    req.group_id,
+                    req.spawn,
+                    req.spawn_flags,
+                )
             {
                 summary.state_mutations += 1;
                 summary.mark_visibility_dirty_like_cpp(req.map_id, req.instance_id);
@@ -278,7 +282,9 @@ pub fn dispatch_smart_area_trigger_like_cpp(
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
 ) -> CombatSmartAiDispatchSummaryLikeCpp {
     let mut out = CombatSmartAiDispatchSummaryLikeCpp::default();
-    let rows = catalogs.smart_scripts.get_script_for_areatrigger(trigger_id);
+    let rows = catalogs
+        .smart_scripts
+        .get_script_for_areatrigger(trigger_id);
     if rows.is_empty() {
         return out;
     }
@@ -294,7 +300,8 @@ pub fn dispatch_smart_area_trigger_like_cpp(
         let diff_id = map_guard
             .find_map(u32::from(map_id), instance_id)
             .map_or(0, |m| m.difficulty() as u32);
-        let mut rt = SmartScriptRuntime::new(rows, u64::from(trigger_id) ^ (player_guid.counter() as u64));
+        let mut rt =
+            SmartScriptRuntime::new(rows, u64::from(trigger_id) ^ (player_guid.counter() as u64));
         let ctx = SmartEventContext {
             invoker: Some(player_guid),
             is_player_invoker: true,

@@ -111,7 +111,8 @@ pub struct SessionDirectory {
     /// Shared durable hunter pet & stable persistence port (#48 P2.37).
     pub pet_stable_persistence: Option<Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>>,
     /// Shared durable `character_battleground_data` persistence port (#48 P2.150).
-    pub bg_data_persistence: Option<Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>>,
+    pub bg_data_persistence:
+        Option<Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>>,
     /// Shared durable `character_achievement` / `character_achievement_progress` port (#48 P2.152).
     pub achievement_criteria_persistence:
         Option<Arc<dyn wow_persistence::AchievementCriteriaPersistencePortLikeCpp>>,

@@ -9,9 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use wow_ai::{
-    SmartEventContext, SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot,
-};
+use wow_ai::{SmartEventContext, SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot};
 use wow_constants::UnitState;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{CurrentSpellSlot, Unit};
@@ -207,8 +205,12 @@ pub(crate) fn tick_admitted_creatures_on_update_like_cpp(
                 .and_then(|creature| {
                     let entry = creature.entry();
                     let spawn_id = creature.spawn_id();
-                    let (rt, newly_created) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)?;
+                    let (rt, newly_created) = state.ensure_runtime(
+                        (map_id, instance_id, guid),
+                        entry,
+                        spawn_id,
+                        store,
+                    )?;
                     let in_combat = creature.is_in_combat();
                     let invoker = creature.unit().attacking();
                     rt.set_in_combat(in_combat);
@@ -266,21 +268,23 @@ pub(crate) fn tick_admitted_creatures_on_update_like_cpp(
         if actions.is_empty() {
             continue;
         }
-        let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-            for action in actions {
-                apply_smart_action_to_creature(
-                    creature,
-                    map_id,
-                    instance_id,
-                    guid,
-                    action,
-                    catalogs,
-                    recipients,
-                    creature_names,
-                    deliveries,
-                    summary,
-                );
-            }
-        });
+        let _ = map_entry
+            .map_mut()
+            .with_creature_mut_like_cpp(guid, |creature| {
+                for action in actions {
+                    apply_smart_action_to_creature(
+                        creature,
+                        map_id,
+                        instance_id,
+                        guid,
+                        action,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    );
+                }
+            });
     }
 }

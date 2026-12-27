@@ -119,8 +119,17 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         | effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM
         | effect_types::SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC => {
             apply_enchant_item_effect_like_cpp(
-                host, item_guid_generator, spell_id, effect, base_points, misc_value_1,
-                effect_item_type, cast_item_entry, target_item_guid, caster_guid, target_guid,
+                host,
+                item_guid_generator,
+                spell_id,
+                effect,
+                base_points,
+                misc_value_1,
+                effect_item_type,
+                cast_item_entry,
+                target_item_guid,
+                caster_guid,
+                target_guid,
                 player_guid,
             );
         }
@@ -288,11 +297,13 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         }
         // C++ `Player::StoreNewItem` (`Player.cpp:11186`): fire `AcquireItem` (`36`) on spell item creation.
         if entry > 0 && count > 0 {
-            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
-                entry,
-                u64::from(count),
-            );
+            let _ = host
+                .hub_ref()
+                .update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                    entry,
+                    u64::from(count),
+                );
         }
     }
 }
@@ -376,7 +387,8 @@ fn enchant_player_item_like_cpp(
             )
         }
         effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM => {
-            let existing = item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id;
+            let existing =
+                item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id;
             if existing != 0 && existing != enchant_id {
                 player
                     .inventory_runtime_mut_like_cpp()
@@ -660,9 +672,9 @@ fn destroy_player_item_by_entry_like_cpp(
                 .then_some((slot, record.guid))
         })
         .or_else(|| {
-            inv.inventory_items()
-                .iter()
-                .find_map(|(&slot, record)| (record.entry_id == entry).then_some((slot, record.guid)))
+            inv.inventory_items().iter().find_map(|(&slot, record)| {
+                (record.entry_id == entry).then_some((slot, record.guid))
+            })
         });
     let Some((slot, guid)) = matching else {
         return false;
@@ -738,7 +750,9 @@ fn apply_give_currency_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     let Ok(currency_id) = u32::try_from(misc_value_1) else {
         return;
     };
-    if currency_id == 0 || base_points == 0 || (target_guid != player_guid && !target_guid.is_empty())
+    if currency_id == 0
+        || base_points == 0
+        || (target_guid != player_guid && !target_guid.is_empty())
     {
         return;
     }
@@ -936,7 +950,11 @@ mod tests {
             None,
         )
         .unwrap();
-        assert!(consume_salvage_item_stack_like_cpp(&mut player, ore_guid, 5));
+        assert!(consume_salvage_item_stack_like_cpp(
+            &mut player,
+            ore_guid,
+            5
+        ));
         assert_eq!(
             player
                 .inventory_runtime_like_cpp()
@@ -946,11 +964,28 @@ mod tests {
                 .count(),
             1
         );
-        assert!(!consume_salvage_item_stack_like_cpp(&mut player, ore_guid, 5));
-        assert!(consume_salvage_item_stack_like_cpp(&mut player, ore_guid, 1));
-        assert!(!player.inventory_runtime_like_cpp().item_objects().contains_key(&ore_guid));
+        assert!(!consume_salvage_item_stack_like_cpp(
+            &mut player,
+            ore_guid,
+            5
+        ));
+        assert!(consume_salvage_item_stack_like_cpp(
+            &mut player,
+            ore_guid,
+            1
+        ));
+        assert!(
+            !player
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .contains_key(&ore_guid)
+        );
 
-        assert!(destroy_player_item_by_entry_like_cpp(&mut player, 19019, ObjectGuid::EMPTY));
+        assert!(destroy_player_item_by_entry_like_cpp(
+            &mut player,
+            19019,
+            ObjectGuid::EMPTY
+        ));
         assert!(
             !player
                 .inventory_runtime_like_cpp()

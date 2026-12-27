@@ -51,9 +51,7 @@ use wow_persistence::{
     PlayerXpPersistenceRequestLikeCpp,
 };
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
-use wow_world::session::{
-    CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession,
-};
+use wow_world::session::{CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -273,34 +271,149 @@ impl PlayerLifecyclePortLikeCpp for MockPlayerMoneyPort {
     ) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
         Box::pin(async { PlayerMoneyTransactionOutcomeLikeCpp::Committed })
     }
-    fn load_guild_bank_repair_allowance_like_cpp<'a>(&'a self, _: u64) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairAllowanceOutcomeLikeCpp> {
+    fn load_guild_bank_repair_allowance_like_cpp<'a>(
+        &'a self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairAllowanceOutcomeLikeCpp> {
         Box::pin(async { PlayerGuildBankRepairAllowanceOutcomeLikeCpp::NotInGuild })
     }
-    fn persist_guild_bank_repair_like_cpp<'a>(&'a self, _: PlayerGuildBankRepairPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairPersistenceOutcomeLikeCpp> {
+    fn persist_guild_bank_repair_like_cpp<'a>(
+        &'a self,
+        _: PlayerGuildBankRepairPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairPersistenceOutcomeLikeCpp> {
         panic!("unexpected")
     }
-    fn mark_offline_like_cpp<'a>(&'a self, _: PlayerOfflineMarkLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_homebind_like_cpp<'a>(&'a self, _: PlayerHomebindPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn clear_buyback_like_cpp<'a>(&'a self, _: PlayerBuybackClearRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_bank_slot_purchase_like_cpp<'a>(&'a self, _: PlayerBankSlotPurchaseRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_uncage_item_state_like_cpp<'a>(&'a self, _: PlayerUncageItemStateRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerUncageItemStateLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_durability_repair_like_cpp<'a>(&'a self, _: PlayerDurabilityRepairSaveLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_money_write_like_cpp<'a>(&'a self, _: PlayerMoneyWriteRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_currency_save_like_cpp<'a>(&'a self, _: PlayerCurrencySaveRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_talent_reset_like_cpp<'a>(&'a self, _: PlayerTalentResetPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_xp_like_cpp<'a>(&'a self, _: PlayerXpPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn refresh_realm_character_count_like_cpp<'a>(&'a self, _: PlayerRealmCharacterCountRefreshRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_initial_world_states_like_cpp<'a>(&'a self) -> PersistenceFutureLikeCpp<'a, PlayerInitialWorldStatesLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_login_transports_like_cpp<'a>(&'a self, _: PlayerLoginTransportLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerLoginTransportLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_character_base_like_cpp<'a>(&'a self, _: PlayerCharacterBaseLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerCharacterBaseLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_account_collection_like_cpp<'a>(&'a self, _: AccountCollectionLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, AccountCollectionLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_login_admission_like_cpp<'a>(&'a self, _: PlayerLoginAdmissionLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerLoginAdmissionLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn load_login_auxiliary_like_cpp<'a>(&'a self, _: PlayerLoginAuxiliaryLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerLoginAuxiliaryLoadOutcomeLikeCpp> { panic!("unexpected") }
-    fn persist_login_item_repairs_like_cpp<'a>(&'a self, _: PlayerLoginItemRepairRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn reset_login_pet_talents_like_cpp<'a>(&'a self, _: u64) -> PersistenceFutureLikeCpp<'a, PlayerLoginPetTalentResetOutcomeLikeCpp> { panic!("unexpected") }
-    fn mark_player_online_like_cpp<'a>(&'a self, _: PlayerOnlineMarkRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn save_account_collection_like_cpp<'a>(&'a self, _: AccountCollectionSaveLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> { panic!("unexpected") }
-    fn save_character_like_cpp<'a>(&'a self, _: PlayerCharacterSaveRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerCharacterSaveResultLikeCpp> { panic!("unexpected") }
+    fn mark_offline_like_cpp<'a>(
+        &'a self,
+        _: PlayerOfflineMarkLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_homebind_like_cpp<'a>(
+        &'a self,
+        _: PlayerHomebindPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn clear_buyback_like_cpp<'a>(
+        &'a self,
+        _: PlayerBuybackClearRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_bank_slot_purchase_like_cpp<'a>(
+        &'a self,
+        _: PlayerBankSlotPurchaseRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_uncage_item_state_like_cpp<'a>(
+        &'a self,
+        _: PlayerUncageItemStateRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerUncageItemStateLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_durability_repair_like_cpp<'a>(
+        &'a self,
+        _: PlayerDurabilityRepairSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_money_write_like_cpp<'a>(
+        &'a self,
+        _: PlayerMoneyWriteRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_currency_save_like_cpp<'a>(
+        &'a self,
+        _: PlayerCurrencySaveRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_talent_reset_like_cpp<'a>(
+        &'a self,
+        _: PlayerTalentResetPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_xp_like_cpp<'a>(
+        &'a self,
+        _: PlayerXpPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn refresh_realm_character_count_like_cpp<'a>(
+        &'a self,
+        _: PlayerRealmCharacterCountRefreshRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_initial_world_states_like_cpp<'a>(
+        &'a self,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerInitialWorldStatesLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_login_transports_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginTransportLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginTransportLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_character_base_like_cpp<'a>(
+        &'a self,
+        _: PlayerCharacterBaseLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerCharacterBaseLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_account_collection_like_cpp<'a>(
+        &'a self,
+        _: AccountCollectionLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, AccountCollectionLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_login_admission_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginAdmissionLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginAdmissionLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn load_login_auxiliary_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginAuxiliaryLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginAuxiliaryLoadOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn persist_login_item_repairs_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginItemRepairRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn reset_login_pet_talents_like_cpp<'a>(
+        &'a self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginPetTalentResetOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn mark_player_online_like_cpp<'a>(
+        &'a self,
+        _: PlayerOnlineMarkRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn save_account_collection_like_cpp<'a>(
+        &'a self,
+        _: AccountCollectionSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        panic!("unexpected")
+    }
+    fn save_character_like_cpp<'a>(
+        &'a self,
+        _: PlayerCharacterSaveRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerCharacterSaveResultLikeCpp> {
+        panic!("unexpected")
+    }
 }
 
 pub(super) struct MockGuildPort {
@@ -309,23 +422,121 @@ pub(super) struct MockGuildPort {
 }
 
 impl GuildPersistencePortLikeCpp for MockGuildPort {
-    fn load_all_guilds_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> {
+    fn load_all_guilds_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> {
         Box::pin(async { Ok(LoadedGuildSnapshotLikeCpp::default()) })
     }
-    fn create_guild_like_cpp(&self, _: GuildCreatePersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn disband_guild_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn add_member_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn remove_member_like_cpp(&self, _: u64, _: u64, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_member_rank_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_leader_like_cpp(&self, _: u64, _: u64, _: u8, _: u64, _: u8) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_motd_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_info_text_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_member_note_like_cpp(&self, _: u64, _: String, _: bool) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn add_rank_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn delete_rank_like_cpp(&self, _: u64, _: u8, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn shift_rank_orders_like_cpp(&self, _: u64, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_rank_permissions_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_emblem_like_cpp(&self, _: u64, _: i32, _: i32, _: i32, _: i32, _: i32) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
+    fn create_guild_like_cpp(
+        &self,
+        _: GuildCreatePersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn disband_guild_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn add_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn remove_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_member_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_leader_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: u64,
+        _: u8,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_motd_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_info_text_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_member_note_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+        _: bool,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn add_rank_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn delete_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn shift_rank_orders_like_cpp(
+        &self,
+        _: u64,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_rank_permissions_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_emblem_like_cpp(
+        &self,
+        _: u64,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
     fn buy_guild_bank_tab_like_cpp(
         &self,
         guild_id: u64,
@@ -333,14 +544,54 @@ impl GuildPersistencePortLikeCpp for MockGuildPort {
         event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let outcome = self.outcome.lock().unwrap().clone();
-        self.tab_commits.lock().unwrap().push((guild_id, tab_id, event_log));
+        self.tab_commits
+            .lock()
+            .unwrap()
+            .push((guild_id, tab_id, event_log));
         Box::pin(async move { outcome })
     }
-    fn update_guild_bank_tab_info_like_cpp(&self, _: u64, _: u8, _: String, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_guild_bank_tab_text_like_cpp(&self, _: u64, _: u8, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_guild_bank_money_like_cpp(&self, _: u64, _: u64, _: Option<(u64, u64)>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn upsert_guild_bank_item_like_cpp(&self, _: u64, _: u8, _: u8, _: Option<u64>, _: Option<(u64, [u32; 8])>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn reset_guild_member_withdrawals_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
+    fn update_guild_bank_tab_info_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: String,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_guild_bank_tab_text_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_guild_bank_money_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: Option<(u64, u64)>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn upsert_guild_bank_item_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: u8,
+        _: Option<u64>,
+        _: Option<(u64, [u32; 8])>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn reset_guild_member_withdrawals_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -371,7 +622,11 @@ pub(super) fn make_session(
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Box::new(Player::new(Some(u64::from(account_id)), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_race(race);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(level);

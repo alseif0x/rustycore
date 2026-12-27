@@ -32,8 +32,8 @@ use wow_handler::{
 };
 use wow_packet::packets::gossip::Hello;
 use wow_packet::packets::misc::{
-    AreaSpiritHealerQuery, AreaSpiritHealerQueue, AreaSpiritHealerTime,
-    BattlefieldListRequest, BattlefieldPort, BattlemasterJoin, BattlemasterJoinArena, RatedPvpInfo,
+    AreaSpiritHealerQuery, AreaSpiritHealerQueue, AreaSpiritHealerTime, BattlefieldListRequest,
+    BattlefieldPort, BattlemasterJoin, BattlemasterJoinArena, RatedPvpInfo,
     RequestBattlefieldStatus, SetPvp, TogglePvp,
 };
 use wow_packet::{ClientPacket, WorldPacket};
@@ -99,7 +99,9 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
         }
 
         if self.hub.core.player_handle_like_cpp.is_some() {
-            crate::bg_queue_live::handle_live_request_battlefield_status_like_cpp(self.hub.shared());
+            crate::bg_queue_live::handle_live_request_battlefield_status_like_cpp(
+                self.hub.shared(),
+            );
         }
     }
     /// CMSG_BATTLEMASTER_HELLO — player asks a battlemaster NPC for its queue list.
@@ -248,11 +250,12 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             return;
         };
 
-        let time_left_ms = crate::area_spirit_healer::query_area_spirit_healer_time_from_core_like_cpp(
-            self.hub.shared().core,
-            query.healer_guid,
-            access.npc_flags2,
-        );
+        let time_left_ms =
+            crate::area_spirit_healer::query_area_spirit_healer_time_from_core_like_cpp(
+                self.hub.shared().core,
+                query.healer_guid,
+                access.npc_flags2,
+            );
 
         self.publication_like_cpp()
             .send_packet(&AreaSpiritHealerTime {
@@ -550,9 +553,7 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
 }
 
 /// Builds a battleground handler context from a host's hub.
-pub trait BattlegroundHandlerHostLikeCpp<C>:
-    wow_world_entities::PlayerTeleportHostLikeCpp
-{
+pub trait BattlegroundHandlerHostLikeCpp<C>: wow_world_entities::PlayerTeleportHostLikeCpp {
     fn battleground_handler_cx_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
@@ -844,7 +845,10 @@ fn handle_pvp_log_data_thunk<'a, S: BattlegroundHandlerHostLikeCpp<C> + Send, C:
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session.battleground_handler_cx_like_cpp(catalogs).handle_pvp_log_data(pkt).await;
+        session
+            .battleground_handler_cx_like_cpp(catalogs)
+            .handle_pvp_log_data(pkt)
+            .await;
     })
 }
 fn handle_report_pvp_player_afk_thunk<'a, S: BattlegroundHandlerHostLikeCpp<C> + Send, C: Sync>(
@@ -853,7 +857,10 @@ fn handle_report_pvp_player_afk_thunk<'a, S: BattlegroundHandlerHostLikeCpp<C> +
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session.battleground_handler_cx_like_cpp(catalogs).handle_report_pvp_player_afk(pkt).await;
+        session
+            .battleground_handler_cx_like_cpp(catalogs)
+            .handle_report_pvp_player_afk(pkt)
+            .await;
     })
 }
 

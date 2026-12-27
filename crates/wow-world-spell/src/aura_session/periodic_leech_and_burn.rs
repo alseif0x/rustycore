@@ -98,8 +98,12 @@ pub(super) async fn execute_periodic_power_burn_tick_like_cpp<H: SpellExecutionH
     let Some(burned_u32) = burned else {
         return;
     };
-    let dmg_mult =
-        calc_periodic_value_multiplier_like_cpp(host, tick.spell_id, tick.caster_guid, tick.amplitude);
+    let dmg_mult = calc_periodic_value_multiplier_like_cpp(
+        host,
+        tick.spell_id,
+        tick.caster_guid,
+        tick.amplitude,
+    );
     let raw_dmg = ((burned_u32 as f32) * dmg_mult).clamp(0.0, u32::MAX as f32) as u32;
     let ignore_taken = (attrs[4] & attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS) != 0;
     let after_taken = apply_periodic_damage_taken_like_cpp(
@@ -325,7 +329,11 @@ pub(super) async fn execute_periodic_leech_tick_like_cpp<H: SpellExecutionHostLi
         resisted: 0,
         shield_block: 0,
         periodic: true,
-        flags: if is_crit { SPELL_HIT_TYPE_CRIT_LIKE_CPP } else { 0 },
+        flags: if is_crit {
+            SPELL_HIT_TYPE_CRIT_LIKE_CPP
+        } else {
+            0
+        },
     };
     let meta = frame_metadata_with_current_revision(host);
     publish_player_cast_frame_like_cpp(host, meta, log.to_bytes());

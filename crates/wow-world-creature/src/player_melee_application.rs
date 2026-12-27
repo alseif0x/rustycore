@@ -312,7 +312,8 @@ pub(crate) fn apply_player_melee_to_canonical_player_with_duel_like_cpp(
         let health_before = victim.unit().data().health;
         // C++ `Unit::DealDamage` (`Unit.cpp:876-886`): fatal blow from active duel opponent
         // clamps health to 1 HP without killing the victim and queues duel completion.
-        if is_duel_opponent_in_progress && u64::from(swing.damage) >= health_before.saturating_sub(1)
+        if is_duel_opponent_in_progress
+            && u64::from(swing.damage) >= health_before.saturating_sub(1)
         {
             let clamped = health_before.saturating_sub(1).min(u32::MAX as u64) as u32;
             victim.unit_mut().set_health(1);
@@ -322,17 +323,18 @@ pub(crate) fn apply_player_melee_to_canonical_player_with_duel_like_cpp(
             victim
                 .unit_mut()
                 .remove_unit_flags_like_cpp(wow_constants::UnitFlags::IN_COMBAT);
-            let mut rt = victim.duel_runtime_like_cpp().unwrap_or(
-                wow_entities::PlayerDuelRuntimeLikeCpp {
-                    initiator: ObjectGuid::EMPTY,
-                    start_time_secs: 0,
-                    start_instant: None,
-                    out_of_bounds_time_secs: None,
-                    is_mounted: false,
-                    to_the_death: false,
-                    pending_melee_knockout: false,
-                },
-            );
+            let mut rt =
+                victim
+                    .duel_runtime_like_cpp()
+                    .unwrap_or(wow_entities::PlayerDuelRuntimeLikeCpp {
+                        initiator: ObjectGuid::EMPTY,
+                        start_time_secs: 0,
+                        start_instant: None,
+                        out_of_bounds_time_secs: None,
+                        is_mounted: false,
+                        to_the_death: false,
+                        pending_melee_knockout: false,
+                    });
             rt.pending_melee_knockout = true;
             victim.set_duel_runtime_like_cpp(Some(rt));
             sent_swings.push((clamped, -1));

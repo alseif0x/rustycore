@@ -15,9 +15,14 @@ mod cell_relocation;
 mod chest_money;
 mod entity_world;
 mod game_object;
+mod grid_helpers;
 mod lent_creature;
 mod object_update_selection;
+mod outcomes_lifecycle;
+mod outcomes_update;
+mod outcomes_world;
 mod pet_combat;
+mod queries_and_combat;
 mod relocation;
 mod respawn;
 mod runtime;
@@ -26,16 +31,12 @@ mod send_object_updates;
 mod spawn_groups;
 mod storage;
 mod update;
-mod visibility;
-mod outcomes_lifecycle;
-mod outcomes_update;
-mod outcomes_world;
-mod plans;
-mod grid_helpers;
-mod queries_and_combat;
 mod viewpoint;
+mod visibility;
+pub(crate) use self::grid_helpers::nearby_creature_guids_excluding;
 use self::grid_helpers::*;
-pub use self::{outcomes_lifecycle::*, outcomes_update::*, outcomes_world::*, plans::*};
+pub use self::{outcomes_lifecycle::*, outcomes_update::*, outcomes_world::*};
+pub use crate::visibility_plans::*;
 
 use crate::map_rules::{
     decrement_pool_counter_like_cpp, map_record_unit_mut_like_cpp,
@@ -63,7 +64,7 @@ pub use self::send_object_updates::{
     RepresentedSceneObjectValuesUpdateLikeCpp, RepresentedUnitValuesUpdateLikeCpp,
     SendObjectUpdatesSummaryLikeCpp,
 };
-use crate::cell::{Cell, GridObjectGuids, WorldObjectGuids, calculate_cell_area_like_cpp};
+use crate::cell::{Cell, calculate_cell_area_like_cpp};
 use crate::coords::{
     CellCoord, GridCoord, MAX_NUMBER_OF_CELLS, MAX_NUMBER_OF_GRIDS, SIZE_OF_GRID_CELL,
     TOTAL_NUMBER_OF_CELLS_PER_MAP, compute_cell_coord, compute_grid_coord, is_valid_map_coord_2d,
@@ -763,7 +764,6 @@ where
     ) -> Option<&RepresentedZoneDynamicInfoLikeCpp> {
         self.zone_dynamic_info_like_cpp.get(&zone_id)
     }
-
 
     pub fn map_object_count(&self) -> usize {
         self.entity_world.len()

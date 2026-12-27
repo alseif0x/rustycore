@@ -412,7 +412,8 @@ impl AuraRemovalCxLikeCpp<'_> {
         // has not created yet. Selected sickness and dead/continued Players
         // update the canonical VALUES snapshot; unrelated Alive auras preserve
         // the established immediate stat packet.
-        if self.player.is_logged_in_like_cpp() && (stat_cause.is_some() || vital_shift.affects_vitals)
+        if self.player.is_logged_in_like_cpp()
+            && (stat_cause.is_some() || vital_shift.affects_vitals)
         {
             let use_values_application =
                 stat_cause.is_some() && self.stat_application_uses_values(required_sickness);

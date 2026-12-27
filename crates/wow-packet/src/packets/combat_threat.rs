@@ -138,7 +138,10 @@ mod tests {
         };
         let bytes = upd.to_bytes();
         let mut pkt = WorldPacket::from_bytes(&bytes);
-        assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::ThreatUpdate as u16);
+        assert_eq!(
+            pkt.read_uint16().unwrap(),
+            ServerOpcodes::ThreatUpdate as u16
+        );
         assert_eq!(pkt.read_packed_guid().unwrap(), mob);
         assert_eq!(pkt.read_int32().unwrap(), 2);
         assert_eq!(pkt.read_packed_guid().unwrap(), tank);
@@ -173,7 +176,10 @@ mod tests {
         };
         let bytes = rem.to_bytes();
         let mut pkt = WorldPacket::from_bytes(&bytes);
-        assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::ThreatRemove as u16);
+        assert_eq!(
+            pkt.read_uint16().unwrap(),
+            ServerOpcodes::ThreatRemove as u16
+        );
         assert_eq!(pkt.read_packed_guid().unwrap(), mob);
         assert_eq!(pkt.read_packed_guid().unwrap(), dps);
         assert_eq!(pkt.remaining(), 0);
@@ -182,7 +188,10 @@ mod tests {
         let clr = ThreatClearPkt { unit_guid: mob };
         let bytes = clr.to_bytes();
         let mut pkt = WorldPacket::from_bytes(&bytes);
-        assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::ThreatClear as u16);
+        assert_eq!(
+            pkt.read_uint16().unwrap(),
+            ServerOpcodes::ThreatClear as u16
+        );
         assert_eq!(pkt.read_packed_guid().unwrap(), mob);
         assert_eq!(pkt.remaining(), 0);
     }

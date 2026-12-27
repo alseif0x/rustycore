@@ -80,8 +80,8 @@ pub(crate) fn selected_aura_spell_visual_id(
     } else if !raw_caster_guid.is_unit() {
         SpellVisualCasterKind::NoCaster
     } else {
-        let map_key = caster_map_key
-            .ok_or("Selected aura caster map is unavailable for visual selection")?;
+        let map_key =
+            caster_map_key.ok_or("Selected aura caster map is unavailable for visual selection")?;
         let caster = with_unit_in_map(manager, map_key, raw_caster_guid, |unit| match unit {
             SelectedUnit::Player(_) => SpellVisualCasterKind::Player,
             SelectedUnit::Creature { .. } => SpellVisualCasterKind::OtherUnit,

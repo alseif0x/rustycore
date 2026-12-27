@@ -87,9 +87,7 @@ pub(crate) use world_static_data::{
     catalogs, hotfix, hotfix_delivery_metadata, player, skill_world_rules, spell,
     static_data_overlay, world,
 };
-pub(crate) use wow_world_spawn::{
-    creature_loaded_grid, gameobject_loaded_grid, spawn_store_loader,
-};
+pub(crate) use wow_world_spawn::spawn_store_loader;
 
 use account_lookup::DbAccountLookup;
 use session_resources::{
@@ -188,8 +186,6 @@ const RESPAWN_DB_RETRY_INITIAL_DELAY: Duration = Duration::from_secs(1);
 const RESPAWN_DB_RETRY_MAX_DELAY: Duration = Duration::from_secs(30);
 const RESPAWN_DB_PRODUCER_STOP_TIMEOUT: Duration = Duration::from_secs(10);
 const RESPAWN_DB_WRITER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
-const CREATURE_TYPE_MECHANICAL_LIKE_CPP: u32 = 9;
-const CREATURE_TYPE_FLAG_BOSS_MOB_LIKE_CPP: u32 = 0x0001_0000;
 const HARDCODED_DEVELOPMENT_REALM_CATEGORY_ID_LIKE_CPP: u32 = 1;
 const CFG_CATEGORIES_CHARSET_RUSSIAN_LIKE_CPP: u8 = 0x04;
 

@@ -49,8 +49,8 @@ pub use post_cast_signals::{
     drain_outer_post_cast_signals_like_cpp, drain_outer_post_cast_signals_with_catalogs_like_cpp,
     drain_outer_post_cast_signals_with_glyphs_like_cpp,
 };
-mod talent_spec_live;
 mod pvp_kill_reward;
+mod talent_spec_live;
 pub use pvp_kill_reward::apply_pvp_melee_result_honor_and_bg_like_cpp;
 mod quest_failure;
 pub use quest_failure::{

@@ -339,13 +339,19 @@ mod tests {
             RaidDifficultyLikeCpp::Normal25,
         )
         .unwrap();
-        assert_eq!(arch.map_id_like_cpp(), INSTANCE_MAP_VAULT_OF_ARCHAVON_LIKE_CPP);
+        assert_eq!(
+            arch.map_id_like_cpp(),
+            INSTANCE_MAP_VAULT_OF_ARCHAVON_LIKE_CPP
+        );
         let _ = arch.on_engage_like_cpp();
         let stomp = arch.tick_like_cpp(45_000);
         assert_eq!(count_spell(&stomp, SPELL_ARCHAVON_STOMP_LIKE_CPP), 1);
         assert_eq!(count_spell(&stomp, SPELL_ARCHAVON_IMPALE_LIKE_CPP), 1);
         assert_eq!(
-            count_spell(&arch.tick_like_cpp(255_000), SPELL_ARCHAVON_BERSERK_LIKE_CPP),
+            count_spell(
+                &arch.tick_like_cpp(255_000),
+                SPELL_ARCHAVON_BERSERK_LIKE_CPP
+            ),
             1
         );
 
@@ -356,7 +362,10 @@ mod tests {
         .unwrap();
         let _ = emalon.on_engage_like_cpp();
         assert_eq!(
-            count_spell(&emalon.tick_like_cpp(45_000), SPELL_EMALON_OVERCHARGE_LIKE_CPP),
+            count_spell(
+                &emalon.tick_like_cpp(45_000),
+                SPELL_EMALON_OVERCHARGE_LIKE_CPP
+            ),
             1
         );
         for _ in 0..9 {
@@ -376,11 +385,16 @@ mod tests {
             1
         );
         assert_eq!(emalon.counter, 0);
-        assert!(emalon.on_emalon_minion_died_like_cpp().iter().any(|a| matches!(
-            a,
-            BossEncounterActionLikeCpp::SummonCreature { entry, count }
-                if *entry == NPC_TEMPEST_MINION_LIKE_CPP && *count == 1
-        )));
+        assert!(
+            emalon
+                .on_emalon_minion_died_like_cpp()
+                .iter()
+                .any(|a| matches!(
+                    a,
+                    BossEncounterActionLikeCpp::SummonCreature { entry, count }
+                        if *entry == NPC_TEMPEST_MINION_LIKE_CPP && *count == 1
+                ))
+        );
 
         let mut koralon = WotlkVoaBossLikeCpp::for_npc_entry_like_cpp(
             NPC_KORALON_LIKE_CPP,
@@ -389,7 +403,10 @@ mod tests {
         .unwrap();
         let _ = koralon.on_engage_like_cpp();
         assert_eq!(
-            count_spell(&koralon.tick_like_cpp(20_000), SPELL_KORALON_BURNING_FURY_LIKE_CPP),
+            count_spell(
+                &koralon.tick_like_cpp(20_000),
+                SPELL_KORALON_BURNING_FURY_LIKE_CPP
+            ),
             1
         );
         assert_eq!(koralon.counter, 1);
@@ -400,11 +417,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            count_spell(&toravon.on_engage_like_cpp(), SPELL_TORAVON_FROZEN_MALLET_LIKE_CPP),
+            count_spell(
+                &toravon.on_engage_like_cpp(),
+                SPELL_TORAVON_FROZEN_MALLET_LIKE_CPP
+            ),
             1
         );
         assert_eq!(
-            count_spell(&toravon.tick_like_cpp(11_000), SPELL_TORAVON_FROZEN_ORB_LIKE_CPP),
+            count_spell(
+                &toravon.tick_like_cpp(11_000),
+                SPELL_TORAVON_FROZEN_ORB_LIKE_CPP
+            ),
             3
         );
         assert!(toravon.on_death_like_cpp().iter().any(|a| matches!(

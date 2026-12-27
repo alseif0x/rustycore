@@ -34,8 +34,8 @@ use wow_data::{
     SPELL_AREA_FLAG_AUTOREMOVE_LIKE_CPP,
     SPELL_AREA_FLAG_IGNORE_AUTOCAST_ON_QUEST_STATUS_CHANGE_LIKE_CPP, SpellAreaRowLikeCpp,
     SpellAreaStoreLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore,
-    SpellCategoriesEntry, SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Store,
-    SpellEffectDb2Entry, SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry,
+    SpellCategoriesEntry, SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Entry,
+    SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry,
     SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{
@@ -44,8 +44,8 @@ use wow_entities::{
 use wow_map::{MapKey, MapManager, PlayerHandle};
 use wow_packet::WorldPacket;
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
-use wow_world::session::registry::build_dispatch_table;
 use wow_world::session::WorldSession;
+use wow_world::session::registry::build_dispatch_table;
 use wow_world_application::finish_quest_reward_spells_and_update_like_cpp;
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -273,7 +273,12 @@ fn spawn_session_with_player(
     pos: Position,
     zone_id: u32,
     area_id: u32,
-) -> (WorldSession, ObjectGuid, PlayerHandle, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    ObjectGuid,
+    PlayerHandle,
+    flume::Receiver<Vec<u8>>,
+) {
     let guid = ObjectGuid::create_player(1, player_low);
     let mut player = Player::new(Some(player_low as u64), false);
     player.unit_mut().world_mut().object_mut().create(guid);
@@ -680,15 +685,8 @@ async fn p2_170_quest_complete_and_reward_evaluate_spell_area_and_visible_go_ref
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        KILL_CREDIT_SPELL as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, KILL_CREDIT_SPELL as u32, 1);
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         &mut session,
         &item_gen,
@@ -820,7 +818,9 @@ async fn p2_170_tracking_event_auto_reward_executes_reward_spell() {
             completion_effect: None,
         }],
     );
-    session.set_quest_store(Arc::new(QuestStore::from_template_rows_like_cpp(vec![quest])));
+    session.set_quest_store(Arc::new(QuestStore::from_template_rows_like_cpp(vec![
+        quest,
+    ])));
 
     let (spell_store, spell_misc_store) = build_hydrated_spell_store(vec![
         SpellInfo {
@@ -870,15 +870,8 @@ async fn p2_170_tracking_event_auto_reward_executes_reward_spell() {
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        KILL_CREDIT_SPELL as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, KILL_CREDIT_SPELL as u32, 1);
 
     let _ = drain_opcodes(&srx);
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(

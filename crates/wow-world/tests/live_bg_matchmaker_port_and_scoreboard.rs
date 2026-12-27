@@ -97,11 +97,7 @@ fn mk_battlemaster_join(queue_id: u64) -> WorldPacket {
     pkt
 }
 
-fn mk_battlefield_port(
-    requester: ObjectGuid,
-    slot: u32,
-    accepted_invite: bool,
-) -> WorldPacket {
+fn mk_battlefield_port(requester: ObjectGuid, slot: u32, accepted_invite: bool) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&requester);
     pkt.write_uint32(slot);
@@ -182,7 +178,10 @@ fn spawn_bg_player(
         let entry = mgr.create_world_map(map_id, instance_id);
         let mut p = Player::new(Some(low), false);
         p.unit_mut().world_mut().object_mut().create(guid);
-        p.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+        p.unit_mut()
+            .world_mut()
+            .set_map(map_id, instance_id)
+            .unwrap();
         p.unit_mut().world_mut().relocate(pos);
         p.unit_mut().world_mut().object_mut().add_to_world();
         p.unit_mut().set_race(race);
@@ -262,17 +261,74 @@ fn spawn_bg_player(
 
 fn bg_catalogs() -> (SessionHandlerCatalogsLikeCpp, Arc<MapStore>) {
     let bm = Arc::new(BattlemasterListStore::from_entries([
-        BattlemasterListEntry { id: BATTLEGROUND_AV_LIKE_CPP, instance_type: MAP_BATTLEGROUND_LIKE_CPP, holiday_world_state: 0, flags: 0 },
-        BattlemasterListEntry { id: BATTLEGROUND_WS_LIKE_CPP, instance_type: MAP_BATTLEGROUND_LIKE_CPP, holiday_world_state: 0, flags: 0 },
-        BattlemasterListEntry { id: BATTLEGROUND_AB_LIKE_CPP, instance_type: MAP_BATTLEGROUND_LIKE_CPP, holiday_world_state: 0, flags: 0 },
-        BattlemasterListEntry { id: BATTLEGROUND_EY_LIKE_CPP, instance_type: MAP_BATTLEGROUND_LIKE_CPP, holiday_world_state: 0, flags: 0 },
-        BattlemasterListEntry { id: BATTLEGROUND_RB_LIKE_CPP, instance_type: MAP_BATTLEGROUND_LIKE_CPP, holiday_world_state: 0, flags: 0 },
+        BattlemasterListEntry {
+            id: BATTLEGROUND_AV_LIKE_CPP,
+            instance_type: MAP_BATTLEGROUND_LIKE_CPP,
+            holiday_world_state: 0,
+            flags: 0,
+        },
+        BattlemasterListEntry {
+            id: BATTLEGROUND_WS_LIKE_CPP,
+            instance_type: MAP_BATTLEGROUND_LIKE_CPP,
+            holiday_world_state: 0,
+            flags: 0,
+        },
+        BattlemasterListEntry {
+            id: BATTLEGROUND_AB_LIKE_CPP,
+            instance_type: MAP_BATTLEGROUND_LIKE_CPP,
+            holiday_world_state: 0,
+            flags: 0,
+        },
+        BattlemasterListEntry {
+            id: BATTLEGROUND_EY_LIKE_CPP,
+            instance_type: MAP_BATTLEGROUND_LIKE_CPP,
+            holiday_world_state: 0,
+            flags: 0,
+        },
+        BattlemasterListEntry {
+            id: BATTLEGROUND_RB_LIKE_CPP,
+            instance_type: MAP_BATTLEGROUND_LIKE_CPP,
+            holiday_world_state: 0,
+            flags: 0,
+        },
     ]));
     let maps = Arc::new(MapStore::from_entries([
-        MapEntry { id: MAP_DALARAN, instance_type: MAP_COMMON, expansion_id: 2, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
-        MapEntry { id: u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP), instance_type: MAP_BATTLEGROUND, expansion_id: 0, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
-        MapEntry { id: 529, instance_type: MAP_BATTLEGROUND, expansion_id: 0, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
-        MapEntry { id: 559, instance_type: MAP_ARENA, expansion_id: 1, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
+        MapEntry {
+            id: MAP_DALARAN,
+            instance_type: MAP_COMMON,
+            expansion_id: 2,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        MapEntry {
+            id: u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP),
+            instance_type: MAP_BATTLEGROUND,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        MapEntry {
+            id: 529,
+            instance_type: MAP_BATTLEGROUND,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        MapEntry {
+            id: 559,
+            instance_type: MAP_ARENA,
+            expansion_id: 1,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
     ]));
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.battlemaster_lists = bm;
@@ -364,10 +420,19 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         .find(|(op, _)| *op == ServerOpcodes::BattlefieldStatusFailed as u16)
         .expect("Deserter must emit SMSG_BATTLEFIELD_STATUS_FAILED");
     let mut fr = WorldPacket::from_bytes(&failed_bytes[2..]);
-    let _ = (fr.read_packed_guid().unwrap(), fr.read_uint32().unwrap(), fr.read_uint32().unwrap(), fr.read_int64().unwrap(), fr.read_bit().unwrap());
+    let _ = (
+        fr.read_packed_guid().unwrap(),
+        fr.read_uint32().unwrap(),
+        fr.read_uint32().unwrap(),
+        fr.read_int64().unwrap(),
+        fr.read_bit().unwrap(),
+    );
     fr.reset_bits();
     let _ = fr.read_uint64().unwrap();
-    assert_eq!(fr.read_uint32().unwrap(), bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS);
+    assert_eq!(
+        fr.read_uint32().unwrap(),
+        bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS
+    );
 
     // Clear Deserter and fill 3 slots (AV, AB, EotS) -> dupe & random & 4th queue must fail cleanly.
     {
@@ -376,7 +441,11 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
             p.unit_mut().subsystems_mut().auras.applied_auras.clear();
         });
     }
-    for list_id in [BATTLEGROUND_AV_LIKE_CPP, BATTLEGROUND_AB_LIKE_CPP, BATTLEGROUND_EY_LIKE_CPP] {
+    for list_id in [
+        BATTLEGROUND_AV_LIKE_CPP,
+        BATTLEGROUND_AB_LIKE_CPP,
+        BATTLEGROUND_EY_LIKE_CPP,
+    ] {
         dispatch(
             &mut gate_tester.session,
             &catalogs,
@@ -401,10 +470,19 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         .expect("dupe queue must emit Failed")
         .1;
     let mut dr = WorldPacket::from_bytes(&dupe_bytes[2..]);
-    let _ = (dr.read_packed_guid().unwrap(), dr.read_uint32().unwrap(), dr.read_uint32().unwrap(), dr.read_int64().unwrap(), dr.read_bit().unwrap());
+    let _ = (
+        dr.read_packed_guid().unwrap(),
+        dr.read_uint32().unwrap(),
+        dr.read_uint32().unwrap(),
+        dr.read_int64().unwrap(),
+        dr.read_bit().unwrap(),
+    );
     dr.reset_bits();
     let _ = dr.read_uint64().unwrap();
-    assert_eq!(dr.read_uint32().unwrap(), bg_join_result::ERR_BATTLEGROUND_DUPE_QUEUE);
+    assert_eq!(
+        dr.read_uint32().unwrap(),
+        bg_join_result::ERR_BATTLEGROUND_DUPE_QUEUE
+    );
 
     // Random BG while queued for non-random -> ERR_IN_NON_RANDOM_BG (16).
     dispatch(
@@ -420,10 +498,19 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         .expect("random while non-random must emit Failed")
         .1;
     let mut rr = WorldPacket::from_bytes(&rand_bytes[2..]);
-    let _ = (rr.read_packed_guid().unwrap(), rr.read_uint32().unwrap(), rr.read_uint32().unwrap(), rr.read_int64().unwrap(), rr.read_bit().unwrap());
+    let _ = (
+        rr.read_packed_guid().unwrap(),
+        rr.read_uint32().unwrap(),
+        rr.read_uint32().unwrap(),
+        rr.read_int64().unwrap(),
+        rr.read_bit().unwrap(),
+    );
     rr.reset_bits();
     let _ = rr.read_uint64().unwrap();
-    assert_eq!(rr.read_uint32().unwrap(), bg_join_result::ERR_IN_NON_RANDOM_BG);
+    assert_eq!(
+        rr.read_uint32().unwrap(),
+        bg_join_result::ERR_IN_NON_RANDOM_BG
+    );
 
     // 4th non-random queue (WSG) while 3 slots occupied -> ERR_BATTLEGROUND_TOO_MANY_QUEUES (4).
     dispatch(
@@ -439,10 +526,19 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         .expect("4th queue must emit Failed")
         .1;
     let mut mr = WorldPacket::from_bytes(&max_bytes[2..]);
-    let _ = (mr.read_packed_guid().unwrap(), mr.read_uint32().unwrap(), mr.read_uint32().unwrap(), mr.read_int64().unwrap(), mr.read_bit().unwrap());
+    let _ = (
+        mr.read_packed_guid().unwrap(),
+        mr.read_uint32().unwrap(),
+        mr.read_uint32().unwrap(),
+        mr.read_int64().unwrap(),
+        mr.read_bit().unwrap(),
+    );
     mr.reset_bits();
     let _ = mr.read_uint64().unwrap();
-    assert_eq!(mr.read_uint32().unwrap(), bg_join_result::ERR_BATTLEGROUND_TOO_MANY_QUEUES);
+    assert_eq!(
+        mr.read_uint32().unwrap(),
+        bg_join_result::ERR_BATTLEGROUND_TOO_MANY_QUEUES
+    );
 
     // Decline slot 0 on gate_tester -> SMSG_BATTLEFIELD_STATUS_NONE.
     dispatch(
@@ -517,7 +613,8 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
 
     // 4. Periodic 20s reminder tick (`tick_global_bg_matchmaker_like_cpp`):
     let now_ms = unix_now_ms_like_cpp();
-    let reminders = tick_global_bg_matchmaker_like_cpp(now_ms + BG_INVITATION_REMIND_TIME_MS_LIKE_CPP + 500);
+    let reminders =
+        tick_global_bg_matchmaker_like_cpp(now_ms + BG_INVITATION_REMIND_TIME_MS_LIKE_CPP + 500);
     assert!(
         reminders.iter().any(|d| {
             d.recipient_guid == ally.guid
@@ -550,8 +647,10 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
             .any(|(op, _)| *op == ServerOpcodes::BattlefieldStatusActive as u16),
         "accepting BG invite must emit SMSG_BATTLEFIELD_STATUS_ACTIVE on realm"
     );
-    let expected_ally_start =
-        bg_team_start_position_like_cpp(u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP), BgTeamLikeCpp::Alliance);
+    let expected_ally_start = bg_team_start_position_like_cpp(
+        u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP),
+        BgTeamLikeCpp::Alliance,
+    );
     let pending = ally
         .session
         .pending_teleport_like_cpp()
@@ -577,7 +676,8 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
     assert_eq!(queue_slots_len, 1);
 
     // 6. Horde does NOT accept -> 90s expiry tick emits SMSG_BATTLEFIELD_STATUS_NONE for Horde!
-    let expiries = tick_global_bg_matchmaker_like_cpp(now_ms + BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP + 5_000);
+    let expiries =
+        tick_global_bg_matchmaker_like_cpp(now_ms + BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP + 5_000);
     assert!(
         expiries.iter().any(|d| {
             d.recipient_guid == horde.guid
@@ -624,7 +724,10 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
     assert_eq!(stat_count, 1);
     let horde_count = pr.read_int8().unwrap();
     let ally_count = pr.read_int8().unwrap();
-    assert_eq!(horde_count, 1, "assigned Horde BG team must override Human race faction");
+    assert_eq!(
+        horde_count, 1,
+        "assigned Horde BG team must override Human race faction"
+    );
     assert_eq!(ally_count, 0);
 
     // 8. Complete worldport arrival onto WSG `(489, bg_inst_id)` and test active status replay,
@@ -647,7 +750,8 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         })
         .unwrap();
     }
-    SessionHubHostLikeCpp::core_mut(&mut ally.session).current_map_id = BG_MAP_WARSONG_GULCH_LIKE_CPP;
+    SessionHubHostLikeCpp::core_mut(&mut ally.session).current_map_id =
+        BG_MAP_WARSONG_GULCH_LIKE_CPP;
     ally.session.set_pending_teleport_like_cpp(None);
     ally.session.set_state(SessionState::LoggedIn);
 

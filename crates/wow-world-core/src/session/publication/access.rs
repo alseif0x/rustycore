@@ -70,7 +70,10 @@ impl PacketPublicationAccessLikeCpp<'_> {
     /// Read one inspected player's guild summary `(guild_guid, member_count,
     /// guild_achievement_points)` for `SMSG_INSPECT_RESULT` (`InspectHandler.cpp:63-69`).
     #[must_use]
-    pub fn inspect_guild_summary_like_cpp(&self, target_guid: ObjectGuid) -> Option<(ObjectGuid, i32, i32)> {
+    pub fn inspect_guild_summary_like_cpp(
+        &self,
+        target_guid: ObjectGuid,
+    ) -> Option<(ObjectGuid, i32, i32)> {
         let guild = self
             .core
             .directory

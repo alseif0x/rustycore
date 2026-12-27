@@ -24,12 +24,11 @@ use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{attributes, aura_types, spell_effect_types};
 use wow_data::{
-    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellClassOptionsEntry, SpellClassOptionsStore,
-    SpellCooldownsStore, SpellDurationEntry, SpellDurationStore, SpellEffectDb2Entry,
-    SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsEntry, SpellInterruptsStore,
-    SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
-    SpellShapeshiftStore, SpellStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesStore, SpellClassOptionsEntry, SpellClassOptionsStore, SpellCooldownsStore,
+    SpellDurationEntry, SpellDurationStore, SpellEffectDb2Entry, SpellEffectDb2Store,
+    SpellEffectInfo, SpellInfo, SpellInterruptsEntry, SpellInterruptsStore, SpellMiscEntry,
+    SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{
     AuraRef, Creature, CreatureAiState, CurrentSpellRef, CurrentSpellSlot, DIMINISHING_STUN,
@@ -208,7 +207,14 @@ fn spell_info(spell_id: i32, effect: u32, aura: i32, bp: i32, target1: u32) -> S
     }
 }
 
-fn db2_effect(id: u32, spell_id: u32, effect: u32, aura: i16, bp: i32, target1: u8) -> SpellEffectDb2Entry {
+fn db2_effect(
+    id: u32,
+    spell_id: u32,
+    effect: u32,
+    aura: i16,
+    bp: i32,
+    target1: u8,
+) -> SpellEffectDb2Entry {
     SpellEffectDb2Entry {
         id,
         spell_id,
@@ -246,16 +252,76 @@ fn db2_effect(id: u32, spell_id: u32, effect: u32, aura: i16, bp: i32, target1: 
 fn install_p2_190_catalogs(session: &mut WorldSession) {
     let mut base = SpellStore::new();
     for (id, eff, aura, bp, t1) in [
-        (SPELL_POLYMORPH, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_CONFUSE, 0, 6),
-        (SPELL_KIDNEY_SHOT, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STUN, 0, 6),
-        (SPELL_FEAR, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_FEAR, 0, 6),
-        (SPELL_TAUNT, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_TAUNT, 0, 6),
-        (SPELL_FIREBALL, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 6),
-        (SPELL_REACTIVE_PROC, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 0, 50, 6),
-        (SPELL_NON_PERIODIC_CC, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STUN, 0, 6),
-        (SPELL_ROOT_2, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_ROOT_2, 0, 6),
-        (SPELL_ABSORB_SHIELD, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_SCHOOL_ABSORB, 5_000, 1),
-        (SPELL_POSITIVE_BUFF, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STAT, 20, 25),
+        (
+            SPELL_POLYMORPH,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_CONFUSE,
+            0,
+            6,
+        ),
+        (
+            SPELL_KIDNEY_SHOT,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_STUN,
+            0,
+            6,
+        ),
+        (
+            SPELL_FEAR,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_FEAR,
+            0,
+            6,
+        ),
+        (
+            SPELL_TAUNT,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_TAUNT,
+            0,
+            6,
+        ),
+        (
+            SPELL_FIREBALL,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            200,
+            6,
+        ),
+        (
+            SPELL_REACTIVE_PROC,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            50,
+            6,
+        ),
+        (
+            SPELL_NON_PERIODIC_CC,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_STUN,
+            0,
+            6,
+        ),
+        (
+            SPELL_ROOT_2,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_ROOT_2,
+            0,
+            6,
+        ),
+        (
+            SPELL_ABSORB_SHIELD,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_SCHOOL_ABSORB,
+            5_000,
+            1,
+        ),
+        (
+            SPELL_POSITIVE_BUFF,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            aura_types::SPELL_AURA_MOD_STAT,
+            20,
+            25,
+        ),
     ] {
         base.insert(id, spell_info(id, eff, aura, bp, t1));
     }
@@ -264,16 +330,75 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
     reactive_attrs[4] = attributes::SPELL_ATTR4_REACTIVE_DAMAGE_PROC as i32;
 
     let misc_entries = [
-        SpellMiscEntry { id: 1, spell_id: SPELL_POLYMORPH as u32, duration_index: 1, school_mask: 64, ..Default::default() },
-        SpellMiscEntry { id: 2, spell_id: SPELL_KIDNEY_SHOT as u32, duration_index: 2, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 3, spell_id: SPELL_FEAR as u32, duration_index: 3, school_mask: 32, ..Default::default() },
-        SpellMiscEntry { id: 4, spell_id: SPELL_TAUNT as u32, duration_index: 4, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 5, spell_id: SPELL_FIREBALL as u32, school_mask: 4, ..Default::default() },
-        SpellMiscEntry { id: 6, spell_id: SPELL_REACTIVE_PROC as u32, attributes: reactive_attrs, school_mask: 4, ..Default::default() },
-        SpellMiscEntry { id: 7, spell_id: SPELL_NON_PERIODIC_CC as u32, duration_index: 3, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 8, spell_id: SPELL_ROOT_2 as u32, duration_index: 2, school_mask: 16, ..Default::default() },
-        SpellMiscEntry { id: 9, spell_id: SPELL_ABSORB_SHIELD as u32, duration_index: 1, school_mask: 2, ..Default::default() },
-        SpellMiscEntry { id: 10, spell_id: SPELL_POSITIVE_BUFF as u32, duration_index: 1, school_mask: 2, ..Default::default() },
+        SpellMiscEntry {
+            id: 1,
+            spell_id: SPELL_POLYMORPH as u32,
+            duration_index: 1,
+            school_mask: 64,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 2,
+            spell_id: SPELL_KIDNEY_SHOT as u32,
+            duration_index: 2,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 3,
+            spell_id: SPELL_FEAR as u32,
+            duration_index: 3,
+            school_mask: 32,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 4,
+            spell_id: SPELL_TAUNT as u32,
+            duration_index: 4,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 5,
+            spell_id: SPELL_FIREBALL as u32,
+            school_mask: 4,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 6,
+            spell_id: SPELL_REACTIVE_PROC as u32,
+            attributes: reactive_attrs,
+            school_mask: 4,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 7,
+            spell_id: SPELL_NON_PERIODIC_CC as u32,
+            duration_index: 3,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 8,
+            spell_id: SPELL_ROOT_2 as u32,
+            duration_index: 2,
+            school_mask: 16,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 9,
+            spell_id: SPELL_ABSORB_SHIELD as u32,
+            duration_index: 1,
+            school_mask: 2,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 10,
+            spell_id: SPELL_POSITIVE_BUFF as u32,
+            duration_index: 1,
+            school_mask: 2,
+            ..Default::default()
+        },
     ];
     let interrupt_entries = [
         SpellInterruptsEntry {
@@ -288,7 +413,10 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
             id: 2,
             difficulty_id: 0,
             interrupt_flags: 0,
-            aura_interrupt_flags: [SPELL_AURA_INTERRUPT_FLAG_NON_PERIODIC_DAMAGE_LIKE_CPP as i32, 0],
+            aura_interrupt_flags: [
+                SPELL_AURA_INTERRUPT_FLAG_NON_PERIODIC_DAMAGE_LIKE_CPP as i32,
+                0,
+            ],
             channel_interrupt_flags: [0, 0],
             spell_id: SPELL_NON_PERIODIC_CC as u32,
         },
@@ -298,16 +426,86 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
             SpellCategoriesStore::from_entries([]),
             SpellMiscStore::from_entries(misc_entries.clone()),
             SpellEffectDb2Store::from_entries([
-                db2_effect(1, SPELL_POLYMORPH as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_CONFUSE as i16, 0, 6),
-                db2_effect(2, SPELL_KIDNEY_SHOT as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STUN as i16, 0, 6),
-                db2_effect(3, SPELL_FEAR as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_FEAR as i16, 0, 6),
-                db2_effect(4, SPELL_TAUNT as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_TAUNT as i16, 0, 6),
-                db2_effect(5, SPELL_FIREBALL as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 6),
-                db2_effect(6, SPELL_REACTIVE_PROC as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 0, 50, 6),
-                db2_effect(7, SPELL_NON_PERIODIC_CC as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STUN as i16, 0, 6),
-                db2_effect(8, SPELL_ROOT_2 as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_ROOT_2 as i16, 0, 6),
-                db2_effect(9, SPELL_ABSORB_SHIELD as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_SCHOOL_ABSORB as i16, 5_000, 1),
-                db2_effect(10, SPELL_POSITIVE_BUFF as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA, aura_types::SPELL_AURA_MOD_STAT as i16, 20, 25),
+                db2_effect(
+                    1,
+                    SPELL_POLYMORPH as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_CONFUSE as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    2,
+                    SPELL_KIDNEY_SHOT as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_STUN as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    3,
+                    SPELL_FEAR as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_FEAR as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    4,
+                    SPELL_TAUNT as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_TAUNT as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    5,
+                    SPELL_FIREBALL as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    0,
+                    200,
+                    6,
+                ),
+                db2_effect(
+                    6,
+                    SPELL_REACTIVE_PROC as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    0,
+                    50,
+                    6,
+                ),
+                db2_effect(
+                    7,
+                    SPELL_NON_PERIODIC_CC as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_STUN as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    8,
+                    SPELL_ROOT_2 as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_ROOT_2 as i16,
+                    0,
+                    6,
+                ),
+                db2_effect(
+                    9,
+                    SPELL_ABSORB_SHIELD as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_SCHOOL_ABSORB as i16,
+                    5_000,
+                    1,
+                ),
+                db2_effect(
+                    10,
+                    SPELL_POSITIVE_BUFF as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    20,
+                    25,
+                ),
             ]),
             SpellShapeshiftStore::from_entries([]),
             SpellInterruptsStore::from_entries(interrupt_entries),
@@ -319,10 +517,30 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         ),
     ));
     let duration_store = Arc::new(SpellDurationStore::from_entries([
-        SpellDurationEntry { id: 1, duration: 50_000, duration_per_level: 0, max_duration: 50_000 },
-        SpellDurationEntry { id: 2, duration: 6_000, duration_per_level: 0, max_duration: 6_000 },
-        SpellDurationEntry { id: 3, duration: 20_000, duration_per_level: 0, max_duration: 20_000 },
-        SpellDurationEntry { id: 4, duration: 3_000, duration_per_level: 0, max_duration: 3_000 },
+        SpellDurationEntry {
+            id: 1,
+            duration: 50_000,
+            duration_per_level: 0,
+            max_duration: 50_000,
+        },
+        SpellDurationEntry {
+            id: 2,
+            duration: 6_000,
+            duration_per_level: 0,
+            max_duration: 6_000,
+        },
+        SpellDurationEntry {
+            id: 3,
+            duration: 20_000,
+            duration_per_level: 0,
+            max_duration: 20_000,
+        },
+        SpellDurationEntry {
+            id: 4,
+            duration: 3_000,
+            duration_per_level: 0,
+            max_duration: 3_000,
+        },
     ]));
     let misc_store = Arc::new(SpellMiscStore::from_entries(misc_entries));
     let class_options_store = Arc::new(SpellClassOptionsStore::from_entries([
@@ -395,24 +613,38 @@ fn drain_miss_reasons(rx: &flume::Receiver<Vec<u8>>) -> Vec<(i32, u8)> {
 }
 
 #[tokio::test]
-async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_movement_like_cpp() {
+async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_movement_like_cpp()
+{
     let player_guid = ObjectGuid::create_player(1, 90_101);
     let mob_guid = ObjectGuid::create_creature_like_cpp(1, 0, 4_001, 90_201);
     let (mut session, _send_rx, canonical) =
         setup_session(player_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_190_catalogs(&mut session);
-    spawn_creature(&canonical, mob_guid, 4_001, Position::new(2.0, 0.0, 0.0, 0.0), 5_000, 0);
+    spawn_creature(
+        &canonical,
+        mob_guid,
+        4_001,
+        Position::new(2.0, 0.0, 0.0, 0.0),
+        5_000,
+        0,
+    );
 
     // Put creature in combat with an active cast and ready melee swing.
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         mob.set_ai_state(CreatureAiState::InCombat);
         mob.ai_ownership_mut().combat_target = Some(player_guid);
         mob.unit_mut().add_unit_state(UnitState::CASTING.bits());
         mob.unit_mut().subsystems_mut().spells.set_current_spell(
             CurrentSpellSlot::Generic,
-            CurrentSpellRef::new(SPELL_FIREBALL as u32, Some(mob_guid), None).with_state(SpellState::Preparing),
+            CurrentSpellRef::new(SPELL_FIREBALL as u32, Some(mob_guid), None)
+                .with_state(SpellState::Preparing),
         );
     }
 
@@ -421,26 +653,61 @@ async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_
     let cast_id = ObjectGuid::new(0, 1);
 
     // 1. Polymorph sets UnitFlags::CONFUSED + UnitState::CONFUSED and cancels creature cast!
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_POLYMORPH,
+        mob_guid,
+        cast_id,
+    )
+    .await;
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
-        assert!(mob.unit().unit_flags_like_cpp().contains(UnitFlags::CONFUSED));
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
+        assert!(
+            mob.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::CONFUSED)
+        );
         assert!(mob.unit().has_unit_state(UnitState::CONFUSED.bits()));
         assert!(!mob.unit().has_unit_state(UnitState::CASTING.bits()));
-        assert!(mob.unit().current_spell(CurrentSpellSlot::Generic).is_none());
+        assert!(
+            mob.unit()
+                .current_spell(CurrentSpellSlot::Generic)
+                .is_none()
+        );
     }
 
     // 2. Creature melee phase rejects Confused creature (0 swings ready).
     {
         let mut guard = canonical.lock().unwrap();
-        let maps = [AdmittedCreatureExecutionMapLikeCpp { map_id: 0, instance_id: 0, incarnation: 0 }];
+        let maps = [AdmittedCreatureExecutionMapLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            incarnation: 0,
+        }];
         let selection = [AdmittedCreatureExecutionObjectLikeCpp {
-            map_id: 0, instance_id: 0, incarnation: 0, creature_guid: mob_guid, record_identity: 0,
+            map_id: 0,
+            instance_id: 0,
+            incarnation: 0,
+            creature_guid: mob_guid,
+            record_identity: 0,
         }];
         let config = CreatureAggroConfigLikeCpp::default();
         let mut melee_out = CreatureMeleeTickOutcomeLikeCpp::default();
-        run_creature_melee_phase_on_manager_like_cpp(&mut guard, &maps, &selection, &config, &mut melee_out);
+        run_creature_melee_phase_on_manager_like_cpp(
+            &mut guard,
+            &maps,
+            &selection,
+            &config,
+            &mut melee_out,
+        );
         assert_eq!(melee_out.swings_ready, 0);
         assert!(melee_out.melee_precondition_rejections >= 1);
     }
@@ -456,116 +723,297 @@ async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_
     });
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         let mut view = CreatureMovementLikeCpp::canonical_like_cpp(mob);
         let pkt = step_creature_movement_on_view_like_cpp(
-            &mut view, mob_guid, &mmap_cfg, None, &|_| None, None, chase_snap, 100,
+            &mut view,
+            mob_guid,
+            &mmap_cfg,
+            None,
+            &|_| None,
+            None,
+            chase_snap,
+            100,
         );
         assert!(pkt.is_some(), "Confused creature must emit MonsterMove");
-        assert!(view.creature.unit().has_unit_state(UnitState::CONFUSED_MOVE.bits()));
-        assert!(view.creature.runtime_like_cpp().active_confused_generator.is_some());
+        assert!(
+            view.creature
+                .unit()
+                .has_unit_state(UnitState::CONFUSED_MOVE.bits())
+        );
+        assert!(
+            view.creature
+                .runtime_like_cpp()
+                .active_confused_generator
+                .is_some()
+        );
     }
 
     // 4. Adding ROOT_2 sets MovementFlag::ROOT + UnitState::ROOT (NOT_MOVE) and halts Confuse spline!
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_ROOT_2, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_ROOT_2,
+        mob_guid,
+        cast_id,
+    )
+    .await;
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
-        assert!(mob.unit().movement_flags_like_cpp().contains(MovementFlag::ROOT));
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
+        assert!(
+            mob.unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::ROOT)
+        );
         assert!(mob.unit().has_unit_state(UnitState::ROOT.bits()));
         let mut view = CreatureMovementLikeCpp::canonical_like_cpp(mob);
         let stop_pkt = step_creature_movement_on_view_like_cpp(
-            &mut view, mob_guid, &mmap_cfg, None, &|_| None, None, chase_snap, 100,
+            &mut view,
+            mob_guid,
+            &mmap_cfg,
+            None,
+            &|_| None,
+            None,
+            chase_snap,
+            100,
         );
-        assert!(stop_pkt.is_some(), "NOT_MOVE must emit MonsterMoveStop to halt active spline");
-        assert!(!view.creature.unit().has_unit_state(UnitState::CONFUSED_MOVE.bits()));
+        assert!(
+            stop_pkt.is_some(),
+            "NOT_MOVE must emit MonsterMoveStop to halt active spline"
+        );
+        assert!(
+            !view
+                .creature
+                .unit()
+                .has_unit_state(UnitState::CONFUSED_MOVE.bits())
+        );
     }
 
     // 5. Clear Polymorph + Root, apply Fear -> launches FleeingMovementGenerator (FLEEING_MOVE)!
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         mob.unit_mut().subsystems_mut().auras.applied_auras.clear();
-        mob.unit_mut().subsystems_mut().auras.applied_aura_types.clear();
+        mob.unit_mut()
+            .subsystems_mut()
+            .auras
+            .applied_aura_types
+            .clear();
     }
     sync_creature_cc_unit_flags_like_cpp(&mut session, mob_guid);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_FEAR, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_FEAR,
+        mob_guid,
+        cast_id,
+    )
+    .await;
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         assert!(mob.unit().has_unit_state(UnitState::FLEEING.bits()));
         let mut view = CreatureMovementLikeCpp::canonical_like_cpp(mob);
         let flee_pkt = step_creature_movement_on_view_like_cpp(
-            &mut view, mob_guid, &mmap_cfg, None, &|_| None, None, chase_snap, 100,
+            &mut view,
+            mob_guid,
+            &mmap_cfg,
+            None,
+            &|_| None,
+            None,
+            chase_snap,
+            100,
         );
         assert!(flee_pkt.is_some(), "Feared creature must emit MonsterMove");
-        assert!(view.creature.unit().has_unit_state(UnitState::FLEEING_MOVE.bits()));
-        assert!(view.creature.runtime_like_cpp().active_fleeing_generator.is_some());
+        assert!(
+            view.creature
+                .unit()
+                .has_unit_state(UnitState::FLEEING_MOVE.bits())
+        );
+        assert!(
+            view.creature
+                .runtime_like_cpp()
+                .active_fleeing_generator
+                .is_some()
+        );
     }
 }
 
 #[tokio::test]
-async fn damage_break_interrupts_damage_and_non_periodic_auras_with_absorb_and_reactive_gates_like_cpp() {
+async fn damage_break_interrupts_damage_and_non_periodic_auras_with_absorb_and_reactive_gates_like_cpp()
+ {
     let player_guid = ObjectGuid::create_player(1, 90_102);
     let mob_guid = ObjectGuid::create_creature_like_cpp(1, 0, 4_002, 90_202);
     let (mut session, _send_rx, canonical) =
         setup_session(player_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_190_catalogs(&mut session);
-    spawn_creature(&canonical, mob_guid, 4_002, Position::new(5.0, 0.0, 0.0, 0.0), 5_000, 0);
+    spawn_creature(
+        &canonical,
+        mob_guid,
+        4_002,
+        Position::new(5.0, 0.0, 0.0, 0.0),
+        5_000,
+        0,
+    );
 
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
     let cast_id = ObjectGuid::new(0, 2);
 
     // Apply both Polymorph (`Damage` 0x2) and Sap (`NonPeriodicDamage` 0x0100_0000).
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, mob_guid, cast_id).await;
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_NON_PERIODIC_CC, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_POLYMORPH,
+        mob_guid,
+        cast_id,
+    )
+    .await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_NON_PERIODIC_CC,
+        mob_guid,
+        cast_id,
+    )
+    .await;
 
     // 1. Reactive damage proc (`SPELL_ATTR4_REACTIVE_DAMAGE_PROC`) does NOT break Polymorph (`Damage`),
     //    and self-spell ID never breaks its own aura.
     let self_broken = interrupt_creature_auras_on_damage_like_cpp(
-        &mut session, mob_guid, Some(SPELL_POLYMORPH), false, true, true,
+        &mut session,
+        mob_guid,
+        Some(SPELL_POLYMORPH),
+        false,
+        true,
+        true,
     );
-    assert_eq!(self_broken, 0, "aura must never self-break on its own spell ID");
+    assert_eq!(
+        self_broken, 0,
+        "aura must never self-break on its own spell ID"
+    );
 
     let reactive_dot_broken = interrupt_creature_auras_on_damage_like_cpp(
-        &mut session, mob_guid, Some(SPELL_REACTIVE_PROC), false, true, true,
+        &mut session,
+        mob_guid,
+        Some(SPELL_REACTIVE_PROC),
+        false,
+        true,
+        true,
     );
-    assert_eq!(reactive_dot_broken, 0, "REACTIVE_DAMAGE_PROC must not break Damage auras");
+    assert_eq!(
+        reactive_dot_broken, 0,
+        "REACTIVE_DAMAGE_PROC must not break Damage auras"
+    );
 
     // 2. Periodic DoT tick (`is_direct_damage = false`) breaks Polymorph (`Damage`) ONLY,
     //    leaving `NonPeriodicDamage` (Sap) intact!
     let dot_broken = interrupt_creature_auras_on_damage_like_cpp(
-        &mut session, mob_guid, Some(SPELL_FIREBALL), false, true, true,
+        &mut session,
+        mob_guid,
+        Some(SPELL_FIREBALL),
+        false,
+        true,
+        true,
     );
     assert_eq!(dot_broken, 1);
     {
         let guard = canonical.lock().unwrap();
-        let mob = guard.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let mob = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         assert!(!mob.unit().has_unit_state(UnitState::CONFUSED.bits()));
-        assert!(mob.unit().has_unit_state(UnitState::STUNNED.bits()), "Sap must survive periodic DoT");
+        assert!(
+            mob.unit().has_unit_state(UnitState::STUNNED.bits()),
+            "Sap must survive periodic DoT"
+        );
     }
 
     // 3. Re-apply Polymorph + fully absorbed direct hit (`positive_damage = false, absorbed_or_positive = true`):
     //    breaks Polymorph (`Damage`) even with 0 HP lost, while Sap (`NonPeriodicDamage`) survives!
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_POLYMORPH,
+        mob_guid,
+        cast_id,
+    )
+    .await;
     let absorbed_broken = interrupt_creature_auras_on_damage_like_cpp(
-        &mut session, mob_guid, Some(SPELL_FIREBALL), true, false, true,
+        &mut session,
+        mob_guid,
+        Some(SPELL_FIREBALL),
+        true,
+        false,
+        true,
     );
-    assert_eq!(absorbed_broken, 1, "fully absorbed hit must break Damage aura");
+    assert_eq!(
+        absorbed_broken, 1,
+        "fully absorbed hit must break Damage aura"
+    );
     {
         let guard = canonical.lock().unwrap();
-        let mob = guard.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let mob = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         assert!(!mob.unit().has_unit_state(UnitState::CONFUSED.bits()));
         assert!(mob.unit().has_unit_state(UnitState::STUNNED.bits()));
     }
 
     // 4. Positive direct Fireball breaks Sap (`NonPeriodicDamage`) live through `apply_damage_from_caster_like_cpp`!
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_FIREBALL, mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_FIREBALL,
+        mob_guid,
+        cast_id,
+    )
+    .await;
     {
         let guard = canonical.lock().unwrap();
-        let mob = guard.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
-        assert!(!mob.unit().has_unit_state(UnitState::STUNNED.bits()), "direct Fireball must break Sap");
+        let mob = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
+        assert!(
+            !mob.unit().has_unit_state(UnitState::STUNNED.bits()),
+            "direct Fireball must break Sap"
+        );
         assert!(mob.unit().subsystems().auras.applied_auras.is_empty());
     }
 
@@ -576,9 +1024,24 @@ async fn damage_break_interrupts_damage_and_non_periodic_auras_with_absorb_and_r
         .clone();
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         let none = interrupt_unit_auras_on_damage_like_cpp(
-            mob.unit_mut(), false, store.as_deref(), None, None, 0, Some(SPELL_FIREBALL), true, false, false, 1_000,
+            mob.unit_mut(),
+            false,
+            store.as_deref(),
+            None,
+            None,
+            0,
+            Some(SPELL_FIREBALL),
+            true,
+            false,
+            false,
+            1_000,
         );
         assert!(none.is_empty());
     }
@@ -594,8 +1057,20 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
     let (mut session, send_rx, canonical) =
         setup_session(caster_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_190_catalogs(&mut session);
-    let _pvp_handle = spawn_player(&canonical, pvp_victim_guid, Position::new(4.0, 0.0, 0.0, 0.0), 2);
-    spawn_creature(&canonical, normal_mob_guid, 4_003, Position::new(3.0, 0.0, 0.0, 0.0), 5_000, 0);
+    let _pvp_handle = spawn_player(
+        &canonical,
+        pvp_victim_guid,
+        Position::new(4.0, 0.0, 0.0, 0.0),
+        2,
+    );
+    spawn_creature(
+        &canonical,
+        normal_mob_guid,
+        4_003,
+        Position::new(3.0, 0.0, 0.0, 0.0),
+        5_000,
+        0,
+    );
     spawn_creature(
         &canonical,
         boss_mob_guid,
@@ -612,9 +1087,22 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
     // 1. Stun DR (`DRTYPE_ALL`, Kidney Shot 6000ms) on normal creature: 6000 -> 3000 -> 1500 -> Immune!
     for expected in [6_000_i32, 3_000, 1_500] {
         let _ = drain_miss_reasons(&send_rx);
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_KIDNEY_SHOT, normal_mob_guid, cast_id).await;
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_KIDNEY_SHOT,
+            normal_mob_guid,
+            cast_id,
+        )
+        .await;
         let guard = canonical.lock().unwrap();
-        let mob = guard.find_map(0, 0).unwrap().map().get_typed_creature(normal_mob_guid).unwrap();
+        let mob = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(normal_mob_guid)
+            .unwrap();
         let dur = mob
             .unit()
             .subsystems()
@@ -625,7 +1113,15 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
         assert_eq!(dur, expected, "Kidney Shot DR duration mismatch");
     }
     let _ = drain_miss_reasons(&send_rx);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_KIDNEY_SHOT, normal_mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_KIDNEY_SHOT,
+        normal_mob_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(
         drain_miss_reasons(&send_rx),
         vec![(SPELL_KIDNEY_SHOT, 4)],
@@ -635,20 +1131,44 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
     // Verify 18s post-removal DR reset back to Level1.
     {
         let mut guard = canonical.lock().unwrap();
-        let mob = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(normal_mob_guid).unwrap();
+        let mob = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(normal_mob_guid)
+            .unwrap();
         let auras = &mut mob.unit_mut().subsystems_mut().auras;
         auras.diminishing[DIMINISHING_STUN].stack = 0;
         auras.diminishing[DIMINISHING_STUN].hit_time_ms = 1_000;
-        assert_eq!(auras.get_diminishing(DIMINISHING_STUN, 10_000), DiminishingLevel::Immune);
-        assert_eq!(auras.get_diminishing(DIMINISHING_STUN, 19_001), DiminishingLevel::Level1);
+        assert_eq!(
+            auras.get_diminishing(DIMINISHING_STUN, 10_000),
+            DiminishingLevel::Immune
+        );
+        assert_eq!(
+            auras.get_diminishing(DIMINISHING_STUN, 19_001),
+            DiminishingLevel::Level1
+        );
     }
 
     // 2. PvP Polymorph (`DRTYPE_PLAYER`, 50,000ms base):
     //    - On normal creature: stays 50,000ms every cast (no PvP cap, no DR).
     for _ in 0..4 {
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, normal_mob_guid, cast_id).await;
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_POLYMORPH,
+            normal_mob_guid,
+            cast_id,
+        )
+        .await;
         let guard = canonical.lock().unwrap();
-        let mob = guard.find_map(0, 0).unwrap().map().get_typed_creature(normal_mob_guid).unwrap();
+        let mob = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(normal_mob_guid)
+            .unwrap();
         let dur = mob
             .unit()
             .subsystems()
@@ -656,14 +1176,30 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
             .loaded_aura_state_like_cpp(AuraRef::new(SPELL_POLYMORPH as u32, caster_guid))
             .expect("Polymorph loaded creature aura state")
             .duration_ms;
-        assert_eq!(dur, 50_000, "DRTYPE_PLAYER must not diminish on normal creature");
+        assert_eq!(
+            dur, 50_000,
+            "DRTYPE_PLAYER must not diminish on normal creature"
+        );
     }
     //    - On remote Player (PvP): 8s cap -> 8000 -> 4000 -> 2000 -> Immune!
     for expected in [8_000_i32, 4_000, 2_000] {
         let _ = drain_miss_reasons(&send_rx);
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, pvp_victim_guid, cast_id).await;
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_POLYMORPH,
+            pvp_victim_guid,
+            cast_id,
+        )
+        .await;
         let guard = canonical.lock().unwrap();
-        let pvp = guard.find_map(0, 0).unwrap().map().get_typed_player(pvp_victim_guid).unwrap();
+        let pvp = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(pvp_victim_guid)
+            .unwrap();
         let dur = pvp
             .unit()
             .subsystems()
@@ -676,7 +1212,15 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
         assert_eq!(dur, expected, "PvP Polymorph cap + DR duration mismatch");
     }
     let _ = drain_miss_reasons(&send_rx);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POLYMORPH, pvp_victim_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_POLYMORPH,
+        pvp_victim_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(drain_miss_reasons(&send_rx), vec![(SPELL_POLYMORPH, 4)]);
 
     // 3. Boss Taunt DR (`OBEYS_TAUNT_DIMINISHING_RETURNS`, 3000ms):
@@ -684,9 +1228,22 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
     //    3000 -> 1949 -> 1267 -> 823 -> Immune!
     for expected in [3_000_i32, 1_949, 1_267, 823] {
         let _ = drain_miss_reasons(&send_rx);
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_TAUNT, boss_mob_guid, cast_id).await;
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_TAUNT,
+            boss_mob_guid,
+            cast_id,
+        )
+        .await;
         let guard = canonical.lock().unwrap();
-        let boss = guard.find_map(0, 0).unwrap().map().get_typed_creature(boss_mob_guid).unwrap();
+        let boss = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(boss_mob_guid)
+            .unwrap();
         let active = boss
             .runtime_like_cpp()
             .active_taunts_like_cpp
@@ -696,11 +1253,20 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
         let dur = active
             .due_at_ms
             .expect("Boss Taunt finite due_at_ms")
-            .saturating_sub(boss.runtime_like_cpp().runtime_elapsed_ms_like_cpp()) as i32;
+            .saturating_sub(boss.runtime_like_cpp().runtime_elapsed_ms_like_cpp())
+            as i32;
         assert_eq!(dur, expected, "Boss Taunt DR duration mismatch");
     }
     let _ = drain_miss_reasons(&send_rx);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_TAUNT, boss_mob_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_TAUNT,
+        boss_mob_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(
         drain_miss_reasons(&send_rx),
         vec![(SPELL_TAUNT, 4)],
@@ -710,9 +1276,22 @@ async fn diminishing_returns_stun_pvp_cap_boss_taunt_dr_and_18s_reset_like_cpp()
     // 4. Positive buff on a player never incurs DR or the 8s PvP cap.
     for _ in 0..4 {
         let _ = drain_miss_reasons(&send_rx);
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_POSITIVE_BUFF, pvp_victim_guid, cast_id).await;
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_POSITIVE_BUFF,
+            pvp_victim_guid,
+            cast_id,
+        )
+        .await;
         let guard = canonical.lock().unwrap();
-        let pvp = guard.find_map(0, 0).unwrap().map().get_typed_player(pvp_victim_guid).unwrap();
+        let pvp = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(pvp_victim_guid)
+            .unwrap();
         let dur = pvp
             .unit()
             .subsystems()

@@ -84,10 +84,9 @@ pub async fn load_gossip_startup_catalog_like_cpp(
             }),
     );
 
-    let poi_outcome = wow_data::PointOfInterestStoreLikeCpp::from_rows_like_cpp(
-        poi_rows
-            .into_iter()
-            .map(|row| wow_data::PointOfInterestRowLikeCpp {
+    let poi_outcome =
+        wow_data::PointOfInterestStoreLikeCpp::from_rows_like_cpp(poi_rows.into_iter().map(
+            |row| wow_data::PointOfInterestRowLikeCpp {
                 id: row.id,
                 position_x: row.position_x,
                 position_y: row.position_y,
@@ -97,8 +96,8 @@ pub async fn load_gossip_startup_catalog_like_cpp(
                 importance: row.importance,
                 name: row.name,
                 wmo_group_id: row.wmo_group_id,
-            }),
-    );
+            },
+        ));
     let poi_locales = wow_data::PointOfInterestLocaleStoreLikeCpp::from_rows_like_cpp(
         poi_locale_rows
             .into_iter()

@@ -153,10 +153,7 @@ pub fn spell_critical_damage_bonus_like_cpp(
 ///
 /// WotLK 3.4.3 base spell crit heals for `2.0x`, scaled by
 /// `SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT` (where `1.0` = no bonus).
-pub fn spell_critical_healing_bonus_like_cpp(
-    base_heal: u32,
-    crit_healing_multiplier: f32,
-) -> u32 {
+pub fn spell_critical_healing_bonus_like_cpp(base_heal: u32, crit_healing_multiplier: f32) -> u32 {
     if base_heal == 0 {
         return 0;
     }
@@ -474,7 +471,8 @@ mod tests {
         assert!((boss_avg - (15.0 / 525.0)).abs() < 1e-5);
 
         // Spell penetration reduces target school resistance (not level diff)
-        let pen_avg = calculate_average_resist_reduction_like_cpp(100.0, 0, 100, 0x04, 80, 80, false);
+        let pen_avg =
+            calculate_average_resist_reduction_like_cpp(100.0, 0, 100, 0x04, 80, 80, false);
         assert_eq!(pen_avg, 0.0);
 
         // Physical spells never use magic resist (`Unit.cpp:1691`)

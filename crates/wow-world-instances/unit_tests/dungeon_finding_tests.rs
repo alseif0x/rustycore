@@ -342,7 +342,14 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
     );
     let proposal_id = {
         let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = mgr.join_lfg(dps1, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 100);
+        let _ = mgr.join_lfg(
+            dps1,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            100,
+        );
         let _ = mgr.join_lfg(
             healer_leader,
             None,
@@ -351,9 +358,30 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
             vec![random_id],
             101,
         );
-        let _ = mgr.join_lfg(dps2, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 102);
-        let _ = mgr.join_lfg(tank, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![random_id], 103);
-        let last = mgr.join_lfg(dps3, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 104);
+        let _ = mgr.join_lfg(
+            dps2,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            102,
+        );
+        let _ = mgr.join_lfg(
+            tank,
+            None,
+            &[],
+            LFG_ROLE_TANK_LIKE_CPP,
+            vec![random_id],
+            103,
+        );
+        let last = mgr.join_lfg(
+            dps3,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            104,
+        );
         match last {
             LfgJoinOutcomeLikeCpp::Queued {
                 matched_proposal_id: Some(id),
@@ -460,9 +488,7 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
         PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
         PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
     };
-    use wow_world_core::session::mailbox::{
-        DurableCreatureRuntimeCommandsLikeCpp, SessionCommand,
-    };
+    use wow_world_core::session::mailbox::{DurableCreatureRuntimeCommandsLikeCpp, SessionCommand};
 
     use crate::lfg_manager::{
         GLOBAL_LFG_MANAGER, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
@@ -622,7 +648,14 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
 
     let proposal_id = {
         let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = mgr.join_lfg(dps1, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 100);
+        let _ = mgr.join_lfg(
+            dps1,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            100,
+        );
         let _ = mgr.join_lfg(
             healer,
             None,
@@ -631,9 +664,30 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
             vec![random_id],
             101,
         );
-        let _ = mgr.join_lfg(dps2, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 102);
-        let _ = mgr.join_lfg(tank, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![random_id], 103);
-        let last = mgr.join_lfg(dps3, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 104);
+        let _ = mgr.join_lfg(
+            dps2,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            102,
+        );
+        let _ = mgr.join_lfg(
+            tank,
+            None,
+            &[],
+            LFG_ROLE_TANK_LIKE_CPP,
+            vec![random_id],
+            103,
+        );
+        let last = mgr.join_lfg(
+            dps3,
+            None,
+            &[],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![random_id],
+            104,
+        );
         match last {
             LfgJoinOutcomeLikeCpp::Queued {
                 matched_proposal_id: Some(id),
@@ -680,11 +734,10 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
     }
     let recorded_persistence = Arc::new(Mutex::new(Vec::new()));
     let (mut host, inst_rx, _realm_rx) = InstancesTestHost::new_with_realm_send();
-    host.lifecycle.set_represented_group_persistence_port_like_cpp(Arc::new(
-        RecordingGroupPersistencePort {
+    host.lifecycle
+        .set_represented_group_persistence_port_like_cpp(Arc::new(RecordingGroupPersistencePort {
             requests: Arc::clone(&recorded_persistence),
-        },
-    ));
+        }));
     host.core.canonical_map_manager = Some(Arc::clone(&manager));
     host.core.player_registry = Some(Arc::clone(&player_registry));
     host.core.directory.group_registry = Some(Arc::clone(&group_registry));
@@ -713,7 +766,11 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
     {
         let mgr = manager.lock().unwrap();
         mgr.with_player_like_cpp(dps3_h, |p| {
-            let g = p.gameplay_state().group.as_ref().expect("local PlayerGroupState synced");
+            let g = p
+                .gameplay_state()
+                .group
+                .as_ref()
+                .expect("local PlayerGroupState synced");
             assert_eq!(g.group_guid, run_group_guid);
             let auras = &p.unit().subsystems().auras;
             assert!(auras.has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP));
@@ -757,11 +814,30 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
         let reqs = recorded_persistence.lock().unwrap();
         assert_eq!(reqs.len(), 2);
         assert_eq!(reqs[0].mode, Mode::Sequential);
-        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::DeleteGroup { .. })));
-        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::UpdateLeader { .. })));
-        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::InsertGroup { .. })));
+        assert!(
+            reqs[0]
+                .commands
+                .iter()
+                .any(|c| matches!(c, Cmd::DeleteGroup { .. }))
+        );
+        assert!(
+            reqs[0]
+                .commands
+                .iter()
+                .any(|c| matches!(c, Cmd::UpdateLeader { .. }))
+        );
+        assert!(
+            reqs[0]
+                .commands
+                .iter()
+                .any(|c| matches!(c, Cmd::InsertGroup { .. }))
+        );
         assert_eq!(
-            reqs[0].commands.iter().filter(|c| matches!(c, Cmd::InsertMember { .. })).count(),
+            reqs[0]
+                .commands
+                .iter()
+                .filter(|c| matches!(c, Cmd::InsertMember { .. }))
+                .count(),
             5
         );
         assert_eq!(reqs[1].mode, Mode::Atomic);
@@ -814,10 +890,13 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
 #[tokio::test]
 async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
     use std::sync::{Arc, Mutex};
-    use wow_constants::movement::MovementFlag;
     use wow_constants::ServerOpcodes;
+    use wow_constants::movement::MovementFlag;
     use wow_core::{ObjectGuid, Position};
-    use wow_data::{LfgDungeonStoreLikeCpp, LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry, MapDifficultyStore};
+    use wow_data::{
+        LfgDungeonStoreLikeCpp, LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry,
+        MapDifficultyStore,
+    };
     use wow_entities::{AppliedAuraRef, Player};
     use wow_map::{MapKey, MapManager};
     use wow_packet::WorldPacket;
@@ -889,7 +968,8 @@ async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
         p.unit_mut().set_max_health(100);
         p.unit_mut().set_health(100);
         let h = mgr.install_detached_player_like_cpp(p).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO)
+            .unwrap();
         h
     };
     let group_registry = Arc::new(GroupRegistry::new());
@@ -908,13 +988,19 @@ async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
     };
     let recv_denied = |rx: &flume::Receiver<Vec<u8>>| -> Option<u32> {
         let raw = rx.try_recv().ok()?;
-        assert_eq!(u16::from_le_bytes([raw[0], raw[1]]), ServerOpcodes::LfgTeleportDenied as u16);
+        assert_eq!(
+            u16::from_le_bytes([raw[0], raw[1]]),
+            ServerOpcodes::LfgTeleportDenied as u16
+        );
         let mut p = WorldPacket::from_bytes(&raw[2..]);
         Some(p.read_bits(4).unwrap())
     };
 
     // 1. Not in LFG group -> NO_RETURN_LOCATION (6).
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(6));
 
     // Register player in an LFG group for dungeon 242 (map 574).
@@ -925,60 +1011,117 @@ async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
     manager
         .lock()
         .unwrap()
-        .with_player_mut_like_cpp(handle, |p| p.unit_mut().set_death_state(wow_constants::DeathState::Dead));
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut()
+                .set_death_state(wow_constants::DeathState::Dead)
+        });
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(1));
     manager
         .lock()
         .unwrap()
-        .with_player_mut_like_cpp(handle, |p| p.unit_mut().set_death_state(wow_constants::DeathState::Alive));
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut()
+                .set_death_state(wow_constants::DeathState::Alive)
+        });
 
     // 3. Falling -> FALLING (2).
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().set_movement_flags_like_cpp(MovementFlag::FALLING);
-    });
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut()
+                .set_movement_flags_like_cpp(MovementFlag::FALLING);
+        });
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(2));
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().set_movement_flags_like_cpp(MovementFlag::empty());
-    });
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut()
+                .set_movement_flags_like_cpp(MovementFlag::empty());
+        });
 
     // 4. Vehicle -> ON_TRANSPORT (3).
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().vehicle.enter_vehicle(ObjectGuid::create_creature_like_cpp(1, 0, 1, 1), Some(0));
-    });
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut()
+                .subsystems_mut()
+                .vehicle
+                .enter_vehicle(ObjectGuid::create_creature_like_cpp(1, 0, 1, 1), Some(0));
+        });
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(3));
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().vehicle.exit_vehicle();
-    });
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut().subsystems_mut().vehicle.exit_vehicle();
+        });
 
     // 5. Charmed -> IMMUNE_TO_SUMMONS (8).
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().control.charmed_guid = Some(ObjectGuid::create_player(1, 999));
-    });
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut().subsystems_mut().control.charmed_guid =
+                Some(ObjectGuid::create_player(1, 999));
+        });
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(8));
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().control.charmed_guid = None;
-    });
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut().subsystems_mut().control.charmed_guid = None;
+        });
 
     // 6. GM Freeze aura (9454) -> NO_RETURN_LOCATION (6).
     let freeze = AppliedAuraRef::new(9454, pguid, 0, 1);
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().auras.add_applied(freeze);
-    });
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut().subsystems_mut().auras.add_applied(freeze);
+        });
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), Some(6));
-    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
-        p.unit_mut().subsystems_mut().auras.remove_applied(freeze);
-    });
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.unit_mut().subsystems_mut().auras.remove_applied(freeze);
+        });
 
     // 7. Teleporting out while NOT on dungeon map -> silent no-op per C++ `LFGMgr.cpp:1373-1381`.
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(true)).await;
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(true))
+        .await;
     assert_eq!(recv_denied(&realm_rx), None);
 
     // 8. Clean state teleporting IN -> no denial emitted.
-    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    host.dungeon_finding_cx()
+        .with_lfg_dungeons(Some(&store))
+        .handle_df_teleport(mk_tp(false))
+        .await;
     assert_eq!(recv_denied(&realm_rx), None);
 }

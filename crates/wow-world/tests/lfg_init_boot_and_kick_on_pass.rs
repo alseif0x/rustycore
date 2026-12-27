@@ -386,7 +386,18 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
 
 fn decode_boot_summary(
     bytes: &[u8],
-) -> (bool, bool, bool, bool, ObjectGuid, u32, u32, i32, u32, String) {
+) -> (
+    bool,
+    bool,
+    bool,
+    bool,
+    ObjectGuid,
+    u32,
+    u32,
+    i32,
+    u32,
+    String,
+) {
     assert_eq!(
         u16::from_le_bytes([bytes[0], bytes[1]]),
         ServerOpcodes::LfgBootPlayer as u16
@@ -467,11 +478,76 @@ async fn party_uninvite_on_lfg_group_initiates_boot_and_enforces_in_progress_and
     let gid = group.group_guid;
     groups.register_group_like_cpp(gid, group);
 
-    let p1 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_101, "LeaderVictim", MAP_UK, gid, p1_guid, true);
-    let mut p2 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_102, "KickerTwo", MAP_UK, gid, p1_guid, true);
-    let mut p3 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_103, "VoterThree", MAP_UK, gid, p1_guid, true);
-    let mut p4 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_104, "VoterFour", MAP_UK, gid, p1_guid, true);
-    let p5 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_105, "MemberFive", MAP_UK, gid, p1_guid, true);
+    let p1 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_101,
+        "LeaderVictim",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p2 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_102,
+        "KickerTwo",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p3 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_103,
+        "VoterThree",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p4 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_104,
+        "VoterFour",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let p5 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_105,
+        "MemberFive",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
 
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.lfg_dungeons = Arc::clone(&lfg_store);
@@ -501,9 +577,16 @@ async fn party_uninvite_on_lfg_group_initiates_boot_and_enforces_in_progress_and
         let (in_prog, passed, my_done, my_vote, target, total, yes, time_left, needed, reason) =
             decode_boot_summary(bytes);
         assert!(in_prog && !passed, "{label} init boot flags");
-        assert_eq!((my_done, my_vote), (exp_done, exp_vote), "{label} vote state");
+        assert_eq!(
+            (my_done, my_vote),
+            (exp_done, exp_vote),
+            "{label} vote state"
+        );
         assert_eq!(target, p1.guid);
-        assert_eq!((total, yes, needed), (2, 1, LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP));
+        assert_eq!(
+            (total, yes, needed),
+            (2, 1, LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP)
+        );
         assert!(time_left > 0 && time_left <= 120);
         assert_eq!(reason, "AFK boss");
     }
@@ -521,7 +604,10 @@ async fn party_uninvite_on_lfg_group_initiates_boot_and_enforces_in_progress_and
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::PartyCommandResult as u16)
         .expect("PartyCommandResult for active boot");
-    assert_eq!(decode_party_result(res_bytes), party_result::PARTY_LFG_BOOT_IN_PROGRESS);
+    assert_eq!(
+        decode_party_result(res_bytes),
+        party_result::PARTY_LFG_BOOT_IN_PROGRESS
+    );
 
     // 3. When `kicks_left == 0`, `PARTY_LFG_BOOT_LIMIT` (`20`) takes precedence over `IN_PROGRESS` (`22`).
     if let Some(mut g) = groups.get(&gid) {
@@ -540,15 +626,30 @@ async fn party_uninvite_on_lfg_group_initiates_boot_and_enforces_in_progress_and
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::PartyCommandResult as u16)
         .expect("PartyCommandResult for kick limit");
-    assert_eq!(decode_party_result(lim_bytes), party_result::PARTY_LFG_BOOT_LIMIT);
+    assert_eq!(
+        decode_party_result(lim_bytes),
+        party_result::PARTY_LFG_BOOT_LIMIT
+    );
 
     // Clean up global boot state for isolation.
     if let Some(mut g) = groups.get(&gid) {
         g.lfg_kicks_left_like_cpp = 3;
         groups.register_group_like_cpp(gid, g);
     }
-    dispatch_client_packet(&mut p3.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(false)).await;
-    dispatch_client_packet(&mut p4.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(false)).await;
+    dispatch_client_packet(
+        &mut p3.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(false),
+    )
+    .await;
+    dispatch_client_packet(
+        &mut p4.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(false),
+    )
+    .await;
     for g in [p1_guid, p2_guid, p3_guid, p4_guid, p5_guid] {
         let _ = leave_global_lfg_player_like_cpp(g);
     }
@@ -556,7 +657,7 @@ async fn party_uninvite_on_lfg_group_initiates_boot_and_enforces_in_progress_and
 
 #[tokio::test]
 async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_leader_and_offers_continue()
-{
+ {
     let lfg_store = lfg_store_uk();
     let map_store = map_store_dalaran_and_uk();
     let registry = Arc::new(PlayerRegistry::new());
@@ -591,11 +692,76 @@ async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_l
     let db_store_id = group.db_store_id;
     groups.register_group_like_cpp(gid, group);
 
-    let mut p1 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_201, "KickedLeader", MAP_UK, gid, p1_guid, true);
-    let mut p2 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_202, "NewLeader", MAP_UK, gid, p1_guid, true);
-    let mut p3 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_203, "VoterA", MAP_UK, gid, p1_guid, true);
-    let mut p4 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_204, "VoterB", MAP_UK, gid, p1_guid, true);
-    let mut p5 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_205, "VoterC", MAP_UK, gid, p1_guid, true);
+    let mut p1 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_201,
+        "KickedLeader",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p2 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_202,
+        "NewLeader",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p3 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_203,
+        "VoterA",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p4 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_204,
+        "VoterB",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
+    let mut p5 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_205,
+        "VoterC",
+        MAP_UK,
+        gid,
+        p1_guid,
+        true,
+    );
 
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.lfg_dungeons = Arc::clone(&lfg_store);
@@ -614,8 +780,20 @@ async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_l
     }
 
     // `p3` agrees (2/3 -> undecided), then `p4` agrees (3/3 -> PASSED!).
-    dispatch_client_packet(&mut p3.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
-    dispatch_client_packet(&mut p4.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
+    dispatch_client_packet(
+        &mut p3.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
+    dispatch_client_packet(
+        &mut p4.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
 
     // GroupRegistry updated: victim removed, kicks_left decremented 3 -> 2, leader rotated to `p2`.
     let updated = groups.get(&gid).expect("LFG group survives at 4 members");
@@ -639,23 +817,34 @@ async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_l
 
     // Pump mailboxes so victim executes `ApplyGroupRemovalLikeCpp` (clear `71328`, uninvite, teleport out).
     for f in [&mut p1, &mut p2, &mut p3, &mut p4, &mut p5] {
-        f.session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+        f.session
+            .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+            .await;
     }
 
     // Victim must have left Utgarde Keep (`574`) toward Dalaran (`571`) via worldport transfer.
     let dalaran_pos = Position::new(5804.0, 624.0, 647.0, 1.5);
-    assert_eq!(p1.session.pending_teleport_like_cpp(), Some((MAP_DALARAN, dalaran_pos)));
+    assert_eq!(
+        p1.session.pending_teleport_like_cpp(),
+        Some((MAP_DALARAN, dalaran_pos))
+    );
     {
         let mgr = manager.lock().unwrap();
         assert!(
-            mgr.find_map(MAP_UK, 0).unwrap().map().get_typed_player(p1.guid).is_none(),
+            mgr.find_map(MAP_UK, 0)
+                .unwrap()
+                .map()
+                .get_typed_player(p1.guid)
+                .is_none(),
             "kicked victim must be detached from dungeon map during worldport transfer"
         );
     }
 
     let p1_realm = drain_opcodes(&p1.realm_rx);
     assert!(
-        p1_realm.iter().any(|(op, _)| *op == ServerOpcodes::GroupUninvite as u16),
+        p1_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::GroupUninvite as u16),
         "kicked victim must receive SMSG_GROUP_UNINVITE"
     );
     let (_, status_bytes) = p1_realm
@@ -668,16 +857,23 @@ async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_l
     let _ty = spkt.read_uint32().unwrap();
     let _tm = spkt.read_int64().unwrap();
     let _sub = spkt.read_uint8().unwrap();
-    assert_eq!(spkt.read_uint8().unwrap(), LFG_UPDATETYPE_LEADER_UNK1_LIKE_CPP);
+    assert_eq!(
+        spkt.read_uint8().unwrap(),
+        LFG_UPDATETYPE_LEADER_UNK1_LIKE_CPP
+    );
 
     assert!(
-        p1_realm.iter().any(|(op, _)| *op == ServerOpcodes::TransferPending as u16),
+        p1_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::TransferPending as u16),
         "kicked victim must receive SMSG_TRANSFER_PENDING on realm connection"
     );
     // Victim received `SMSG_AURA_UPDATE` clearing `71328` on instance channel.
     let p1_inst = drain_opcodes(&p1.instance_rx);
     assert!(
-        p1_inst.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16),
+        p1_inst
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16),
         "kicked victim must receive SMSG_AURA_UPDATE clearing 71328"
     );
 
@@ -691,7 +887,9 @@ async fn lfg_boot_vote_pass_kicks_victim_clears_cooldown_teleports_out_rotates_l
     let mut opkt = WorldPacket::from_bytes(&offer_bytes[2..]);
     assert_eq!(opkt.read_uint32().unwrap(), uk_entry);
     assert!(
-        p2_realm.iter().any(|(op, _)| *op == ServerOpcodes::PartyUpdate as u16),
+        p2_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PartyUpdate as u16),
         "remaining members must receive SMSG_PARTY_UPDATE"
     );
 
@@ -735,11 +933,76 @@ async fn lfg_boot_vote_pass_suppresses_offer_continue_when_dungeon_finished() {
     let gid = group.group_guid;
     groups.register_group_like_cpp(gid, group);
 
-    let mut p1 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_301, "FinLeader", MAP_UK, gid, p1_guid, false);
-    let mut p2 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_302, "FinTwo", MAP_UK, gid, p1_guid, false);
-    let mut p3 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_303, "FinThree", MAP_UK, gid, p1_guid, false);
-    let mut p4 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_304, "FinFour", MAP_UK, gid, p1_guid, false);
-    let mut p5 = spawn_registered_player(&registry, &manager, &groups, &pending, &persistence, &map_store, 134_305, "FinVictim", MAP_DALARAN, gid, p1_guid, true);
+    let mut p1 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_301,
+        "FinLeader",
+        MAP_UK,
+        gid,
+        p1_guid,
+        false,
+    );
+    let mut p2 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_302,
+        "FinTwo",
+        MAP_UK,
+        gid,
+        p1_guid,
+        false,
+    );
+    let mut p3 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_303,
+        "FinThree",
+        MAP_UK,
+        gid,
+        p1_guid,
+        false,
+    );
+    let mut p4 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_304,
+        "FinFour",
+        MAP_UK,
+        gid,
+        p1_guid,
+        false,
+    );
+    let mut p5 = spawn_registered_player(
+        &registry,
+        &manager,
+        &groups,
+        &pending,
+        &persistence,
+        &map_store,
+        134_305,
+        "FinVictim",
+        MAP_DALARAN,
+        gid,
+        p1_guid,
+        true,
+    );
 
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.lfg_dungeons = Arc::clone(&lfg_store);
@@ -752,10 +1015,24 @@ async fn lfg_boot_vote_pass_suppresses_offer_continue_when_dungeon_finished() {
         "Late boot".to_string(),
         20_000,
     );
-    dispatch_client_packet(&mut p2.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
-    dispatch_client_packet(&mut p3.session, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
+    dispatch_client_packet(
+        &mut p2.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
+    dispatch_client_packet(
+        &mut p3.session,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
     for f in [&mut p1, &mut p2, &mut p3, &mut p4, &mut p5] {
-        f.session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+        f.session
+            .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+            .await;
     }
 
     assert_eq!(groups.get(&gid).unwrap().members.len(), 4);
@@ -775,7 +1052,9 @@ async fn lfg_boot_vote_pass_suppresses_offer_continue_when_dungeon_finished() {
     assert_eq!(p5.session.pending_teleport_like_cpp(), None);
     let p1_realm = drain_opcodes(&p1.realm_rx);
     assert!(
-        !p1_realm.iter().any(|(op, _)| *op == ServerOpcodes::LfgOfferContinue as u16),
+        !p1_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::LfgOfferContinue as u16),
         "SMSG_LFG_OFFER_CONTINUE must NOT be sent when dungeon is FinishedDungeon"
     );
 

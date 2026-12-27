@@ -323,8 +323,10 @@ where
     ) = hub
         .core
         .with_owned_player_like_cpp(|player| {
-            let owner_has_spell =
-                player_has_spell_for_cooldown_like_cpp(player.spell_runtime_like_cpp(), spell.spell_id);
+            let owner_has_spell = player_has_spell_for_cooldown_like_cpp(
+                player.spell_runtime_like_cpp(),
+                spell.spell_id,
+            );
             let auras = &player.unit().subsystems().auras;
             let usable_auras = !auras.spell_hit_aura_authority_tombstoned_like_cpp();
             let runtime_auras = auras.runtime_applications_like_cpp();

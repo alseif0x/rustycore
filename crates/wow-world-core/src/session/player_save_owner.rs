@@ -565,26 +565,35 @@ impl PlayerSaveOperationAccessLikeCpp<'_> {
         Vec<wow_persistence::CharacterAchievementPersistRowLikeCpp>,
         Vec<wow_persistence::CharacterCriteriaProgressPersistRowLikeCpp>,
     )> {
-        let port = std::sync::Arc::clone(self.core.directory.achievement_criteria_persistence.as_ref()?);
+        let port = std::sync::Arc::clone(
+            self.core
+                .directory
+                .achievement_criteria_persistence
+                .as_ref()?,
+        );
         let guid_low = u64::try_from(self.core.player_guid()?.counter()).ok()?;
         let (earned, progress) = self.core.with_owned_player_like_cpp(|player| {
             let state = player.gameplay_state();
             let earned = state
                 .achievements
                 .iter()
-                .map(|rec| wow_persistence::CharacterAchievementPersistRowLikeCpp {
-                    achievement_id: rec.achievement_id,
-                    date: rec.completed_at.unwrap_or(0) as i64,
-                })
+                .map(
+                    |rec| wow_persistence::CharacterAchievementPersistRowLikeCpp {
+                        achievement_id: rec.achievement_id,
+                        date: rec.completed_at.unwrap_or(0) as i64,
+                    },
+                )
                 .collect();
             let progress = state
                 .achievement_criteria
                 .iter()
-                .map(|rec| wow_persistence::CharacterCriteriaProgressPersistRowLikeCpp {
-                    criteria_id: rec.criteria_id,
-                    counter: rec.counter,
-                    date: rec.completed_at.unwrap_or(0) as i64,
-                })
+                .map(
+                    |rec| wow_persistence::CharacterCriteriaProgressPersistRowLikeCpp {
+                        criteria_id: rec.criteria_id,
+                        counter: rec.counter,
+                        date: rec.completed_at.unwrap_or(0) as i64,
+                    },
+                )
                 .collect();
             (earned, progress)
         })?;

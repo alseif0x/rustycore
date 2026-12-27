@@ -204,7 +204,11 @@ fn attach_session(
     registry: Arc<PlayerRegistry>,
     spell_store: Arc<SpellStore>,
     spell_misc_store: Arc<SpellMiscStore>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
     let (rtx, rrx) = flume::unbounded();
@@ -221,8 +225,11 @@ fn attach_session(
         player.unit_mut().set_max_health(2_000);
         player.unit_mut().set_health(2_000);
         player.unit_mut().set_death_state(DeathState::Alive);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
 
@@ -685,9 +692,9 @@ async fn unlearn_skill_enforces_flag_clears_child_skills_unlearns_spells_and_pub
     ]);
     session.set_skill_store(Arc::new(skill_store));
     session.set_skill_line_store(Arc::new(skill_line_store));
-    session.set_skill_tiers_store(Arc::new(wow_data::SkillTiersStoreLikeCpp::from_rows_like_cpp(
-        [],
-    )));
+    session.set_skill_tiers_store(Arc::new(
+        wow_data::SkillTiersStoreLikeCpp::from_rows_like_cpp([]),
+    ));
 
     let _ = SessionHubHostLikeCpp::core(&session).mutate_canonical_player_like_cpp(|p| {
         p.replace_represented_skill_records_like_cpp(
@@ -743,16 +750,29 @@ async fn unlearn_skill_enforces_flag_clears_child_skills_unlearns_spells_and_pub
 
     // 1. Negative: Arms (26) lacks SKILL_FLAG_UNLEARNABLE -> untouched, no packets.
     let _ = drain_opcodes(&srx);
-    dispatch(&mut session, &catalogs, ClientOpcodes::UnlearnSkill, make_unlearn(26)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::UnlearnSkill,
+        make_unlearn(26),
+    )
+    .await;
     assert!(drain_opcodes(&srx).is_empty());
     assert!(wow_world_spell::known_spells_like_cpp(&session).contains(&class_spell));
 
     // 2. Positive: Blacksmithing (164) unlearns both 164 (Deleted) and child 978 (New -> Unchanged),
     //    unlearns prof_spell & child_spell, keeps class_spell, and publishes UpdateObject VALUES.
-    dispatch(&mut session, &catalogs, ClientOpcodes::UnlearnSkill, make_unlearn(164)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::UnlearnSkill,
+        make_unlearn(164),
+    )
+    .await;
     let ops = drain_opcodes(&srx);
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
         "UnlearnSkill must publish UpdateObject skill values"
     );
     let known = wow_world_spell::known_spells_like_cpp(&session);
@@ -786,7 +806,11 @@ async fn battlemaster_hello_pauses_npc_enforces_level_and_sends_battlefield_list
     {
         let mut creature = Creature::new(false);
         creature.unit_mut().world_mut().object_mut().create(bm_guid);
-        creature.unit_mut().world_mut().object_mut().set_entry(bm_entry);
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(bm_entry);
         creature.unit_mut().world_mut().set_map(0, 0).unwrap();
         creature.unit_mut().world_mut().relocate(bm_pos);
         creature.set_ai_home_position(orig_home);

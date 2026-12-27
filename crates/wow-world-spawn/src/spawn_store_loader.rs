@@ -211,9 +211,9 @@ pub use creature_movement_loader::{
     CreatureFormationLoadReportLikeCpp, WaypointPathLoadReportLikeCpp, WaypointPathStoreLikeCpp,
     apply_creature_formation_rows_like_cpp,
 };
-pub use game_event_runtime::install_global_game_event_npc_flag_hook_like_cpp;
 use creature_movement_loader::{load_creature_formations_like_cpp, load_waypoint_paths_like_cpp};
 use game_event_loader::*;
+pub use game_event_runtime::install_global_game_event_npc_flag_hook_like_cpp;
 pub use pool_loader::spawn_group_templates_for_spawn_store;
 use pool_loader::*;
 use spawn_object_loader::*;
@@ -234,16 +234,15 @@ pub use wow_game_events::{
     GameEventNpcFlagRecordLikeCpp, GameEventNpcFlagsLikeCpp,
     GameEventNpcVendorCacheUpdateSummaryLikeCpp, GameEventNpcVendorLoadReportLikeCpp,
     GameEventNpcVendorRecordLikeCpp, GameEventNpcVendorsLikeCpp,
-    GameEventObjectGuidLoadReportLikeCpp, GameEventPoolIdsLikeCpp,
-    GameEventPoolLoadReportLikeCpp, GameEventPrerequisiteInsertOutcomeLikeCpp,
-    GameEventPrerequisiteLoadReportLikeCpp, GameEventQuestCompleteOutcomeLikeCpp,
-    GameEventQuestConditionLoadReportLikeCpp, GameEventQuestConditionRecordLikeCpp,
-    GameEventQuestRelationCacheUpdateSummaryLikeCpp, GameEventQuestRelationFamilyLoadReportLikeCpp,
-    GameEventQuestRelationRecordLikeCpp, GameEventQuestRelationsLikeCpp,
-    GameEventQuestRelationsLoadReportLikeCpp, GameEventSizingLikeCpp,
-    GameEventSpawnGuidLoadReportLikeCpp, GameEventSpawnGuidsLikeCpp, GameEventStartOutcomeLikeCpp,
-    GameEventStartSummaryLikeCpp, GameEventStateLikeCpp, GameEventStopOutcomeLikeCpp,
-    GameEventStopSummaryLikeCpp, GameEventUpdateOutcomeLikeCpp,
+    GameEventObjectGuidLoadReportLikeCpp, GameEventPoolIdsLikeCpp, GameEventPoolLoadReportLikeCpp,
+    GameEventPrerequisiteInsertOutcomeLikeCpp, GameEventPrerequisiteLoadReportLikeCpp,
+    GameEventQuestCompleteOutcomeLikeCpp, GameEventQuestConditionLoadReportLikeCpp,
+    GameEventQuestConditionRecordLikeCpp, GameEventQuestRelationCacheUpdateSummaryLikeCpp,
+    GameEventQuestRelationFamilyLoadReportLikeCpp, GameEventQuestRelationRecordLikeCpp,
+    GameEventQuestRelationsLikeCpp, GameEventQuestRelationsLoadReportLikeCpp,
+    GameEventSizingLikeCpp, GameEventSpawnGuidLoadReportLikeCpp, GameEventSpawnGuidsLikeCpp,
+    GameEventStartOutcomeLikeCpp, GameEventStartSummaryLikeCpp, GameEventStateLikeCpp,
+    GameEventStopOutcomeLikeCpp, GameEventStopSummaryLikeCpp, GameEventUpdateOutcomeLikeCpp,
     GameEventWorldNextPhaseFinishedLikeCpp, GameEventWorldStateSaveEvidenceLikeCpp,
     GameEventWorldStateUpdateEvidenceLikeCpp, GameEventWorldStateUpdateOutcomeLikeCpp,
     GameEventWorldStateUpdateSkipLikeCpp, GameEventWorldStateUpdateSourceLikeCpp,

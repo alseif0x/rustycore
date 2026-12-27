@@ -132,15 +132,28 @@ struct EncTimer {
 }
 
 const fn tm(id: u16, rem_ms: u32, rep_ms: Option<u32>, mask: u8) -> EncTimer {
-    EncTimer { id, rem_ms, rep_ms, mask }
+    EncTimer {
+        id,
+        rem_ms,
+        rep_ms,
+        mask,
+    }
 }
 
 const fn cast(spell_id: u32, target: BossSpellTargetLikeCpp) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered: false }
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered: false,
+    }
 }
 
 const fn trig(spell_id: u32, target: BossSpellTargetLikeCpp) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered: true }
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered: true,
+    }
 }
 
 /// Compact state machine for the remaining 6 ICC bosses, Onyxia, and Malygos.
@@ -260,11 +273,11 @@ impl WotlkIccExtraBossLikeCpp {
             IccExtraBossKindLikeCpp::BloodQueenLanathel => {
                 out.push(trig(SPELL_BQL_SHROUD_OF_SORROW_LIKE_CPP, SelfUnit));
                 vec![
-                    tm(1, 15_000, None, 0x01),          // Vampiric Bite
-                    tm(2, 16_000, Some(30_000), 0x01),  // Pact of the Darkfallen
-                    tm(3, 30_000, Some(30_000), 0x01),  // Swarming Shadows
-                    tm(4, 127_000, None, 0x01),         // Air Phase
-                    tm(5, 320_000, None, 0xFF),         // Berserk
+                    tm(1, 15_000, None, 0x01),         // Vampiric Bite
+                    tm(2, 16_000, Some(30_000), 0x01), // Pact of the Darkfallen
+                    tm(3, 30_000, Some(30_000), 0x01), // Swarming Shadows
+                    tm(4, 127_000, None, 0x01),        // Air Phase
+                    tm(5, 320_000, None, 0xFF),        // Berserk
                 ]
             }
             IccExtraBossKindLikeCpp::ValithriaDreamwalker => vec![
@@ -444,7 +457,10 @@ impl WotlkIccExtraBossLikeCpp {
                     out.push(cast(SPELL_BQL_VAMPIRIC_BITE_LIKE_CPP, RandomPlayer));
                 }
                 (IccExtraBossKindLikeCpp::BloodQueenLanathel, 2) => {
-                    out.push(cast(SPELL_BQL_PACT_OF_THE_DARKFALLEN_LIKE_CPP, RandomPlayer));
+                    out.push(cast(
+                        SPELL_BQL_PACT_OF_THE_DARKFALLEN_LIKE_CPP,
+                        RandomPlayer,
+                    ));
                 }
                 (IccExtraBossKindLikeCpp::BloodQueenLanathel, 3) => {
                     out.push(cast(SPELL_BQL_SWARMING_SHADOWS_LIKE_CPP, RandomPlayer));

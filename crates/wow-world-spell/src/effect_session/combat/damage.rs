@@ -119,7 +119,11 @@ pub fn apply_player_spell_mod_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some((total_flat, total_mul)) = host.core().canonical_player_snapshot_like_cpp(|player| {
         let mut flat: i32 = 0;
         let mut pct_mods: Vec<i32> = Vec::new();
-        let auras = player.unit().subsystems().auras.runtime_applications_like_cpp();
+        let auras = player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp();
         let mut slots: Vec<u8> = auras.keys().copied().collect();
         slots.sort_unstable();
         for slot in slots {
@@ -228,7 +232,11 @@ pub(super) fn player_healing_done_pct_vs_target_health_amounts_like_cpp<
     host.core()
         .canonical_player_snapshot_like_cpp(|player| {
             let mut amounts = Vec::new();
-            let auras = player.unit().subsystems().auras.runtime_applications_like_cpp();
+            let auras = player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp();
             let mut slots: Vec<u8> = auras.keys().copied().collect();
             slots.sort_unstable();
             for slot in slots {
@@ -303,7 +311,11 @@ pub fn represented_melee_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
         .core()
         .canonical_player_snapshot_like_cpp(|player| {
             crate::aura_effects::player_aura_effects_all_like_cpp(
-                player.unit().subsystems().auras.runtime_applications_like_cpp(),
+                player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .runtime_applications_like_cpp(),
                 spell_store,
             )
             .into_iter()

@@ -29,8 +29,7 @@ use wow_data::quest::{
 };
 use wow_data::{SpellEffectInfo, SpellInfo, SpellStore};
 use wow_entities::{
-    Creature, MapObjectRecord, Player, PlayerGroupState, PlayerQuestStatusRecord,
-    SpellCastMetadata,
+    Creature, MapObjectRecord, Player, PlayerGroupState, PlayerQuestStatusRecord, SpellCastMetadata,
 };
 use wow_map::{MapKey, MapManager, PlayerHandle};
 use wow_packet::WorldPacket;
@@ -322,16 +321,20 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     canonical.lock().unwrap().create_world_map(0, 0);
     let registry = Arc::new(PlayerRegistry::new());
-    let (mut session, player_guid, _handle, registration, _srx) =
-        spawn_session_with_player_on_map(
-            &canonical,
-            &registry,
-            69_101,
-            0,
-            0,
-            Position::new(10.0, 10.0, 0.0, 0.0),
-        );
-    let mob_guid = spawn_creature(&canonical, 1_969, 69_102, Position::new(12.0, 10.0, 0.0, 0.0));
+    let (mut session, player_guid, _handle, registration, _srx) = spawn_session_with_player_on_map(
+        &canonical,
+        &registry,
+        69_101,
+        0,
+        0,
+        Position::new(10.0, 10.0, 0.0, 0.0),
+    );
+    let mob_guid = spawn_creature(
+        &canonical,
+        1_969,
+        69_102,
+        Position::new(12.0, 10.0, 0.0, 0.0),
+    );
 
     // Configure warrior-like Rage attacker with 100% melee hit and non-zero BaseAttack timer
     // and WITHOUT auto-attack enabled (extra attacks must still execute on Unit::Update).
@@ -348,9 +351,12 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
         p.unit_mut().set_power_index(PowerType::Rage, Some(0));
         p.unit_mut().set_max_power(PowerType::Rage, 1_000);
         p.unit_mut().set_power(PowerType::Rage, 0);
-        p.unit_mut().set_weapon_damage(WeaponAttackType::BaseAttack, 200.0, 200.0);
-        p.unit_mut().set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-        p.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 1_500);
+        p.unit_mut()
+            .set_weapon_damage(WeaponAttackType::BaseAttack, 200.0, 200.0);
+        p.unit_mut()
+            .set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        p.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 1_500);
         p.unit_mut().set_target(mob_guid);
         let mut stats = *p.effective_combat_stats_like_cpp();
         stats.melee_hit_chance_pct = 100.0;
@@ -377,15 +383,8 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        EXTRA_ATTACK_SPELL as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, EXTRA_ATTACK_SPELL as u32, 1);
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         &mut session,
         &item_gen,
@@ -411,7 +410,13 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
             .map()
             .get_typed_player(player_guid)
             .unwrap();
-        assert_eq!(p.unit().subsystems().combat.extra_attacks_for_like_cpp(mob_guid), 2);
+        assert_eq!(
+            p.unit()
+                .subsystems()
+                .combat
+                .extra_attacks_for_like_cpp(mob_guid),
+            2
+        );
     }
 
     // Drive player melee phase once: must drain extra attacks, land 2 swings, reward Rage,
@@ -459,7 +464,11 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
         let map = mgr.find_map(0, 0).unwrap().map();
         let p = map.get_typed_player(player_guid).unwrap();
         assert!(
-            p.unit().subsystems().combat.extra_attacks_targets.is_empty(),
+            p.unit()
+                .subsystems()
+                .combat
+                .extra_attacks_targets
+                .is_empty(),
             "extra_attacks_targets must be drained after execution"
         );
         assert_eq!(
@@ -471,7 +480,9 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
             p.unit().get_power(PowerType::Rage) > 0,
             "extra attack swings must reward Rage on Rage attackers"
         );
-        let hp_after = map.with_creature_like_cpp(mob_guid, |c| c.current_hp()).unwrap();
+        let hp_after = map
+            .with_creature_like_cpp(mob_guid, |c| c.current_hp())
+            .unwrap();
         assert!(
             hp_after < 50_000,
             "extra attack swings must damage target creature (hp={hp_after})"
@@ -485,7 +496,8 @@ async fn p2_169_extra_attacks_consumed_on_player_melee_tick() {
         let p = map.get_typed_player_mut(player_guid).unwrap();
         p.unit_mut().set_unit_flags_like_cpp(UnitFlags::PACIFIED);
         let _ = p.unit_mut().add_extra_attacks_like_cpp(2);
-        map.with_creature_like_cpp(mob_guid, |c| c.current_hp()).unwrap()
+        map.with_creature_like_cpp(mob_guid, |c| c.current_hp())
+            .unwrap()
     };
     let mut pacified_outcome = PlayerMeleeTickOutcomeLikeCpp::default();
     {
@@ -579,15 +591,8 @@ async fn p2_169_modify_spell_charges_emits_set_spell_charges_wire_packet() {
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        RESTORE_ONE_SPELL as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, RESTORE_ONE_SPELL as u32, 1);
 
     // 1. Restore 1 of 2 consumed charges -> 1 remains, 1 SMSG_SET_SPELL_CHARGES emitted.
     let _ = drain_opcodes(&srx);
@@ -797,8 +802,10 @@ async fn p2_169_kill_credit2_fans_out_to_in_range_and_dungeon_group_members() {
     let _ = group_info.add_member(near_guid);
     let _ = group_info.add_member(far_guid);
     let _ = group_info.add_member(ghost_guid);
-    let group_obj_guid =
-        ObjectGuid::new(((HighGuid::Party as i64) << 58) | (1_i64 << 42), group_id as i64);
+    let group_obj_guid = ObjectGuid::new(
+        ((HighGuid::Party as i64) << 58) | (1_i64 << 42),
+        group_id as i64,
+    );
     groups.register_group_like_cpp(group_id, group_info);
 
     let seed_incomplete_quest = |p: &mut Player| {
@@ -901,7 +908,10 @@ async fn p2_169_kill_credit2_fans_out_to_in_range_and_dungeon_group_members() {
     .await
     .expect("group kill credit2 should succeed");
 
-    let near_ops: Vec<u16> = drain_opcodes(&srx_near).into_iter().map(|(op, _)| op).collect();
+    let near_ops: Vec<u16> = drain_opcodes(&srx_near)
+        .into_iter()
+        .map(|(op, _)| op)
+        .collect();
     assert!(
         near_ops.contains(&(ServerOpcodes::QuestUpdateAddCredit as u16)),
         "near alive party member must receive SMSG_QUEST_UPDATE_ADD_CREDIT (ops={near_ops:?})"
@@ -931,7 +941,10 @@ async fn p2_169_kill_credit2_fans_out_to_in_range_and_dungeon_group_members() {
             })
             .flatten()
             .unwrap();
-        assert_eq!(near_status.status, 1, "near mate quest status must transition to COMPLETE (1)");
+        assert_eq!(
+            near_status.status, 1,
+            "near mate quest status must transition to COMPLETE (1)"
+        );
         assert_eq!(near_status.objective_counts, vec![1]);
         let far_status = mgr
             .with_player_like_cpp(far_h, |p| {
@@ -939,7 +952,10 @@ async fn p2_169_kill_credit2_fans_out_to_in_range_and_dungeon_group_members() {
             })
             .flatten()
             .unwrap();
-        assert_eq!(far_status.status, 3, "far mate quest must remain INCOMPLETE on world map");
+        assert_eq!(
+            far_status.status, 3,
+            "far mate quest must remain INCOMPLETE on world map"
+        );
     }
 
     // 3. Inside a dungeon (map 576, instance 1), a group member 150y away DOES receive credit!

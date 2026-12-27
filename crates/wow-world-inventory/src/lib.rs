@@ -35,6 +35,9 @@ mod item_session;
 mod item_sets;
 mod items;
 mod limit_category;
+#[cfg(test)]
+#[path = "../unit_tests/loaded_item_fields_tests.rs"]
+mod loaded_item_fields_tests;
 mod modifiers;
 mod money;
 mod new_item_push;
@@ -43,9 +46,6 @@ mod persistence;
 mod persistence_load;
 mod player_items_session;
 mod publication;
-#[cfg(test)]
-#[path = "../unit_tests/loaded_item_fields_tests.rs"]
-mod loaded_item_fields_tests;
 pub use new_item_push::send_new_item_plan;
 pub use stat_planning::plan_player_stats;
 mod currency_session;
@@ -127,8 +127,9 @@ pub use battle_pet_session::{
     battle_pet_grant_level_durable_like_cpp, battle_pet_has_max_pet_count_like_cpp,
     battle_pet_max_pet_level_like_cpp, battle_pet_purchase_store_like_cpp,
     battle_pet_species_by_spell_like_cpp, battle_pet_species_entry_like_cpp,
-    battle_pet_species_has_flag_like_cpp, battle_pet_try_acquire_journal_lease_like_cpp, battle_pet_try_add_pet_durable_like_cpp,
-    battle_pet_xp_per_level_like_cpp, destroy_uncaged_battle_pet_item_durable_like_cpp,
+    battle_pet_species_has_flag_like_cpp, battle_pet_try_acquire_journal_lease_like_cpp,
+    battle_pet_try_add_pet_durable_like_cpp, battle_pet_xp_per_level_like_cpp,
+    destroy_uncaged_battle_pet_item_durable_like_cpp,
     record_battle_pet_trainer_purchase_criteria_like_cpp, uncage_item_state_like_cpp,
 };
 pub use collections_handlers::{
@@ -183,13 +184,13 @@ pub use item_duration_tick::{
     ItemDurationTickOutcomeLikeCpp, apply_offline_real_duration_on_login_like_cpp,
     tick_player_item_durations_and_soulbound_trade_like_cpp,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
-pub use item_modifiers::{
-    RepresentedCombatStatRecalculationLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
-};
 pub use item_modifiers::{
     EquippedItemAuraSnapshotLikeCpp, RepresentedItemBonusActionLikeCpp,
     RepresentedItemSetAuraRefreshEventLikeCpp, RepresentedItemSetSpellEventLikeCpp,
+};
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use item_modifiers::{
+    RepresentedCombatStatRecalculationLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
 };
 pub use item_sets::ITEM_SET_FLAG_LEGACY_INACTIVE_LIKE_CPP;
 pub use modifiers::{ItemModsCatalogsViewLikeCpp, represented_player_stat_changes_like_cpp};

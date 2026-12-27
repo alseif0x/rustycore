@@ -251,7 +251,8 @@ fn build_session(
         player.unit_mut().set_power(PowerType::Mana, 5_000);
         player.unit_mut().set_death_state(DeathState::Alive);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
     let (_ptx, prx) = flume::bounded(8);
@@ -360,13 +361,25 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
             id: 56_001,
             prevention_type: 0,
             attr7: 0,
-            effects: vec![db2_effect(1, 56_001, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_PACIFY, 0)],
+            effects: vec![db2_effect(
+                1,
+                56_001,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_PACIFY,
+                0,
+            )],
         },
         SpellSpec {
             id: 56_002,
             prevention_type: 0,
             attr7: 0,
-            effects: vec![db2_effect(2, 56_002, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_SILENCE, 0)],
+            effects: vec![db2_effect(
+                2,
+                56_002,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_SILENCE,
+                0,
+            )],
         },
         SpellSpec {
             id: 56_003,
@@ -415,11 +428,29 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         let mut pet = Pet::new(player_guid, PetType::Hunter);
-        pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
-        pet.creature_mut().unit_mut().world_mut().object_mut().set_entry(100);
-        pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
-        pet.creature_mut().unit_mut().world_mut().object_mut().add_to_world();
-        pet.creature_mut().unit_mut().set_death_state(DeathState::Alive);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(pet_guid);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(100);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .set_map(0, 0)
+            .unwrap();
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .add_to_world();
+        pet.creature_mut()
+            .unit_mut()
+            .set_death_state(DeathState::Alive);
         pet.creature_mut().unit_mut().set_max_health(1_000);
         pet.creature_mut().unit_mut().set_health(1_000);
         map.insert_map_object_record(MapObjectRecord::new_pet(pet).unwrap())
@@ -450,7 +481,15 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
     // 1. Pure MOD_PACIFY (25) sets PACIFIED but must NOT interrupt an active cast.
     install_cast(&mut session, 56_011);
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(56_001, player_guid, 10_000, 0x10, 1, Default::default(), false)
+        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+            56_001,
+            player_guid,
+            10_000,
+            0x10,
+            1,
+            Default::default(),
+            false,
+        )
         .unwrap();
     sync_player_cc_unit_flags_like_cpp(&mut session);
     assert!(
@@ -486,7 +525,10 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
         .creature()
         .unit()
         .attacking();
-    assert_eq!(pet_attacking, None, "Pacified owner must not command pet to attack");
+    assert_eq!(
+        pet_attacking, None,
+        "Pacified owner must not command pet to attack"
+    );
 
     // Remove MOD_PACIFY -> pet COMMAND_ATTACK now succeeds!
     let _ = session.remove_aura(0);
@@ -510,7 +552,15 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
     // 3. MOD_SILENCE (27) does NOT interrupt non-silence spell (56_011) but DOES interrupt silence-prevented spell (56_010).
     install_cast(&mut session, 56_011);
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(56_002, player_guid, 10_000, 0x10, 1, Default::default(), false)
+        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+            56_002,
+            player_guid,
+            10_000,
+            0x10,
+            1,
+            Default::default(),
+            false,
+        )
         .unwrap();
     sync_player_cc_unit_flags_like_cpp(&mut session);
     assert!(
@@ -534,7 +584,15 @@ async fn pacify_silence_cast_interrupt_and_pet_attack_gates() {
     sync_player_cc_unit_flags_like_cpp(&mut session);
     install_cast(&mut session, 56_010);
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(56_003, player_guid, 10_000, 0x10, 1, Default::default(), false)
+        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+            56_003,
+            player_guid,
+            10_000,
+            0x10,
+            1,
+            Default::default(),
+            false,
+        )
         .unwrap();
     sync_player_cc_unit_flags_like_cpp(&mut session);
     assert!(
@@ -555,7 +613,13 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
             id: 56_101,
             prevention_type: 0,
             attr7: 0,
-            effects: vec![db2_effect(1, 56_101, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_FIXATE, 0)],
+            effects: vec![db2_effect(
+                1,
+                56_101,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_FIXATE,
+                0,
+            )],
         },
         SpellSpec {
             id: 56_102,
@@ -597,7 +661,13 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
             id: 56_105,
             prevention_type: 0,
             attr7: 0,
-            effects: vec![db2_effect(5, 56_105, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_FEAR, 0)],
+            effects: vec![db2_effect(
+                5,
+                56_105,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_FEAR,
+                0,
+            )],
         },
         SpellSpec {
             id: 56_106,
@@ -633,12 +703,20 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     let mob_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 3001, 56_101);
 
     let mut p1 = build_session(
-        Arc::clone(&canonical), p1_guid, "Tank", Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&misc_store),
+        Arc::clone(&canonical),
+        p1_guid,
+        "Tank",
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&misc_store),
     );
     let mut p2 = build_session(
-        Arc::clone(&canonical), p2_guid, "Healer", Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&misc_store),
+        Arc::clone(&canonical),
+        p2_guid,
+        "Healer",
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&misc_store),
     );
 
     // Spawn creature with threat for both p1 (100) and p2 (1_000).
@@ -662,11 +740,24 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     }
 
     // 1. MOD_FIXATE (128): creature fixates p1 even though p2 has 10x higher threat and p1 is Suppressed.
-    p1.apply_aura_with_effect_mask_and_provenance_like_cpp(56_101, mob_guid, 10_000, 0x10, 1, Default::default(), false)
-        .unwrap();
+    p1.apply_aura_with_effect_mask_and_provenance_like_cpp(
+        56_101,
+        mob_guid,
+        10_000,
+        0x10,
+        1,
+        Default::default(),
+        false,
+    )
+    .unwrap();
     {
         let mut mgr = canonical.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         let combat = &mut c.unit_mut().subsystems_mut().combat;
         assert_eq!(combat.fixate_guid, Some(p1_guid));
         combat.set_threat_online_state(p1_guid, ThreatOnlineState::Suppressed);
@@ -680,16 +771,34 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     let _ = p1.remove_aura(0);
     {
         let mgr = canonical.lock().unwrap();
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         assert_eq!(c.unit().subsystems().combat.fixate_guid, None);
     }
 
     // 2. MOD_TOTAL_THREAT (103, -500 Fade): reduces p2's effective threat 1000 -> 500, restores 1000 on remove.
-    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(56_102, p2_guid, 10_000, 0x10, 1, Default::default(), false)
-        .unwrap();
+    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(
+        56_102,
+        p2_guid,
+        10_000,
+        0x10,
+        1,
+        Default::default(),
+        false,
+    )
+    .unwrap();
     {
         let mgr = canonical.lock().unwrap();
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         let tref = c.unit().subsystems().combat.threat_ref(p2_guid).unwrap();
         assert_eq!(tref.temp_modifier, -500);
         assert_eq!(tref.threat(), 500.0);
@@ -697,7 +806,12 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     let _ = p2.remove_aura(0);
     {
         let mgr = canonical.lock().unwrap();
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         let tref = c.unit().subsystems().combat.threat_ref(p2_guid).unwrap();
         assert_eq!(tref.temp_modifier, 0);
         assert_eq!(tref.threat(), 1_000.0);
@@ -706,14 +820,28 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     // 3. PREVENTS_FLEEING (92): cancels non-fear FLEEING, blocks SmartAI FleeForAssist, preserves MOD_FEAR.
     {
         let mut mgr = canonical.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         c.unit_mut().set_unit_flags_like_cpp(UnitFlags::FLEEING);
-        c.unit_mut().subsystems_mut().auras.applied_auras.push(AppliedAuraRef::new(56_104, p1_guid, 0, 1));
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .applied_auras
+            .push(AppliedAuraRef::new(56_104, p1_guid, 0, 1));
     }
     sync_creature_cc_unit_flags_like_cpp(&mut p1, mob_guid);
     {
         let mgr = canonical.lock().unwrap();
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         assert!(
             !c.unit().unit_flags_like_cpp().contains(UnitFlags::FLEEING),
             "PREVENTS_FLEEING (92) must clear non-fear FLEEING"
@@ -774,18 +902,32 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     );
     {
         let mut mgr = canonical.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(mob_guid).unwrap();
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(mob_guid)
+            .unwrap();
         assert!(
             !c.unit().unit_flags_like_cpp().contains(UnitFlags::FLEEING),
             "SmartAI FleeForAssist must be blocked while PREVENTS_FLEEING (92) is active"
         );
         // Adding MOD_FEAR (7) alongside PREVENTS_FLEEING (92) preserves FLEEING!
-        c.unit_mut().subsystems_mut().auras.applied_auras.push(AppliedAuraRef::new(56_105, p1_guid, 1, 1));
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .applied_auras
+            .push(AppliedAuraRef::new(56_105, p1_guid, 1, 1));
     }
     sync_creature_cc_unit_flags_like_cpp(&mut p1, mob_guid);
     {
         let mgr = canonical.lock().unwrap();
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(mob_guid).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(mob_guid)
+            .unwrap();
         assert!(
             c.unit().unit_flags_like_cpp().contains(UnitFlags::FLEEING),
             "PREVENTS_FLEEING (92) must NOT override SPELL_AURA_MOD_FEAR (7)"
@@ -794,10 +936,19 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
 
     // 4. SPIRIT_OF_REDEMPTION (176): apply stands sitting player up; remove transitions alive -> JustDied.
     let _ = SessionHubHostLikeCpp::core(&p2).with_owned_player_mut_like_cpp(|p| {
-        p.unit_mut().set_stand_state_like_cpp(UnitStandStateType::Sit);
+        p.unit_mut()
+            .set_stand_state_like_cpp(UnitStandStateType::Sit);
     });
-    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(56_103, p2_guid, 15_000, 0x10, 1, Default::default(), false)
-        .unwrap();
+    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(
+        56_103,
+        p2_guid,
+        15_000,
+        0x10,
+        1,
+        Default::default(),
+        false,
+    )
+    .unwrap();
     let stand_after = SessionHubHostLikeCpp::core(&p2)
         .with_owned_player_like_cpp(|p| p.unit().stand_state_like_cpp())
         .unwrap();
@@ -806,7 +957,11 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
     let death_after = SessionHubHostLikeCpp::core(&p2)
         .with_owned_player_like_cpp(|p| p.unit().death_state())
         .unwrap();
-    assert_eq!(death_after, DeathState::JustDied, "Removing Spirit of Redemption must kill alive player");
+    assert_eq!(
+        death_after,
+        DeathState::JustDied,
+        "Removing Spirit of Redemption must kill alive player"
+    );
 
     // 5. PREVENT_RESURRECTION (314): dynamic PLAYER_LOCAL_FLAG_RELEASE_TIMER toggle + cast-time gate.
     assert!(wow_world_entities::kill_player_like_cpp(&mut p2, &Default::default()).await);
@@ -815,8 +970,16 @@ async fn fixate_total_threat_spirit_of_redemption_prevents_fleeing_and_prevent_r
         .unwrap();
     assert_ne!(local_before & PLAYER_LOCAL_FLAG_RELEASE_TIMER, 0);
 
-    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(56_106, p1_guid, 30_000, 0x10, 1, Default::default(), false)
-        .unwrap();
+    p2.apply_aura_with_effect_mask_and_provenance_like_cpp(
+        56_106,
+        p1_guid,
+        30_000,
+        0x10,
+        1,
+        Default::default(),
+        false,
+    )
+    .unwrap();
     let local_with_314 = SessionHubHostLikeCpp::core(&p2)
         .with_owned_player_like_cpp(|p| p.gameplay_state().active_local_flags)
         .unwrap();

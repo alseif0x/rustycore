@@ -314,7 +314,10 @@ fn make_session(
     );
     session.set_canonical_map_manager(Arc::clone(manager));
     session.set_player_registry(Arc::clone(registry));
-    session.set_group_registry(Arc::clone(group_registry), Arc::new(PendingInvites::default()));
+    session.set_group_registry(
+        Arc::clone(group_registry),
+        Arc::new(PendingInvites::default()),
+    );
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
         core.player_guid = Some(guid);
@@ -416,8 +419,14 @@ async fn df_get_system_info_party_flag_sends_live_lfg_party_info_and_is_silent_w
 
     let solo_guid = ObjectGuid::create_player(1, 129_101);
     let (h_solo, _r_solo, _c_solo) = register_player(&manager, &registry, solo_guid, "Solo", 80);
-    let (mut s_solo, srx_solo) =
-        make_session(solo_guid, h_solo, &manager, &registry, &group_registry, None);
+    let (mut s_solo, srx_solo) = make_session(
+        solo_guid,
+        h_solo,
+        &manager,
+        &registry,
+        &group_registry,
+        None,
+    );
     s_solo.set_map_store(Arc::clone(&map_store));
 
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
@@ -476,7 +485,10 @@ async fn df_get_system_info_party_flag_sends_live_lfg_party_info_and_is_silent_w
     );
     let mut pkt = WorldPacket::from_bytes(&raw[2..]);
     let player_count = pkt.read_uint32().unwrap();
-    assert_eq!(player_count, 2, "must list both other members and skip requester");
+    assert_eq!(
+        player_count, 2,
+        "must list both other members and skip requester"
+    );
 
     let mut seen = Vec::new();
     for _ in 0..player_count {
@@ -582,7 +594,10 @@ async fn df_set_roles_fans_out_role_chosen_before_role_check_update_and_join_res
     )
     .await;
 
-    assert_eq!(decode_role_chosen(&rx_leader.try_recv().unwrap()), (mate, 0, false));
+    assert_eq!(
+        decode_role_chosen(&rx_leader.try_recv().unwrap()),
+        (mate, 0, false)
+    );
     assert_eq!(
         decode_role_check_status(&rx_leader.try_recv().unwrap()),
         wow_world_instances::lfg_manager::LFG_ROLECHECK_NO_ROLE_LIKE_CPP
@@ -602,7 +617,10 @@ async fn df_set_roles_fans_out_role_chosen_before_role_check_update_and_join_res
         )
     );
 
-    assert_eq!(decode_role_chosen(&srx_mate.try_recv().unwrap()), (mate, 0, false));
+    assert_eq!(
+        decode_role_chosen(&srx_mate.try_recv().unwrap()),
+        (mate, 0, false)
+    );
     assert_eq!(
         decode_role_check_status(&srx_mate.try_recv().unwrap()),
         wow_world_instances::lfg_manager::LFG_ROLECHECK_NO_ROLE_LIKE_CPP
@@ -614,7 +632,10 @@ async fn df_set_roles_fans_out_role_chosen_before_role_check_update_and_join_res
             true,
         )
     );
-    assert!(srx_mate.try_recv().is_err(), "non-leader must NOT receive LfgJoinResult");
+    assert!(
+        srx_mate.try_recv().is_err(),
+        "non-leader must NOT receive LfgJoinResult"
+    );
 
     // 3. Re-start role check and accept -> `SMSG_ROLE_CHOSEN(mate, HEALER, true)` precedes `FINISHED`.
     dispatch_client_packet(
@@ -668,7 +689,14 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
     let g_rc = ObjectGuid::create_group(129_910);
 
     // 1. Role-check timeout (`LFG_TIME_ROLECHECK = 45s`, `LFGMgr.cpp:298-312`).
-    let _ = mgr.join_lfg(p1, Some(g_rc), &[p1, p2], LFG_ROLE_TANK_LIKE_CPP, vec![202], 1_000);
+    let _ = mgr.join_lfg(
+        p1,
+        Some(g_rc),
+        &[p1, p2],
+        LFG_ROLE_TANK_LIKE_CPP,
+        vec![202],
+        1_000,
+    );
     assert!(
         tick_lfg_timeouts_on_manager_like_cpp(
             &mut mgr,
@@ -695,19 +723,35 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
         .map(|d| d.packet_bytes.as_slice())
         .collect();
     assert_eq!(p1_pkts.len(), 2);
-    assert_eq!(decode_role_check_status(p1_pkts[0]), LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP);
+    assert_eq!(
+        decode_role_check_status(p1_pkts[0]),
+        LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP
+    );
     assert_eq!(
         decode_join_result_and_detail(p1_pkts[1]),
-        (LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP)
+        (
+            LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP,
+            LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP
+        )
     );
     assert_eq!(p2_pkts.len(), 1);
-    assert_eq!(decode_role_check_status(p2_pkts[0]), LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP);
+    assert_eq!(
+        decode_role_check_status(p2_pkts[0]),
+        LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP
+    );
     assert!(mgr.get_player_state(p1).is_none() && mgr.get_player_state(p2).is_none());
 
     // 2. Proposal timeout (`LFG_TIME_PROPOSAL = 45s`, `LFGMgr.cpp:319, 1160-1231`):
     //    Premade pair (p1, p2) + solo p3, p4, p5 -> p1, p3, p4 accept; p2 and p5 time out.
     let g_pair = ObjectGuid::create_group(129_911);
-    let _ = mgr.join_lfg(p1, Some(g_pair), &[p1, p2], LFG_ROLE_TANK_LIKE_CPP, vec![202], 2_000);
+    let _ = mgr.join_lfg(
+        p1,
+        Some(g_pair),
+        &[p1, p2],
+        LFG_ROLE_TANK_LIKE_CPP,
+        vec![202],
+        2_000,
+    );
     let _ = mgr.update_role_check_at_like_cpp(g_pair, p2, LFG_ROLE_HEALER_LIKE_CPP, 2_000);
     let _ = mgr.join_lfg(p3, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 2_000);
     let _ = mgr.join_lfg(p4, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 2_000);
@@ -744,8 +788,18 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
     for (guid, expected_reason, expected_party, expected_state) in [
         (p1, LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, true, None),
         (p2, LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP, true, None),
-        (p3, LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, false, Some(LfgStateLikeCpp::Queued)),
-        (p4, LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, false, Some(LfgStateLikeCpp::Queued)),
+        (
+            p3,
+            LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP,
+            false,
+            Some(LfgStateLikeCpp::Queued),
+        ),
+        (
+            p4,
+            LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP,
+            false,
+            Some(LfgStateLikeCpp::Queued),
+        ),
         (p5, LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP, false, None),
     ] {
         let pkts: Vec<&[u8]> = prop_expired
@@ -753,16 +807,17 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
             .filter(|d| d.recipient_guid == guid)
             .map(|d| d.packet_bytes.as_slice())
             .collect();
-        assert_eq!(pkts.len(), 2, "expected ProposalUpdate + UpdateStatus for {guid:?}");
+        assert_eq!(
+            pkts.len(),
+            2,
+            "expected ProposalUpdate + UpdateStatus for {guid:?}"
+        );
         assert_eq!(decode_proposal_state(pkts[0]), LFG_PROPOSAL_FAILED_LIKE_CPP);
         assert_eq!(
             decode_update_status_reason_and_party(pkts[1]),
             (expected_reason, expected_party)
         );
-        assert_eq!(
-            mgr.get_player_state(guid).map(|s| s.state),
-            expected_state
-        );
+        assert_eq!(mgr.get_player_state(guid).map(|s| s.state), expected_state);
     }
 
     // 3. Live map-tick hook wiring (`boss_encounter_post_lifecycle_hook_like_cpp`) delivers
@@ -777,21 +832,29 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
     {
         let mut guard = override_mgr.lock().unwrap();
         // Join at timestamp 10 (already far in the past -> expires on first tick!).
-        let _ = guard.join_lfg(p1, Some(g_rc), &[p1, p2], LFG_ROLE_TANK_LIKE_CPP, vec![202], 10);
+        let _ = guard.join_lfg(
+            p1,
+            Some(g_rc),
+            &[p1, p2],
+            LFG_ROLE_TANK_LIKE_CPP,
+            vec![202],
+            10,
+        );
     }
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
-        encounter_lock: None,
-        lfg: Some(BossEncounterLfgContextLikeCpp {
-            lfg_dungeon_store: Arc::clone(&lfg_store),
-            quest_store: Arc::new(QuestStore::default()),
-            quest_money_reward_store: None,
-            quest_xp_store: None,
-            max_player_level: 80,
-            lfg_manager_override: Some(Arc::clone(&override_mgr)),
-        }),
-        guild_registry: None,
-        arena_persistence: None,
-    });
+    let hook =
+        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
+            encounter_lock: None,
+            lfg: Some(BossEncounterLfgContextLikeCpp {
+                lfg_dungeon_store: Arc::clone(&lfg_store),
+                quest_store: Arc::new(QuestStore::default()),
+                quest_money_reward_store: None,
+                quest_xp_store: None,
+                max_player_level: 80,
+                lfg_manager_override: Some(Arc::clone(&override_mgr)),
+            }),
+            guild_registry: None,
+            arena_persistence: None,
+        });
     let mut dirty = Vec::new();
     let deliveries = hook(
         &CreatureTextCatalogsLikeCpp::default(),
@@ -803,6 +866,13 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
         None,
         &mut dirty,
     );
-    assert_eq!(deliveries.len(), 3, "expected 2 packets for leader + 1 for mate");
-    assert!(deliveries.iter().all(|d| d.realm), "LFG timeouts must use CONNECTION_TYPE_REALM");
+    assert_eq!(
+        deliveries.len(),
+        3,
+        "expected 2 packets for leader + 1 for mate"
+    );
+    assert!(
+        deliveries.iter().all(|d| d.realm),
+        "LFG timeouts must use CONNECTION_TYPE_REALM"
+    );
 }

@@ -461,9 +461,11 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
             });
             match admitted {
                 Some(_) => {
-                    outcome
-                        .spawned_guids_like_cpp
-                        .push((residence.map_id, residence.instance_id, guid));
+                    outcome.spawned_guids_like_cpp.push((
+                        residence.map_id,
+                        residence.instance_id,
+                        guid,
+                    ));
                     ReadyRespawnAdmissionLikeCpp::Admitted
                 }
                 None if store.lifecycle_with_canonical_like_cpp(|manager| {
@@ -688,14 +690,14 @@ impl AdmittedCanonicalCreatureLifecycleStoreLikeCpp<'_, '_> {
                         .pool_data_like_cpp()
                         .is_spawned_creature_like_cpp(spawn_id)
                         || map
-                        .typed_combat_unit_guids_like_cpp()
-                        .into_iter()
-                        .any(|other| {
-                            held(other)
-                                && map.get_typed_creature(other).is_some_and(|creature| {
-                                    creature.is_alive() && creature.spawn_id() == spawn_id
-                                })
-                        }))
+                            .typed_combat_unit_guids_like_cpp()
+                            .into_iter()
+                            .any(|other| {
+                                held(other)
+                                    && map.get_typed_creature(other).is_some_and(|creature| {
+                                        creature.is_alive() && creature.spawn_id() == spawn_id
+                                    })
+                            }))
             })
     }
 

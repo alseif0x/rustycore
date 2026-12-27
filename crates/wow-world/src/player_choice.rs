@@ -74,7 +74,9 @@ pub async fn handle_player_choice_response_for_session_like_cpp(
     };
 
     let xp_granted = if stage.xp_to_grant > 0 {
-        session.give_xp(stage.xp_to_grant, ObjectGuid::EMPTY, 0.0).await;
+        session
+            .give_xp(stage.xp_to_grant, ObjectGuid::EMPTY, 0.0)
+            .await;
         true
     } else {
         false

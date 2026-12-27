@@ -189,10 +189,18 @@ fn passenger_current_vehicle_on_map(
     passenger_guid: ObjectGuid,
 ) -> Option<(ObjectGuid, Option<i8>)> {
     if passenger_guid.is_player() {
-        let veh = &map.get_typed_player(passenger_guid)?.unit().subsystems().vehicle;
+        let veh = &map
+            .get_typed_player(passenger_guid)?
+            .unit()
+            .subsystems()
+            .vehicle;
         Some((veh.vehicle_guid?, veh.seat_id))
     } else if passenger_guid.is_creature_or_vehicle() {
-        let veh = &map.get_typed_creature(passenger_guid)?.unit().subsystems().vehicle;
+        let veh = &map
+            .get_typed_creature(passenger_guid)?
+            .unit()
+            .subsystems()
+            .vehicle;
         Some((veh.vehicle_guid?, veh.seat_id))
     } else if passenger_guid.is_pet() {
         let veh = &map
@@ -216,10 +224,14 @@ fn transfer_passenger_threat_to_vehicle_on_map_like_cpp(
 ) {
     let threatened_owners: Vec<ObjectGuid> = if passenger_guid.is_player() {
         map.get_typed_player(passenger_guid)
-            .map_or_else(Vec::new, |p| p.unit().subsystems().combat.threatened_by_me_owner_guids())
+            .map_or_else(Vec::new, |p| {
+                p.unit().subsystems().combat.threatened_by_me_owner_guids()
+            })
     } else if passenger_guid.is_creature_or_vehicle() {
         map.get_typed_creature(passenger_guid)
-            .map_or_else(Vec::new, |c| c.unit().subsystems().combat.threatened_by_me_owner_guids())
+            .map_or_else(Vec::new, |c| {
+                c.unit().subsystems().combat.threatened_by_me_owner_guids()
+            })
     } else {
         Vec::new()
     };
@@ -237,7 +249,11 @@ fn transfer_passenger_threat_to_vehicle_on_map_like_cpp(
                 true,
             );
             if let Some(owner) = map.get_typed_creature_mut(owner_guid) {
-                owner.unit_mut().subsystems_mut().combat.scale_threat(passenger_guid, 0.0);
+                owner
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .scale_threat(passenger_guid, 0.0);
             }
         }
     }
@@ -468,9 +484,14 @@ pub fn exit_vehicle_on_map_like_cpp(
             .get_typed_creature(vehicle_guid)
             .is_some_and(|c| c.unit().subsystems().control.charmer_guid == Some(passenger_guid));
         match info_and_addon {
-            Some((sid, info, addon, prior, base_ty)) => {
-                (Some(sid), Some(info), Some(addon), prior, Some(base_ty), charmed)
-            }
+            Some((sid, info, addon, prior, base_ty)) => (
+                Some(sid),
+                Some(info),
+                Some(addon),
+                prior,
+                Some(base_ty),
+                charmed,
+            ),
             None => (None, None, None, (false, false), None, charmed),
         }
     };
@@ -616,7 +637,16 @@ pub fn change_vehicle_seat_on_map_like_cpp(
     let (vehicle_guid, _) = passenger_current_vehicle_on_map(map, passenger_guid)?;
     let vehicle_pos = unit_position_on_map(map, vehicle_guid)?;
 
-    let (old_seat_id, old_info, new_seat_id, new_info, new_addon, prior_flags, vehicle_id, base_type_id) = {
+    let (
+        old_seat_id,
+        old_info,
+        new_seat_id,
+        new_info,
+        new_addon,
+        prior_flags,
+        vehicle_id,
+        base_type_id,
+    ) = {
         let kit = vehicle_kit_mut_on_map(map, vehicle_guid)?;
         let (cur_seat, cur_info) = kit.seat_id_and_info_for_passenger_like_cpp(passenger_guid)?;
         if !cur_info.can_switch_from_seat {
@@ -659,7 +689,8 @@ pub fn change_vehicle_seat_on_map_like_cpp(
 
     let mut outcome = CharmTransitionOutcomeLikeCpp::default();
     if old_info.can_control && !new_info.can_control {
-        if let Some(out) = remove_charmed_by_on_map_like_cpp(map, vehicle_guid, Some(passenger_guid))
+        if let Some(out) =
+            remove_charmed_by_on_map_like_cpp(map, vehicle_guid, Some(passenger_guid))
         {
             outcome.extend_from_like_cpp(out);
         }
@@ -773,8 +804,8 @@ pub fn eject_passenger_on_map_like_cpp(
         vehicle_kit_ref_on_map(map, charmed)?;
         charmed
     };
-    let (_, seat_info) =
-        vehicle_kit_ref_on_map(map, vehicle_guid)?.seat_id_and_info_for_passenger_like_cpp(passenger_guid)?;
+    let (_, seat_info) = vehicle_kit_ref_on_map(map, vehicle_guid)?
+        .seat_id_and_info_for_passenger_like_cpp(passenger_guid)?;
     if !seat_info.ejectable {
         return None;
     }
@@ -891,7 +922,8 @@ pub fn exit_vehicle_from_core_like_cpp(
             // C++ `VehicleHandler.cpp:184`: `if (itr->second.SeatInfo->CanEnterOrExit())`
             let allowed = passenger_current_vehicle_on_map(map, passenger_guid)
                 .and_then(|(vg, _)| {
-                    vehicle_kit_ref_on_map(map, vg)?.seat_info_for_passenger_like_cpp(passenger_guid)
+                    vehicle_kit_ref_on_map(map, vg)?
+                        .seat_info_for_passenger_like_cpp(passenger_guid)
                 })
                 .is_some_and(|info| info.can_enter_or_exit);
             if !allowed {

@@ -314,14 +314,15 @@ mod tests {
             callback: record_event_trigger_like_cpp,
         });
         let before = EVENT_TRIGGER_HITS.load(Ordering::SeqCst);
-        let hits = super::event::on_event_trigger_like_cpp(super::event::EventTriggerContextLikeCpp {
-            script_name: "event_test_p2_122",
-            event_id: 10286,
-            target_guid: None,
-            source_guid: Some(ObjectGuid::create_player(1, 55)),
-            map_id: 533,
-            instance_id: 7,
-        });
+        let hits =
+            super::event::on_event_trigger_like_cpp(super::event::EventTriggerContextLikeCpp {
+                script_name: "event_test_p2_122",
+                event_id: 10286,
+                target_guid: None,
+                source_guid: Some(ObjectGuid::create_player(1, 55)),
+                map_id: 533,
+                instance_id: 7,
+            });
         assert_eq!(hits, 1);
         assert_eq!(EVENT_TRIGGER_HITS.load(Ordering::SeqCst), before + 1);
 

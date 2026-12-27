@@ -634,7 +634,9 @@ impl Creature {
                         .push((slot, aura.spell_id, aura.spell_visual_id));
                 }
             }
-            let _ = self.unit.sync_visibility_detection_from_applied_auras_like_cpp();
+            let _ = self
+                .unit
+                .sync_visibility_detection_from_applied_auras_like_cpp();
         }
         true
     }

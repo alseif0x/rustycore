@@ -13,7 +13,11 @@ fn setup_map_with_creature_and_go() -> (MapManager, ObjectGuid, ObjectGuid) {
     let go_guid = ObjectGuid::create_gameobject_like_cpp(1, 0, 2001, 601);
 
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
     creature.unit_mut().world_mut().object_mut().set_entry(1001);
     creature.unit_mut().world_mut().set_map(0, 0).expect("map");
     creature
@@ -27,8 +31,7 @@ fn setup_map_with_creature_and_go() -> (MapManager, ObjectGuid, ObjectGuid) {
     go.world_mut().object_mut().create(go_guid);
     go.world_mut().object_mut().set_entry(2001);
     go.world_mut().set_map(0, 0).expect("map");
-    go.world_mut()
-        .relocate(Position::new(12.0, 20.0, 5.0, 0.0));
+    go.world_mut().relocate(Position::new(12.0, 20.0, 5.0, 0.0));
     go.set_go_state(GoState::Ready);
     go.set_loot_state(LootState::Ready, None);
 
@@ -41,9 +44,7 @@ fn setup_map_with_creature_and_go() -> (MapManager, ObjectGuid, ObjectGuid) {
         .expect("add creature");
     entry
         .map_mut()
-        .add_map_object_record_to_map_like_cpp(
-            MapObjectRecord::new_game_object(go).expect("go"),
-        )
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).expect("go"))
         .expect("add go");
     (manager, creature_guid, go_guid)
 }
@@ -67,7 +68,9 @@ fn activate_reset_and_summon_go_mutate_canonical_map_like_cpp() {
             0,
             0,
             creature_guid,
-            SmartActionOutput::ActivateGObject { target: target.clone() },
+            SmartActionOutput::ActivateGObject {
+                target: target.clone()
+            },
             &[],
             300.0,
             &mut Vec::new(),
@@ -154,7 +157,11 @@ fn set_inst_data_teleport_offer_quest_and_remove_item_execute_cleanly() {
     let player_guid = ObjectGuid::create_player(1, 777);
     let item_guid = ObjectGuid::create_item(1, 9001);
     let mut player = Player::new(None, false);
-    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(player_guid);
     player.unit_mut().world_mut().set_map(0, 0).expect("map");
     player
         .unit_mut()
@@ -182,9 +189,7 @@ fn set_inst_data_teleport_offer_quest_and_remove_item_execute_cleanly() {
         .find_map_mut(0, 0)
         .expect("map")
         .map_mut()
-        .add_map_object_record_to_map_like_cpp(
-            MapObjectRecord::new_player(player).expect("player"),
-        )
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).expect("player"))
         .expect("add player");
 
     let invoker_target = SmartTargetSpec {
@@ -343,19 +348,42 @@ fn go_set_loot_state_and_go_state_mutate_canonical_map_like_cpp() {
         (1, LootState::Ready),
     ] {
         let _ = execute_go_and_player_smart_action_like_cpp(
-            &mut manager, 0, 0, creature_guid,
-            SmartActionOutput::GoSetLootState { state: raw, target: target.clone() },
-            &[], 300.0, &mut Vec::new(), &mut summary,
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::GoSetLootState {
+                state: raw,
+                target: target.clone(),
+            },
+            &[],
+            300.0,
+            &mut Vec::new(),
+            &mut summary,
         );
-        let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
+        let go = manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap();
         assert_eq!(go.loot_state(), expected);
     }
     // Invalid loot state is ignored without mutating.
     let before = summary.state_mutations;
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::GoSetLootState { state: 99, target: target.clone() },
-        &[], 300.0, &mut Vec::new(), &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::GoSetLootState {
+            state: 99,
+            target: target.clone(),
+        },
+        &[],
+        300.0,
+        &mut Vec::new(),
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, before);
 
@@ -365,19 +393,39 @@ fn go_set_loot_state_and_go_state_mutate_canonical_map_like_cpp() {
         (1, GoState::Ready),
     ] {
         let _ = execute_go_and_player_smart_action_like_cpp(
-            &mut manager, 0, 0, creature_guid,
-            SmartActionOutput::GoSetGoState { state: raw, target: target.clone() },
-            &[], 300.0, &mut Vec::new(), &mut summary,
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::GoSetGoState {
+                state: raw,
+                target: target.clone(),
+            },
+            &[],
+            300.0,
+            &mut Vec::new(),
+            &mut summary,
         );
-        let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
+        let go = manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap();
         assert_eq!(go.data().state, expected as i8);
     }
     // Invalid GO state is ignored without mutating.
     let before = summary.state_mutations;
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
         SmartActionOutput::GoSetGoState { state: 99, target },
-        &[], 300.0, &mut Vec::new(), &mut summary,
+        &[],
+        300.0,
+        &mut Vec::new(),
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, before);
 }
@@ -412,9 +460,18 @@ fn p2_77_six_actions_mutate_temp_go_speed_phase_weather_and_emit_safe_packets() 
         .set_spawned_by_default(true);
     let m0 = summary.state_mutations;
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::EnableTempGObj { duration: 45, target: go_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::EnableTempGObj {
+            duration: 45,
+            target: go_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, m0);
 
@@ -426,87 +483,234 @@ fn p2_77_six_actions_mutate_temp_go_speed_phase_weather_and_emit_safe_packets() 
         .unwrap()
         .set_spawned_by_default(false);
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::EnableTempGObj { duration: 45, target: go_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::EnableTempGObj {
+            duration: 45,
+            target: go_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, m0 + 1);
     {
-        let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
+        let go = manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap();
         assert_eq!(go.respawn_delay_time(), 45);
         assert!(go.respawn_time() > 0);
     }
 
     // 2. SetMovementSpeed divides by BASE_MOVE_SPEED[idx] and clamps at 0.01 (`Unit.cpp:8455`).
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetMovementSpeed { move_type: 1, speed: BASE_MOVE_SPEED[1] * 2.0, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::SetMovementSpeed {
+            move_type: 1,
+            speed: BASE_MOVE_SPEED[1] * 2.0,
+            target: self_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
     let rate = manager
-        .find_map(0, 0).unwrap().map()
-        .get_typed_creature(creature_guid).unwrap()
-        .unit().speed_rate_at_like_cpp(1).unwrap();
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(creature_guid)
+        .unwrap()
+        .unit()
+        .speed_rate_at_like_cpp(1)
+        .unwrap();
     assert!((rate - 2.0).abs() < 1e-4, "rate={rate}");
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetMovementSpeed { move_type: 1, speed: 0.0, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::SetMovementSpeed {
+            move_type: 1,
+            speed: 0.0,
+            target: self_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
     let min_rate = manager
-        .find_map(0, 0).unwrap().map()
-        .get_typed_creature(creature_guid).unwrap()
-        .unit().speed_rate_at_like_cpp(1).unwrap();
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(creature_guid)
+        .unwrap()
+        .unit()
+        .speed_rate_at_like_cpp(1)
+        .unwrap();
     assert!((min_rate - 0.01).abs() < 1e-4, "min_rate={min_rate}");
 
     // 3. SetIngamePhaseId adds/removes phase on creature and gameobject.
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetIngamePhaseId { phase_id: 170, apply: true, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::SetIngamePhaseId {
+            phase_id: 170,
+            apply: true,
+            target: self_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
-    assert!(manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().unit().world().phase_shift().has_phase_like_cpp(170));
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .phase_shift()
+            .has_phase_like_cpp(170)
+    );
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetIngamePhaseId { phase_id: 170, apply: false, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::SetIngamePhaseId {
+            phase_id: 170,
+            apply: false,
+            target: self_target.clone(),
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
-    assert!(!manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().unit().world().phase_shift().has_phase_like_cpp(170));
+    assert!(
+        !manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .phase_shift()
+            .has_phase_like_cpp(170)
+    );
     let _ = execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetIngamePhaseId { phase_id: 171, apply: true, target: go_target },
-        &[], 300.0, &mut deliveries, &mut summary,
+        &mut manager,
+        0,
+        0,
+        creature_guid,
+        SmartActionOutput::SetIngamePhaseId {
+            phase_id: 171,
+            apply: true,
+            target: go_target,
+        },
+        &[],
+        300.0,
+        &mut deliveries,
+        &mut summary,
     );
-    assert!(manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().world().phase_shift().has_phase_like_cpp(171));
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap()
+            .world()
+            .phase_shift()
+            .has_phase_like_cpp(171)
+    );
 
     // 4. OverrideWeather records zone weather on Map; PlayMovie & PlaySpellVisualKit consume cleanly.
     let m_w = summary.state_mutations;
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::OverrideWeather { zone_id: 12, weather_id: 3, intensity: 1.0 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::OverrideWeather {
+                zone_id: 12,
+                weather_id: 3,
+                intensity: 1.0
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(summary.state_mutations, m_w + 1);
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::PlayMovie { movie_id: 14, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::PlaySpellVisualKit { kit_id: 1234, kit_type: 0, duration: 0, target: self_target },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::PlayMovie {
+                movie_id: 14,
+                target: self_target.clone()
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::PlaySpellVisualKit {
+                kit_id: 1234,
+                kit_type: 0,
+                duration: 0,
+                target: self_target
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert!(deliveries.is_empty());
 }
 
 #[test]
 fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_target() {
-    use wow_ai::{SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType};
-    use wow_map::RespawnInfoLikeCpp;
     use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
     use crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp;
     use crate::smart_script_world_actions::execute_world_smart_action_like_cpp;
+    use wow_ai::{
+        SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType,
+    };
+    use wow_map::RespawnInfoLikeCpp;
 
     let (mut manager, creature_guid, go_guid) = setup_map_with_creature_and_go();
     let other_guid = ObjectGuid::create_creature_like_cpp(1, 0, 1002, 502);
@@ -514,7 +718,10 @@ fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_
     other.unit_mut().world_mut().object_mut().create(other_guid);
     other.unit_mut().world_mut().object_mut().set_entry(1002);
     other.unit_mut().world_mut().set_map(0, 0).unwrap();
-    other.unit_mut().world_mut().relocate(Position::new(12.0, 20.0, 5.0, 0.0));
+    other
+        .unit_mut()
+        .world_mut()
+        .relocate(Position::new(12.0, 20.0, 5.0, 0.0));
     other.unit_mut().set_max_health(500);
     other.unit_mut().set_health(500);
     manager
@@ -545,101 +752,294 @@ fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_
     };
 
     // 1. SetInstData64 emits guid when targets exist and skips when empty.
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetInstData64 { field: 7, target: empty_invoker },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SetInstData64 {
+                field: 7,
+                target: empty_invoker
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert!(summary.instance_data_events.is_empty());
 
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetInstData64 { field: 7, target: go_target },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SetInstData64 {
+                field: 7,
+                target: go_target
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(summary.instance_data_events.len(), 1);
     assert_eq!(summary.instance_data_events[0].field, 7);
     assert_eq!(summary.instance_data_events[0].guid, Some(go_guid));
     assert!(!summary.instance_data_events[0].is_boss_state);
 
     // 2. SetHealthRegen toggles Creature::regenerate_health.
-    assert!(manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().regenerate_health());
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetHealthRegen { enabled: false, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
-    assert!(!manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().regenerate_health());
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::SetHealthRegen { enabled: true, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
-    assert!(manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().regenerate_health());
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .regenerate_health()
+    );
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SetHealthRegen {
+                enabled: false,
+                target: self_target.clone()
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert!(
+        !manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .regenerate_health()
+    );
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SetHealthRegen {
+                enabled: true,
+                target: self_target.clone()
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .regenerate_health()
+    );
 
     // 3. RespawnBySpawnId pulls future respawn forward and ignores already-due/missing/invalid.
     let now = unix_now();
-    manager.find_map_mut(0, 0).unwrap().map_mut().add_respawn_info_like_cpp(RespawnInfoLikeCpp {
-        object_type: SpawnObjectType::Creature,
-        spawn_id: 9001,
-        entry: 1001,
-        respawn_time: now + 600,
-        grid_id: 0,
-    });
+    manager
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .add_respawn_info_like_cpp(RespawnInfoLikeCpp {
+            object_type: SpawnObjectType::Creature,
+            spawn_id: 9001,
+            entry: 1001,
+            respawn_time: now + 600,
+            grid_id: 0,
+        });
     let m_r = summary.state_mutations;
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::RespawnBySpawnId { spawn_type: 99, spawn_id: 9001 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::RespawnBySpawnId {
+                spawn_type: 99,
+                spawn_id: 9001
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(summary.state_mutations, m_r);
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::RespawnBySpawnId { spawn_type: 0, spawn_id: 9001 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::RespawnBySpawnId {
+                spawn_type: 0,
+                spawn_id: 9001
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(summary.state_mutations, m_r + 1);
-    assert!(manager.find_map(0, 0).unwrap().map().get_respawn_time_like_cpp(SpawnObjectType::Creature, 9001) <= unix_now());
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::RespawnBySpawnId { spawn_type: 0, spawn_id: 9001 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_respawn_time_like_cpp(SpawnObjectType::Creature, 9001)
+            <= unix_now()
+    );
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::RespawnBySpawnId {
+                spawn_type: 0,
+                spawn_id: 9001
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(summary.state_mutations, m_r + 1);
 
     // 4. OverrideLight inserts, replaces per area_light_id, and clears on override_light_id == 0.
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 44, transition_ms: 1000 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::OverrideLight {
+                zone_id: 12,
+                area_light_id: 3,
+                override_light_id: 44,
+                transition_ms: 1000
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().represented_zone_dynamic_info_like_cpp(12).unwrap().light_overrides.len(),
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .represented_zone_dynamic_info_like_cpp(12)
+            .unwrap()
+            .light_overrides
+            .len(),
         1
     );
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 55, transition_ms: 2000 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
-    let overrides = &manager.find_map(0, 0).unwrap().map().represented_zone_dynamic_info_like_cpp(12).unwrap().light_overrides;
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::OverrideLight {
+                zone_id: 12,
+                area_light_id: 3,
+                override_light_id: 55,
+                transition_ms: 2000
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    let overrides = &manager
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .represented_zone_dynamic_info_like_cpp(12)
+        .unwrap()
+        .light_overrides;
     assert_eq!(overrides.len(), 1);
     assert_eq!(overrides[0].override_light_id, 55);
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 0, transition_ms: 500 },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
     assert!(
-        manager.find_map(0, 0).unwrap().map().represented_zone_dynamic_info_like_cpp(12).unwrap().light_overrides.is_empty()
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::OverrideLight {
+                zone_id: 12,
+                area_light_id: 3,
+                override_light_id: 0,
+                transition_ms: 500
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert!(
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .represented_zone_dynamic_info_like_cpp(12)
+            .unwrap()
+            .light_overrides
+            .is_empty()
     );
 
     // 5. PlayCinematic consumes cleanly (0 and non-zero).
-    assert!(execute_go_and_player_smart_action_like_cpp(
-        &mut manager, 0, 0, creature_guid,
-        SmartActionOutput::PlayCinematic { cinematic_id: 444, target: self_target.clone() },
-        &[], 300.0, &mut deliveries, &mut summary,
-    ).is_none());
+    assert!(
+        execute_go_and_player_smart_action_like_cpp(
+            &mut manager,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::PlayCinematic {
+                cinematic_id: 444,
+                target: self_target.clone()
+            },
+            &[],
+            300.0,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
 
     // 6. SendTargetToTarget copies source stored target list to target creature runtime and ignores missing id.
     let dummy_row = |entry: i64| SmartScriptHolder {
@@ -665,27 +1065,67 @@ fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_
     };
     let store = SmartScriptStore::from_rows(vec![dummy_row(1001), dummy_row(1002)]);
     let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
-    state.ensure_runtime((0, 0, creature_guid), 1001, 501, &store).unwrap().0.set_stored_targets(4, vec![player_guid]);
-    state.ensure_runtime((0, 0, other_guid), 1002, 502, &store).unwrap();
+    state
+        .ensure_runtime((0, 0, creature_guid), 1001, 501, &store)
+        .unwrap()
+        .0
+        .set_stored_targets(4, vec![player_guid]);
+    state
+        .ensure_runtime((0, 0, other_guid), 1002, 502, &store)
+        .unwrap();
     let other_target = SmartTargetSpec {
         target_type: SmartTargetType::Stored,
         stored: vec![other_guid],
         ..self_target
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default();
-    assert!(execute_world_smart_action_like_cpp(
-        &mut manager, &mut state, 0, 0, creature_guid,
-        SmartActionOutput::SendTargetToTarget { id: 9, target: other_target.clone() },
-        &catalogs, &[], None, &mut deliveries, &mut summary,
-    ).is_none());
-    assert_eq!(state.get(0, 0, other_guid).unwrap().stored_targets_opt(9), None);
+    assert!(
+        execute_world_smart_action_like_cpp(
+            &mut manager,
+            &mut state,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SendTargetToTarget {
+                id: 9,
+                target: other_target.clone()
+            },
+            &catalogs,
+            &[],
+            None,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert_eq!(
+        state.get(0, 0, other_guid).unwrap().stored_targets_opt(9),
+        None
+    );
 
-    assert!(execute_world_smart_action_like_cpp(
-        &mut manager, &mut state, 0, 0, creature_guid,
-        SmartActionOutput::SendTargetToTarget { id: 4, target: other_target },
-        &catalogs, &[], None, &mut deliveries, &mut summary,
-    ).is_none());
-    assert_eq!(state.get(0, 0, other_guid).unwrap().stored_targets(4), &[player_guid]);
+    assert!(
+        execute_world_smart_action_like_cpp(
+            &mut manager,
+            &mut state,
+            0,
+            0,
+            creature_guid,
+            SmartActionOutput::SendTargetToTarget {
+                id: 4,
+                target: other_target
+            },
+            &catalogs,
+            &[],
+            None,
+            &mut deliveries,
+            &mut summary,
+        )
+        .is_none()
+    );
+    assert_eq!(
+        state.get(0, 0, other_guid).unwrap().stored_targets(4),
+        &[player_guid]
+    );
 }
 
 #[test]
@@ -703,7 +1143,9 @@ fn p2_93_set_inst_data64_resolves_creature_search_targets_and_excludes_self() {
         c.unit_mut().world_mut().object_mut().create(guid);
         c.unit_mut().world_mut().object_mut().set_entry(entry);
         c.unit_mut().world_mut().set_map(533, 12).unwrap();
-        c.unit_mut().world_mut().relocate(Position::new(x, 0.0, 0.0, 0.0));
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(x, 0.0, 0.0, 0.0));
         c.set_spawn_id(spawn_id);
         c.unit_mut().set_max_health(100);
         c.unit_mut().set_health(if alive { 100 } else { 0 });
@@ -718,7 +1160,9 @@ fn p2_93_set_inst_data64_resolves_creature_search_targets_and_excludes_self() {
             mk(near_dead, 9301, 4, 2.0, false),
             mk(by_spawn, 9302, 77, 15.0, true),
         ] {
-            map.map_mut().add_map_object_record_to_map_like_cpp(rec).unwrap();
+            map.map_mut()
+                .add_map_object_record_to_map_like_cpp(rec)
+                .unwrap();
         }
     }
     let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
@@ -726,8 +1170,11 @@ fn p2_93_set_inst_data64_resolves_creature_search_targets_and_excludes_self() {
     let mut deliveries = Vec::new();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
     let spec = |tt, params| SmartTargetSpec {
-        target_type: tt, params, position: Position::new(0.0, 0.0, 0.0, 0.0),
-        invoker: None, stored: Vec::new(),
+        target_type: tt,
+        params,
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: Vec::new(),
     };
     for (field, target) in [
         (1, spec(SmartTargetType::ClosestCreature, [9301, 0, 0, 0])), // dist 0 -> 100, alive -> near_alive
@@ -738,13 +1185,24 @@ fn p2_93_set_inst_data64_resolves_creature_search_targets_and_excludes_self() {
         (6, spec(SmartTargetType::CreatureGuid, [77, 9999, 0, 0])), // wrong entry -> skipped
     ] {
         let _ = execute_world_smart_action_like_cpp(
-            &mut manager, &mut state, 533, 12, src,
+            &mut manager,
+            &mut state,
+            533,
+            12,
+            src,
             SmartActionOutput::SetInstData64 { field, target },
-            &catalogs, &[], None, &mut deliveries, &mut summary,
+            &catalogs,
+            &[],
+            None,
+            &mut deliveries,
+            &mut summary,
         );
     }
-    let recorded: Vec<(u32, Option<ObjectGuid>)> =
-        summary.instance_data_events.iter().map(|e| (e.field, e.guid)).collect();
+    let recorded: Vec<(u32, Option<ObjectGuid>)> = summary
+        .instance_data_events
+        .iter()
+        .map(|e| (e.field, e.guid))
+        .collect();
     assert_eq!(
         recorded,
         vec![

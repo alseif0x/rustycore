@@ -119,7 +119,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
 }
 
 /// Builds a dungeon-finder handler context from a host's hub.
-pub trait DungeonFindingHandlerHostLikeCpp<C>: wow_world_entities::PlayerTeleportHostLikeCpp {
+pub trait DungeonFindingHandlerHostLikeCpp<C>:
+    wow_world_entities::PlayerTeleportHostLikeCpp
+{
     fn dungeon_finding_handler_cx_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
@@ -357,7 +359,11 @@ fn handle_lfg_list_leave_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send
     })
 }
 
-fn handle_lfg_list_apply_to_group_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+fn handle_lfg_list_apply_to_group_thunk<
+    'a,
+    S: DungeonFindingHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
     session: &'a mut S,
     catalogs: &'a C,
     pkt: WorldPacket,

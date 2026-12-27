@@ -427,7 +427,10 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                         realm: false,
                     });
                 }
-                dirty_maps.extend(out.visibility_refresh_map.filter(|v| !dirty_maps.contains(v)));
+                dirty_maps.extend(
+                    out.visibility_refresh_map
+                        .filter(|v| !dirty_maps.contains(v)),
+                );
             }
         }
     }
@@ -827,7 +830,8 @@ fn try_execute_live_pet_autocast_like_cpp(
         target_guid: effective_target,
         cast_id,
         spell_id: selected_spell_id,
-        hit_result: wow_world_entities::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp::Hit,
+        hit_result:
+            wow_world_entities::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp::Hit,
         damage_applied,
         damage_raw: damage_amt,
         damage_overkill: damage_amt.saturating_sub(damage_applied),

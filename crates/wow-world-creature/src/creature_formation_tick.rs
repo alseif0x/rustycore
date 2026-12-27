@@ -122,7 +122,8 @@ pub fn tick_creature_formations_on_maps_like_cpp(
                 continue;
             };
             let map = managed.map_mut();
-            let assisted = map.propagate_formation_aggro_like_cpp(cmd.attacker_guid, cmd.victim_guid);
+            let assisted =
+                map.propagate_formation_aggro_like_cpp(cmd.attacker_guid, cmd.victim_guid);
             for companion_guid in assisted {
                 if let Some(c) = map.get_typed_creature(companion_guid) {
                     packets.push(QueuedFormationPacketLikeCpp {
@@ -160,7 +161,10 @@ pub fn tick_creature_formations_on_maps_like_cpp(
             let map = managed.map_mut();
             let leader_spawn_id = map
                 .get_typed_creature(guid)
-                .and_then(|c| c.formation_info_like_cpp().map(|info| (c.spawn_id(), info.leader_spawn_id)))
+                .and_then(|c| {
+                    c.formation_info_like_cpp()
+                        .map(|info| (c.spawn_id(), info.leader_spawn_id))
+                })
                 .filter(|&(spawn_id, leader_spawn_id)| spawn_id != 0 && spawn_id == leader_spawn_id)
                 .map(|(_, leader_spawn_id)| leader_spawn_id);
             let Some(leader_spawn_id) = leader_spawn_id else {
@@ -194,7 +198,8 @@ pub fn tick_creature_formations_on_maps_like_cpp(
                 let map = managed.map_mut();
                 let leader_spawn_ids = map.creature_group_leader_spawn_ids_like_cpp();
                 for leader_spawn_id in leader_spawn_ids {
-                    let Some(leader_guid) = map.creature_group_leader_guid_like_cpp(leader_spawn_id)
+                    let Some(leader_guid) =
+                        map.creature_group_leader_guid_like_cpp(leader_spawn_id)
                     else {
                         continue;
                     };
@@ -352,18 +357,19 @@ fn step_formation_follower_on_map_like_cpp(
         }
         FormationMovementAction::StopMoving => {
             let mut view = CreatureMovementLikeCpp::canonical_like_cpp(member);
-            view.stop_move_spline_like_cpp().map(|stop| QueuedFormationPacketLikeCpp {
-                map_id,
-                instance_id,
-                source_position: stop.position,
-                visibility_range,
-                bytes: MonsterMoveStop {
-                    mover_guid: member_guid,
-                    current_pos: stop.position,
-                    spline_id: stop.spline_id,
-                }
-                .to_bytes(),
-            })
+            view.stop_move_spline_like_cpp()
+                .map(|stop| QueuedFormationPacketLikeCpp {
+                    map_id,
+                    instance_id,
+                    source_position: stop.position,
+                    visibility_range,
+                    bytes: MonsterMoveStop {
+                        mover_guid: member_guid,
+                        current_pos: stop.position,
+                        spline_id: stop.spline_id,
+                    }
+                    .to_bytes(),
+                })
         }
         FormationMovementAction::Arrived(arrival) => {
             if arrival.clear_formation_move {
@@ -378,15 +384,16 @@ fn step_formation_follower_on_map_like_cpp(
             None
         }
         FormationMovementAction::Launch(plan) => {
-            member.unit_mut().add_unit_state(
-                UNIT_STATE_FOLLOW_FORMATION_LIKE_CPP | plan.add_unit_state,
-            );
+            member
+                .unit_mut()
+                .add_unit_state(UNIT_STATE_FOLLOW_FORMATION_LIKE_CPP | plan.add_unit_state);
             let mut view = CreatureMovementLikeCpp::canonical_like_cpp(member);
             let spline_id = view.spline_id().saturating_add(1);
             let mut init = MoveSplineInit::new(spline_id);
             init.move_to(plan.destination);
             init.set_velocity(plan.velocity.max(0.5));
-            let (from, move_spline) = view.launch_move_spline_init_like_cpp(&mut init, plan.destination)?;
+            let (from, move_spline) =
+                view.launch_move_spline_init_like_cpp(&mut init, plan.destination)?;
             let packet_spline = MovementMonsterSpline::from_move_spline(&move_spline);
             let bytes = MonsterMove {
                 mover_guid: member_guid,
@@ -422,7 +429,9 @@ fn build_formation_snapshot_like_cpp(
         owner_has_formation_move: member
             .unit()
             .has_unit_state(UNIT_STATE_FOLLOW_FORMATION_MOVE_LIKE_CPP),
-        movement_prevented_by_casting: member.unit().has_unit_state(wow_constants::UnitState::CASTING.bits()),
+        movement_prevented_by_casting: member
+            .unit()
+            .has_unit_state(wow_constants::UnitState::CASTING.bits()),
         target_exists: leader.alive,
         target_position: leader.position,
         target_orientation: leader.orientation,

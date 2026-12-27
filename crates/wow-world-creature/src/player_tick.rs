@@ -615,7 +615,8 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             outcome.commands.push(command);
             return;
         };
-        let is_duel_opponent = victim.is_dueling_opponent_in_progress_like_cpp(attacker.player_guid);
+        let is_duel_opponent =
+            victim.is_dueling_opponent_in_progress_like_cpp(attacker.player_guid);
         let _ = crate::melee_parry_haste::apply_player_parry_haste_for_swings_like_cpp(
             victim, &damages,
         );
@@ -673,13 +674,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     // grant Rage for direct main-hand/off-hand melee weapon swings on Rage attackers (`POWER_RAGE`),
     // scaled by `SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT` (`213`), `RATE_POWER_RAGE_INCOME`, and
     // `Unit::ModifyPower`'s `SPELL_AURA_MOD_POWER_GAIN_PCT` (`329`).
-    reward_attacker_melee_rage_like_cpp(
-        map,
-        attacker.player_guid,
-        victim_guid,
-        &damages,
-        config,
-    );
+    reward_attacker_melee_rage_like_cpp(map, attacker.player_guid, victim_guid, &damages, config);
     let mut attacker_pending_death = None;
     for landed in &command.swings {
         if landed.damage == 0 {
@@ -764,9 +759,10 @@ fn reward_attacker_melee_rage_like_cpp(
         let final_gain = ((raw_gain as f32) * power_gain_mult).max(0.0) as i32;
         if final_gain > 0 {
             let cur = attacker.unit().get_power(wow_constants::PowerType::Rage);
-            attacker
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Rage, cur.saturating_add(final_gain));
+            attacker.unit_mut().set_power(
+                wow_constants::PowerType::Rage,
+                cur.saturating_add(final_gain),
+            );
         }
     }
 }

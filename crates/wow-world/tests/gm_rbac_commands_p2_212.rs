@@ -51,7 +51,11 @@ fn build_chat_say_packet(text: &str) -> WorldPacket {
     pkt
 }
 
-async fn send_say(session: &mut WorldSession, catalogs: &SessionHandlerCatalogsLikeCpp, text: &str) {
+async fn send_say(
+    session: &mut WorldSession,
+    catalogs: &SessionHandlerCatalogsLikeCpp,
+    text: &str,
+) {
     let say_entry = registered_handler_entries_like_cpp()
         .find(|e| e.opcode == ClientOpcodes::ChatMessageSay)
         .expect("ChatMessageSay registered");
@@ -152,10 +156,12 @@ fn spawn_test_session(
     session.set_canonical_map_manager(Arc::clone(canonical));
     session.set_player_registry(Arc::clone(registry));
     session.set_map_store(build_test_map_store());
-    let spell_store = Arc::new(wow_world_test_support::spell_catalog::canonical_spell_store([
-        (SPELL_GM_TEST_FIREBALL as u32, 0u8),
-        (SPELL_GM_TEST_BUFF as u32, 0u8),
-    ]));
+    let spell_store = Arc::new(
+        wow_world_test_support::spell_catalog::canonical_spell_store([
+            (SPELL_GM_TEST_FIREBALL as u32, 0u8),
+            (SPELL_GM_TEST_BUFF as u32, 0u8),
+        ]),
+    );
     session.set_spell_store(spell_store);
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
@@ -179,8 +185,9 @@ fn spawn_test_session(
     let cat = wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut session);
     cat.spell_catalogs.serverside_spell_store =
         Some(Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()));
-    cat.spell_catalogs
-        .set_spell_class_options_store(Arc::new(wow_data::SpellClassOptionsStore::from_entries([])));
+    cat.spell_catalogs.set_spell_class_options_store(Arc::new(
+        wow_data::SpellClassOptionsStore::from_entries([]),
+    ));
 
     registry.register_or_replace(
         guid,
@@ -289,7 +296,9 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     send_say(&mut player, &catalogs, ".tele Goldshire").await;
     let player_pkts = drain_packets(&player_inst_rx);
     assert!(
-        player_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::Chat)),
+        player_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::Chat)),
         "non-GM unauthorized command should fall through as normal Say chat"
     );
     let player_pos = player
@@ -545,7 +554,11 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     {
         let mut mgr = canonical.lock().unwrap();
         let mut creature = Creature::new(false);
-        creature.unit_mut().world_mut().object_mut().create(npc_guid);
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(npc_guid);
         creature.unit_mut().world_mut().object_mut().set_entry(299);
         creature.set_spawn_id(99_212);
         creature.unit_mut().set_level(5);

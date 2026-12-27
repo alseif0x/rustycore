@@ -172,7 +172,10 @@ pub fn melee_damage_taken_flat_pct_like_cpp(
         });
     pct *= multiplier(SPELL_AURA_MOD_MELEE_DAMAGE_FROM_CASTER, Some(attacker_guid));
     // C++ `Unit::MeleeDamageBonusTaken` (`Unit.cpp:7741-7742`): Rogue Cheat Death (`45182`).
-    if let Some(cheat_death) = victim_effects.iter().find(|effect| effect.spell_id == 45182) {
+    if let Some(cheat_death) = victim_effects
+        .iter()
+        .find(|effect| effect.spell_id == 45182)
+    {
         pct *= (1.0 + cheat_death.amount as f32 / 100.0).max(0.0);
     }
     pct *= multiplier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, None);
@@ -384,9 +387,7 @@ pub fn represented_melee_absorb_with_scripts_like_cpp(
     RepresentedMeleeAbsorbLikeCpp,
     Vec<crate::spell_scripts::ScriptActionLikeCpp>,
 ) {
-    use crate::spell_scripts::{
-        AuraHookKindLikeCpp as Hk, run_snapshot_aura_absorb_hook_like_cpp,
-    };
+    use crate::spell_scripts::{AuraHookKindLikeCpp as Hk, run_snapshot_aura_absorb_hook_like_cpp};
 
     if script_store.is_none() || damage == 0 || shields.is_empty() {
         return (

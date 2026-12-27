@@ -361,24 +361,28 @@ impl GuildAchievementStateLikeCpp {
             .completed
             .iter()
             .filter(|(_, data)| !dirty_only || data.changed)
-            .map(|(&achievement_id, data)| GuildAchievementPersistRowLikeCpp {
-                achievement_id,
-                date: data.date,
-                guids_csv: format_guild_achievement_guids_csv_like_cpp(
-                    &data.completing_player_guids,
-                ),
-            })
+            .map(
+                |(&achievement_id, data)| GuildAchievementPersistRowLikeCpp {
+                    achievement_id,
+                    date: data.date,
+                    guids_csv: format_guild_achievement_guids_csv_like_cpp(
+                        &data.completing_player_guids,
+                    ),
+                },
+            )
             .collect();
         let progress = self
             .progress
             .iter()
             .filter(|(_, entry)| !dirty_only || entry.changed)
-            .map(|(&criteria_id, entry)| GuildCriteriaProgressPersistRowLikeCpp {
-                criteria_id,
-                counter: entry.counter,
-                date: entry.date,
-                completed_guid_low: entry.completed_guid_low,
-            })
+            .map(
+                |(&criteria_id, entry)| GuildCriteriaProgressPersistRowLikeCpp {
+                    criteria_id,
+                    counter: entry.counter,
+                    date: entry.date,
+                    completed_guid_low: entry.completed_guid_low,
+                },
+            )
             .collect();
         (earned, progress)
     }
@@ -476,10 +480,8 @@ mod tests {
         fn load_guild_criteria_progress_like_cpp(
             &self,
             _guild_id: u64,
-        ) -> PersistenceFutureLikeCpp<
-            '_,
-            Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>,
-        > {
+        ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>>
+        {
             let rows = self.progress.lock().unwrap().clone();
             Box::pin(async move { Ok(rows) })
         }
@@ -623,7 +625,11 @@ mod tests {
                 .members
                 .is_empty()
         );
-        assert!(state.build_guild_achievement_members_packet_like_cpp(9999).is_none());
+        assert!(
+            state
+                .build_guild_achievement_members_packet_like_cpp(9999)
+                .is_none()
+        );
 
         let all_pkt = state.build_all_guild_achievements_packet_like_cpp(0);
         assert_eq!(all_pkt.earned.len(), 2);
@@ -632,7 +638,10 @@ mod tests {
         let upd_pkt = state.build_guild_criteria_update_packet_like_cpp(&[14_001, 99_999], 0);
         assert_eq!(upd_pkt.progress.len(), 1);
         assert_eq!(upd_pkt.progress[0].quantity, 12);
-        assert_eq!(upd_pkt.progress[0].player_guid, ObjectGuid::create_player(1, 20));
+        assert_eq!(
+            upd_pkt.progress[0].player_guid,
+            ObjectGuid::create_player(1, 20)
+        );
 
         // Rollback preserves dirty rows.
         let (dirty_e, dirty_p) = state.to_dirty_persist_rows_like_cpp();

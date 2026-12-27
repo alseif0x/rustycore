@@ -9,9 +9,7 @@
 
 use wow_constants::unit::{DeathState, UnitDynFlags};
 use wow_core::ObjectGuid;
-use wow_entities::{
-    Pet, PetAliveOwnerUpdateOutcome, PetCorpseUpdateOutcome, PetType,
-};
+use wow_entities::{Pet, PetAliveOwnerUpdateOutcome, PetCorpseUpdateOutcome, PetType};
 use wow_map::{GridLifecycle, Map, TerrainGridLoader};
 use wow_packet::ServerPacket;
 use wow_world_core::entity_update_bridge::unit_values_update_to_update_object;
@@ -29,7 +27,10 @@ pub(crate) fn compute_pet_melee_damage_like_cpp(pet: &Pet) -> u32 {
     let has_initialized_bounds =
         ai.min_damage > 1 || ai.max_damage > 2 || (level <= 1 && ai.min_damage > 0);
     let (min_dmg, max_dmg) = if has_initialized_bounds {
-        (ai.min_damage.max(1), ai.max_damage.max(ai.min_damage.max(1)))
+        (
+            ai.min_damage.max(1),
+            ai.max_damage.max(ai.min_damage.max(1)),
+        )
     } else {
         let min = level.saturating_sub(level / 4).max(1);
         let max = level.saturating_add(level / 4).max(min);
@@ -79,7 +80,11 @@ where
             let control = &owner.unit().subsystems().control;
             let owner_pet = (!control.pet_guid().is_empty()).then_some(control.pet_guid());
             let possessed = control.charmed_guid == Some(pet_guid);
-            (pet_pos.distance(&owner_pos) <= vis_range, possessed, owner_pet)
+            (
+                pet_pos.distance(&owner_pos) <= vis_range,
+                possessed,
+                owner_pet,
+            )
         }
         None => (false, false, None),
     };
@@ -149,10 +154,8 @@ where
             if outcome.levels_gained > 0 {
                 let new_lvl = u32::from(pet.creature().level().max(1));
                 let creature = pet.creature_mut();
-                creature.ai_ownership_mut().min_damage =
-                    new_lvl.saturating_sub(new_lvl / 4).max(1);
-                creature.ai_ownership_mut().max_damage =
-                    new_lvl.saturating_add(new_lvl / 4).max(1);
+                creature.ai_ownership_mut().min_damage = new_lvl.saturating_sub(new_lvl / 4).max(1);
+                creature.ai_ownership_mut().max_damage = new_lvl.saturating_add(new_lvl / 4).max(1);
                 let new_hp = creature.max_health().max(u64::from(30 + 60 * new_lvl));
                 creature.unit_mut().set_max_health(new_hp);
                 creature.unit_mut().set_health(new_hp);

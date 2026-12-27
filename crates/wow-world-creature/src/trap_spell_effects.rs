@@ -116,7 +116,11 @@ pub(crate) fn execute_trap_spell_like_cpp(
     let Some(spell_info) = spell_store.and_then(|s| s.get(spell_id)) else {
         return false;
     };
-    let original_caster = if !owner_guid.is_empty() { owner_guid } else { trap_guid };
+    let original_caster = if !owner_guid.is_empty() {
+        owner_guid
+    } else {
+        trap_guid
+    };
     let cast_id = next_smart_cast_guid_like_cpp(trap_guid.realm_id(), map_id, spell_id);
     let school_mask_u8 = spell_store
         .and_then(|s| s.school_mask_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store))
@@ -124,7 +128,11 @@ pub(crate) fn execute_trap_spell_like_cpp(
         .max(1);
     let school_mask = u32::from(school_mask_u8);
     let base_duration_ms = resolve_spell_duration_ms_like_cpp(
-        spell_id, difficulty_id, spell_store, diff_store, duration_store,
+        spell_id,
+        difficulty_id,
+        spell_store,
+        diff_store,
+        duration_store,
     );
 
     let mut damage_raw: u32 = 0;
@@ -151,10 +159,18 @@ pub(crate) fn execute_trap_spell_like_cpp(
                 | tgt::TARGET_UNIT_SRC_AREA_ENTRY
         );
         let eff_radius = resolve_effect_radius_like_cpp(
-            spell_store, spell_id, difficulty_id, eff.effect_index, eff.effect_radius_index_1,
+            spell_store,
+            spell_id,
+            difficulty_id,
+            eff.effect_index,
+            eff.effect_radius_index_1,
             spell_radius_store,
         );
-        let resolved_aoe = if eff_radius > 0.0 { eff_radius } else { DEFAULT_AOE_TRAP_RADIUS_LIKE_CPP };
+        let resolved_aoe = if eff_radius > 0.0 {
+            eff_radius
+        } else {
+            DEFAULT_AOE_TRAP_RADIUS_LIKE_CPP
+        };
         match eff.effect {
             spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE => {
                 let val = calc_creature_spell_effect_value_like_cpp(eff, 0, 0);
@@ -167,20 +183,31 @@ pub(crate) fn execute_trap_spell_like_cpp(
             }
             spell_effect_types::SPELL_EFFECT_APPLY_AURA => {
                 let val = calc_creature_spell_effect_value_like_cpp(eff, 0, 0);
-                aura_effects.push((eff.effect_index, eff.effect_aura, val, eff.effect_misc_value_1));
+                aura_effects.push((
+                    eff.effect_index,
+                    eff.effect_aura,
+                    val,
+                    eff.effect_misc_value_1,
+                ));
                 if is_area {
                     aoe_radius = Some(aoe_radius.unwrap_or(0.0).max(resolved_aoe));
                 }
             }
             spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA => {
                 let val = calc_creature_spell_effect_value_like_cpp(eff, 0, 0);
-                persistent_aa_effects.push((eff.effect_index, eff.effect_aura, val, eff.effect_misc_value_1));
+                persistent_aa_effects.push((
+                    eff.effect_index,
+                    eff.effect_aura,
+                    val,
+                    eff.effect_misc_value_1,
+                ));
                 persistent_aa_radius = persistent_aa_radius.max(resolved_aoe);
             }
             spell_effect_types::SPELL_EFFECT_SUMMON => {
                 let entry = u32::try_from(eff.effect_misc_value_1).unwrap_or(0);
                 if entry != 0 {
-                    let count = calc_creature_spell_effect_value_like_cpp(eff, 0, 0).clamp(1, 10) as u32;
+                    let count =
+                        calc_creature_spell_effect_value_like_cpp(eff, 0, 0).clamp(1, 10) as u32;
                     summon_effects.push((entry, count));
                 }
             }
@@ -192,8 +219,16 @@ pub(crate) fn execute_trap_spell_like_cpp(
     }
 
     let targets = collect_trap_spell_targets_like_cpp(
-        map, owner_guid, primary_target_guid, trap_pos, trap_phase, trap_faction, source,
-        aoe_radius, faction_templates, group_for_player,
+        map,
+        owner_guid,
+        primary_target_guid,
+        trap_pos,
+        trap_phase,
+        trap_faction,
+        source,
+        aoe_radius,
+        faction_templates,
+        group_for_player,
     );
 
     let mut hit_targets: Vec<ObjectGuid> = Vec::new();
@@ -205,9 +240,22 @@ pub(crate) fn execute_trap_spell_like_cpp(
         let mut target_immune = false;
         if damage_raw > 0 {
             apply_trap_damage_to_target_like_cpp(
-                map, map_id, instance_id, difficulty_id, original_caster, *target_guid, cast_id,
-                spell_id, school_mask, school_mask_u8, trap_level, damage_raw, now_unix,
-                spell_store, diff_store, &mut pending_broadcasts,
+                map,
+                map_id,
+                instance_id,
+                difficulty_id,
+                original_caster,
+                *target_guid,
+                cast_id,
+                spell_id,
+                school_mask,
+                school_mask_u8,
+                trap_level,
+                damage_raw,
+                now_unix,
+                spell_store,
+                diff_store,
+                &mut pending_broadcasts,
             );
         }
 
@@ -221,25 +269,45 @@ pub(crate) fn execute_trap_spell_like_cpp(
             } else {
                 0
             };
-            let dr_input = if base_duration_ms == 0 { -1 } else { base_duration_ms };
+            let dr_input = if base_duration_ms == 0 {
+                -1
+            } else {
+                base_duration_ms
+            };
             let dr_res = unit_mut_on_map(map, *target_guid).map(|u| {
                 wow_world_spell::resolve_and_advance_diminishing_on_unit_like_cpp(
-                    &mut u.subsystems_mut().auras, target_is_player, target_flags_extra,
-                    original_caster.is_player(), spell_info, dr_input, now_dr_ms,
-                    difficulty_id, diff_store, spell_class_options_store,
+                    &mut u.subsystems_mut().auras,
+                    target_is_player,
+                    target_flags_extra,
+                    original_caster.is_player(),
+                    spell_info,
+                    dr_input,
+                    now_dr_ms,
+                    difficulty_id,
+                    diff_store,
+                    spell_class_options_store,
                 )
             });
 
-            if let Some(dr) = dr_res && dr.immune {
+            if let Some(dr) = dr_res
+                && dr.immune
+            {
                 target_immune = true;
             } else {
                 let effective_dur = dr_res.map_or(dr_input, |r| r.duration_ms);
                 let dr_group = dr_res.map_or(wow_entities::DIMINISHING_NONE, |r| r.group);
                 let applied = unit_mut_on_map(map, *target_guid).and_then(|u| {
                     let app = apply_smart_cast_aura_to_unit_state_like_cpp(
-                        &mut u.subsystems_mut().auras, original_caster, *target_guid, cast_id,
-                        spell_id, difficulty_id, u16::from(trap_level), effective_dur,
-                        is_positive, &aura_effects,
+                        &mut u.subsystems_mut().auras,
+                        original_caster,
+                        *target_guid,
+                        cast_id,
+                        spell_id,
+                        difficulty_id,
+                        u16::from(trap_level),
+                        effective_dur,
+                        is_positive,
+                        &aura_effects,
                     )?;
                     if dr_group != wow_entities::DIMINISHING_NONE {
                         u.subsystems_mut()
@@ -260,8 +328,15 @@ pub(crate) fn execute_trap_spell_like_cpp(
                         combat.add_threat(original_caster, 1.0);
                     }
                     pending_broadcasts.push(make_aura_broadcast(
-                        map_id, instance_id, *target_guid, pos, phase, cast_id, spell_id,
-                        original_caster, &app,
+                        map_id,
+                        instance_id,
+                        *target_guid,
+                        pos,
+                        phase,
+                        cast_id,
+                        spell_id,
+                        original_caster,
+                        &app,
                     ));
                 }
             }
@@ -276,23 +351,60 @@ pub(crate) fn execute_trap_spell_like_cpp(
 
     let mut map_dirty = false;
     if !persistent_aa_effects.is_empty() {
-        let paa_dur = if base_duration_ms > 0 { base_duration_ms } else { DEFAULT_PERSISTENT_AA_DURATION_MS_LIKE_CPP };
+        let paa_dur = if base_duration_ms > 0 {
+            base_duration_ms
+        } else {
+            DEFAULT_PERSISTENT_AA_DURATION_MS_LIKE_CPP
+        };
         if spawn_trap_persistent_area_aura_like_cpp(
-            map, map_id, instance_id, difficulty_id, original_caster, trap_faction, trap_level,
-            spell_id, cast_id, trap_pos, trap_phase, persistent_aa_radius, paa_dur, now_ms,
-            persistent_aa_effects, spell_store, diff_store, faction_templates, group_for_player,
+            map,
+            map_id,
+            instance_id,
+            difficulty_id,
+            original_caster,
+            trap_faction,
+            trap_level,
+            spell_id,
+            cast_id,
+            trap_pos,
+            trap_phase,
+            persistent_aa_radius,
+            paa_dur,
+            now_ms,
+            persistent_aa_effects,
+            spell_store,
+            diff_store,
+            faction_templates,
+            group_for_player,
             &mut pending_broadcasts,
         ) {
             map_dirty = true;
         }
     }
     if !summon_effects.is_empty() {
-        let summon_dur = if base_duration_ms > 0 { base_duration_ms as u32 } else { DEFAULT_TRAP_SUMMON_DURATION_MS_LIKE_CPP };
+        let summon_dur = if base_duration_ms > 0 {
+            base_duration_ms as u32
+        } else {
+            DEFAULT_TRAP_SUMMON_DURATION_MS_LIKE_CPP
+        };
         if spawn_trap_guardian_summons_like_cpp(
-            map, map_id, instance_id, difficulty_id, original_caster, primary_target_guid,
-            trap_pos, trap_phase, trap_faction, trap_level, spell_id, summon_dur, now_unix,
-            &summon_effects, summon_templates,
-        ) > 0 {
+            map,
+            map_id,
+            instance_id,
+            difficulty_id,
+            original_caster,
+            primary_target_guid,
+            trap_pos,
+            trap_phase,
+            trap_faction,
+            trap_level,
+            spell_id,
+            summon_dur,
+            now_unix,
+            &summon_effects,
+            summon_templates,
+        ) > 0
+        {
             map_dirty = true;
         }
     }
@@ -307,13 +419,20 @@ pub(crate) fn execute_trap_spell_like_cpp(
         cast_flags: SPELL_GO_FLAG_DEFAULT_LIKE_CPP,
         cast_flags_ex: 0,
         cast_time_ms: u32::try_from(now_ms).unwrap_or_else(|_| game_time_ms_like_cpp()),
-        target: SpellTargetData { unit: primary_target_guid, ..SpellTargetData::default() },
+        target: SpellTargetData {
+            unit: primary_target_guid,
+            ..SpellTargetData::default()
+        },
         hit_targets,
         miss_targets,
     };
     broadcasts.push(AreaAuraBroadcastLikeCpp {
-        map_id, instance_id, origin: trap_pos, phase: trap_phase.clone(),
-        direct_player: None, bytes: spell_go.to_bytes(),
+        map_id,
+        instance_id,
+        origin: trap_pos,
+        phase: trap_phase.clone(),
+        direct_player: None,
+        bytes: spell_go.to_bytes(),
     });
     broadcasts.extend(pending_broadcasts);
     map_dirty
@@ -333,17 +452,33 @@ fn collect_trap_spell_targets_like_cpp(
     group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
 ) -> Vec<ObjectGuid> {
     let Some(radius) = aoe_radius else {
-        return if !primary_target_guid.is_empty() { vec![primary_target_guid] } else { Vec::new() };
+        return if !primary_target_guid.is_empty() {
+            vec![primary_target_guid]
+        } else {
+            Vec::new()
+        };
     };
-    let owner_group = owner_guid.is_player().then(|| group_for_player(owner_guid)).flatten();
+    let owner_group = owner_guid
+        .is_player()
+        .then(|| group_for_player(owner_guid))
+        .flatten();
     let mut cands = map.collect_alive_units_in_radius_like_cpp(trap_pos, radius);
     cands.extend(map.typed_pet_guids_like_cpp());
     let mut scored: Vec<(f32, ObjectGuid)> = Vec::new();
     for cand in cands {
         if !owner_guid.is_empty() || source.check_all_units {
             if let Some(d) = is_valid_hostile_trap_target_like_cpp(
-                map, cand, owner_guid, owner_group, trap_pos, trap_phase, trap_faction,
-                radius, true, faction_templates, group_for_player,
+                map,
+                cand,
+                owner_guid,
+                owner_group,
+                trap_pos,
+                trap_phase,
+                trap_faction,
+                radius,
+                true,
+                faction_templates,
+                group_for_player,
             ) {
                 scored.push((d, cand));
             }
@@ -359,7 +494,10 @@ fn collect_trap_spell_targets_like_cpp(
             }
         }
     }
-    scored.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.to_raw_bytes().cmp(&b.1.to_raw_bytes())));
+    scored.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then_with(|| a.1.to_raw_bytes().cmp(&b.1.to_raw_bytes()))
+    });
     let mut targets = Vec::new();
     for (_, g) in scored.into_iter().take(MAX_AOE_TRAP_TARGETS_LIKE_CPP) {
         if !targets.contains(&g) {
@@ -417,11 +555,20 @@ fn apply_trap_damage_to_target_like_cpp(
             creature.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8
         };
         damage_res = apply_creature_spell_damage_mitigation_like_cpp(
-            creature.unit_mut(), armor, [0; 7], eff_caster_level, school_mask, 0, false, damage_raw,
+            creature.unit_mut(),
+            armor,
+            [0; 7],
+            eff_caster_level,
+            school_mask,
+            0,
+            false,
+            damage_raw,
         );
         let cur_hp = creature.current_health();
         let final_dmg = damage_res.final_damage;
-        overkill = u64::from(final_dmg).saturating_sub(cur_hp).min(u64::from(u32::MAX)) as u32;
+        overkill = u64::from(final_dmg)
+            .saturating_sub(cur_hp)
+            .min(u64::from(u32::MAX)) as u32;
         if original_caster.is_player() {
             creature.set_tapped_by_player(original_caster, &[original_caster]);
         }
@@ -430,7 +577,11 @@ fn apply_trap_damage_to_target_like_cpp(
             creature.combat_stop();
             creature.set_death_state_runtime(DeathState::Corpse, now_unix);
             if original_caster.is_player() {
-                creature.unit_mut().world_mut().object_mut().set_dynamic_flag(UnitDynFlags::Lootable as u32);
+                creature
+                    .unit_mut()
+                    .world_mut()
+                    .object_mut()
+                    .set_dynamic_flag(UnitDynFlags::Lootable as u32);
             }
         } else {
             if original_caster.is_player() || original_caster.is_creature() {
@@ -440,8 +591,17 @@ fn apply_trap_damage_to_target_like_cpp(
             }
             if final_dmg > 0 || damage_res.absorbed > 0 {
                 let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
-                    creature.unit_mut(), false, spell_store, diff_store, None, difficulty_id,
-                    Some(spell_id), true, final_dmg > 0, true, unix_now_ms_like_cpp(),
+                    creature.unit_mut(),
+                    false,
+                    spell_store,
+                    diff_store,
+                    None,
+                    difficulty_id,
+                    Some(spell_id),
+                    true,
+                    final_dmg > 0,
+                    true,
+                    unix_now_ms_like_cpp(),
                 );
                 if !broken.is_empty() {
                     broken_slots.extend(broken.into_iter().map(|(s, _)| s));
@@ -451,8 +611,11 @@ fn apply_trap_damage_to_target_like_cpp(
         }
         target_health_after = Some(creature.current_health());
         values_update_bytes = unit_values_update_to_update_object(
-            victim_guid, map_id, &creature.unit().values_update(),
-        ).map(|pkt| pkt.to_bytes());
+            victim_guid,
+            map_id,
+            &creature.unit().values_update(),
+        )
+        .map(|pkt| pkt.to_bytes());
     } else if victim_guid.is_player()
         && let Some(player) = map.get_typed_player_mut(victim_guid)
         && player.unit().is_alive()
@@ -466,11 +629,20 @@ fn apply_trap_damage_to_target_like_cpp(
             player.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8
         };
         damage_res = apply_creature_spell_damage_mitigation_like_cpp(
-            player.unit_mut(), 0, [0; 7], eff_caster_level, school_mask, 0, false, damage_raw,
+            player.unit_mut(),
+            0,
+            [0; 7],
+            eff_caster_level,
+            school_mask,
+            0,
+            false,
+            damage_raw,
         );
         let cur_hp = player.unit().data().health;
         let final_dmg = damage_res.final_damage;
-        overkill = u64::from(final_dmg).saturating_sub(cur_hp).min(u64::from(u32::MAX)) as u32;
+        overkill = u64::from(final_dmg)
+            .saturating_sub(cur_hp)
+            .min(u64::from(u32::MAX)) as u32;
         let next_hp = cur_hp.saturating_sub(u64::from(final_dmg));
         player.unit_mut().set_health(next_hp);
         target_health_after = Some(next_hp);
@@ -478,8 +650,17 @@ fn apply_trap_damage_to_target_like_cpp(
             player.unit_mut().set_death_state(DeathState::JustDied);
         } else if final_dmg > 0 || damage_res.absorbed > 0 {
             let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
-                player.unit_mut(), true, spell_store, diff_store, None, difficulty_id,
-                Some(spell_id), true, final_dmg > 0, true, unix_now_ms_like_cpp(),
+                player.unit_mut(),
+                true,
+                spell_store,
+                diff_store,
+                None,
+                difficulty_id,
+                Some(spell_id),
+                true,
+                final_dmg > 0,
+                true,
+                unix_now_ms_like_cpp(),
             );
             if !broken.is_empty() {
                 broken_slots.extend(broken.into_iter().map(|(s, _)| s));
@@ -487,8 +668,11 @@ fn apply_trap_damage_to_target_like_cpp(
             }
         }
         values_update_bytes = unit_values_update_to_update_object(
-            victim_guid, map_id, &player.unit().values_update(),
-        ).map(|pkt| pkt.to_bytes());
+            victim_guid,
+            map_id,
+            &player.unit().values_update(),
+        )
+        .map(|pkt| pkt.to_bytes());
     }
 
     if !hit {
@@ -499,11 +683,21 @@ fn apply_trap_damage_to_target_like_cpp(
         let clear_pkt = AuraUpdate {
             unit_guid: victim_guid,
             update_all: false,
-            auras: broken_slots.into_iter().map(|slot| AuraInfoLikeCpp { slot, aura_data: None }).collect(),
+            auras: broken_slots
+                .into_iter()
+                .map(|slot| AuraInfoLikeCpp {
+                    slot,
+                    aura_data: None,
+                })
+                .collect(),
         };
         broadcasts.push(AreaAuraBroadcastLikeCpp {
-            map_id, instance_id, origin: victim_pos, phase: victim_phase.clone(),
-            direct_player, bytes: clear_pkt.to_bytes(),
+            map_id,
+            instance_id,
+            origin: victim_pos,
+            phase: victim_phase.clone(),
+            direct_player,
+            bytes: clear_pkt.to_bytes(),
         });
     }
     let dmg_pkt = SpellNonMeleeDamageLog {
@@ -514,7 +708,11 @@ fn apply_trap_damage_to_target_like_cpp(
         visual_id: 0,
         damage: damage_res.final_damage.min(i32::MAX as u32) as i32,
         original_damage: damage_res.original_damage.min(i32::MAX as u32) as i32,
-        overkill: if overkill > 0 { overkill.min(i32::MAX as u32) as i32 } else { -1 },
+        overkill: if overkill > 0 {
+            overkill.min(i32::MAX as u32) as i32
+        } else {
+            -1
+        },
         school_mask: school_mask_u8,
         absorbed: damage_res.absorbed.min(i32::MAX as u32) as i32,
         resisted: damage_res.resisted.min(i32::MAX as u32) as i32,
@@ -523,18 +721,35 @@ fn apply_trap_damage_to_target_like_cpp(
         flags: 0,
     };
     broadcasts.push(AreaAuraBroadcastLikeCpp {
-        map_id, instance_id, origin: victim_pos, phase: victim_phase.clone(),
-        direct_player, bytes: dmg_pkt.to_bytes(),
+        map_id,
+        instance_id,
+        origin: victim_pos,
+        phase: victim_phase.clone(),
+        direct_player,
+        bytes: dmg_pkt.to_bytes(),
     });
     if let Some(hp) = target_health_after {
         broadcasts.push(AreaAuraBroadcastLikeCpp {
-            map_id, instance_id, origin: victim_pos, phase: victim_phase.clone(), direct_player,
-            bytes: HealthUpdate { guid: victim_guid, health: hp.min(i64::MAX as u64) as i64 }.to_bytes(),
+            map_id,
+            instance_id,
+            origin: victim_pos,
+            phase: victim_phase.clone(),
+            direct_player,
+            bytes: HealthUpdate {
+                guid: victim_guid,
+                health: hp.min(i64::MAX as u64) as i64,
+            }
+            .to_bytes(),
         });
     }
     if let Some(bytes) = values_update_bytes {
         broadcasts.push(AreaAuraBroadcastLikeCpp {
-            map_id, instance_id, origin: victim_pos, phase: victim_phase, direct_player, bytes,
+            map_id,
+            instance_id,
+            origin: victim_pos,
+            phase: victim_phase,
+            direct_player,
+            bytes,
         });
     }
 }
@@ -565,8 +780,15 @@ fn spawn_trap_persistent_area_aura_like_cpp(
     let spell_u32 = u32::try_from(spell_id).unwrap_or(0);
     let cast_time_u64 = u64::try_from(now_ms).unwrap_or(0);
     let dyn_guid = match map.create_area_spell_dynamic_object_like_cpp(
-        original_caster, spell_u32, 0, center, radius, duration_ms, cast_time_u64,
-        original_caster.realm_id().max(1), instance_id,
+        original_caster,
+        spell_u32,
+        0,
+        center,
+        radius,
+        duration_ms,
+        cast_time_u64,
+        original_caster.realm_id().max(1),
+        instance_id,
     ) {
         Ok(guid) => {
             if let Some(dyn_obj) = map.get_typed_dynamic_object_mut(guid) {
@@ -579,11 +801,21 @@ fn spawn_trap_persistent_area_aura_like_cpp(
                 return false;
             };
             let guid = ObjectGuid::create_world_object(
-                HighGuid::DynamicObject, 0, 1, map_id, instance_id, spell_u32, low_guid,
+                HighGuid::DynamicObject,
+                0,
+                1,
+                map_id,
+                instance_id,
+                spell_u32,
+                low_guid,
             );
             let mut dyn_obj = DynamicObject::new(false);
             dyn_obj.world_mut().object_mut().create(guid);
-            if dyn_obj.world_mut().set_map(u32::from(map_id), instance_id).is_err() {
+            if dyn_obj
+                .world_mut()
+                .set_map(u32::from(map_id), instance_id)
+                .is_err()
+            {
                 return false;
             }
             dyn_obj.world_mut().relocate(center);
@@ -596,7 +828,9 @@ fn spawn_trap_persistent_area_aura_like_cpp(
             dyn_obj.set_radius(radius);
             dyn_obj.set_cast_time_ms(u32::try_from(cast_time_u64).unwrap_or(u32::MAX));
             dyn_obj.set_duration(duration_ms);
-            let Ok(record) = MapObjectRecord::new_dynamic_object(dyn_obj) else { return false; };
+            let Ok(record) = MapObjectRecord::new_dynamic_object(dyn_obj) else {
+                return false;
+            };
             if map.add_map_object_record_to_map_like_cpp(record).is_err() {
                 return false;
             }
@@ -605,13 +839,30 @@ fn spawn_trap_persistent_area_aura_like_cpp(
     };
 
     let mut tracker = ActiveTrapDynamicObjectLikeCpp {
-        map_id, instance_id, dynamic_object_guid: dyn_guid, caster_guid: original_caster,
-        owner_faction, spell_id, difficulty_id, cast_id, cast_level: u16::from(cast_level),
-        center, phase: phase.clone(), radius, duration_remaining_ms: duration_ms,
-        aura_effects, applied_targets: Vec::new(),
+        map_id,
+        instance_id,
+        dynamic_object_guid: dyn_guid,
+        caster_guid: original_caster,
+        owner_faction,
+        spell_id,
+        difficulty_id,
+        cast_id,
+        cast_level: u16::from(cast_level),
+        center,
+        phase: phase.clone(),
+        radius,
+        duration_remaining_ms: duration_ms,
+        aura_effects,
+        applied_targets: Vec::new(),
     };
     reconcile_trap_dynobj_targets_like_cpp(
-        map, &mut tracker, spell_store, diff_store, faction_templates, group_for_player, broadcasts,
+        map,
+        &mut tracker,
+        spell_store,
+        diff_store,
+        faction_templates,
+        group_for_player,
+        broadcasts,
     );
     if let Ok(mut list) = active_trap_dynobjs().lock() {
         list.push(tracker);
@@ -633,12 +884,16 @@ pub(crate) fn tick_active_trap_dynobjs_on_map_like_cpp(
 ) -> bool {
     let mut matching: Vec<ActiveTrapDynamicObjectLikeCpp> = Vec::new();
     {
-        let Ok(mut list) = active_trap_dynobjs().lock() else { return false; };
+        let Ok(mut list) = active_trap_dynobjs().lock() else {
+            return false;
+        };
         let mut i = 0;
         while i < list.len() {
             if list[i].map_id == map_id
                 && list[i].instance_id == instance_id
-                && map.get_typed_dynamic_object(list[i].dynamic_object_guid).is_some()
+                && map
+                    .get_typed_dynamic_object(list[i].dynamic_object_guid)
+                    .is_some()
             {
                 matching.push(list.swap_remove(i));
             } else {
@@ -657,8 +912,15 @@ pub(crate) fn tick_active_trap_dynobjs_on_map_like_cpp(
         if entry.duration_remaining_ms <= 0 {
             for target_guid in entry.applied_targets.drain(..) {
                 strip_target_area_aura_on_map_like_cpp(
-                    map, map_id, instance_id, target_guid, entry.spell_id, entry.caster_guid,
-                    spell_store, diff_store, broadcasts,
+                    map,
+                    map_id,
+                    instance_id,
+                    target_guid,
+                    entry.spell_id,
+                    entry.caster_guid,
+                    spell_store,
+                    diff_store,
+                    broadcasts,
                 );
             }
             let _ = map.remove_area_dynamic_object_like_cpp(entry.dynamic_object_guid);
@@ -669,11 +931,19 @@ pub(crate) fn tick_active_trap_dynobjs_on_map_like_cpp(
             dyn_obj.set_duration(entry.duration_remaining_ms);
         }
         reconcile_trap_dynobj_targets_like_cpp(
-            map, &mut entry, spell_store, diff_store, faction_templates, group_for_player, broadcasts,
+            map,
+            &mut entry,
+            spell_store,
+            diff_store,
+            faction_templates,
+            group_for_player,
+            broadcasts,
         );
         survivors.push(entry);
     }
-    if !survivors.is_empty() && let Ok(mut list) = active_trap_dynobjs().lock() {
+    if !survivors.is_empty()
+        && let Ok(mut list) = active_trap_dynobjs().lock()
+    {
         list.extend(survivors);
     }
     dirty
@@ -689,15 +959,31 @@ fn reconcile_trap_dynobj_targets_like_cpp(
     group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
     broadcasts: &mut Vec<AreaAuraBroadcastLikeCpp>,
 ) {
-    let owner_group = entry.caster_guid.is_player().then(|| group_for_player(entry.caster_guid)).flatten();
+    let owner_group = entry
+        .caster_guid
+        .is_player()
+        .then(|| group_for_player(entry.caster_guid))
+        .flatten();
     let mut candidates = map.collect_alive_units_in_radius_like_cpp(entry.center, entry.radius);
     candidates.extend(map.typed_pet_guids_like_cpp());
     let mut eligible: Vec<ObjectGuid> = Vec::new();
     for cand in candidates {
         if is_valid_hostile_trap_target_like_cpp(
-            map, cand, entry.caster_guid, owner_group, entry.center, &entry.phase,
-            entry.owner_faction, entry.radius, true, faction_templates, group_for_player,
-        ).is_some() && !eligible.contains(&cand) {
+            map,
+            cand,
+            entry.caster_guid,
+            owner_group,
+            entry.center,
+            &entry.phase,
+            entry.owner_faction,
+            entry.radius,
+            true,
+            faction_templates,
+            group_for_player,
+        )
+        .is_some()
+            && !eligible.contains(&cand)
+        {
             eligible.push(cand);
         }
     }
@@ -708,8 +994,15 @@ fn reconcile_trap_dynobj_targets_like_cpp(
             still_applied.push(prev);
         } else {
             strip_target_area_aura_on_map_like_cpp(
-                map, entry.map_id, entry.instance_id, prev, entry.spell_id, entry.caster_guid,
-                spell_store, diff_store, broadcasts,
+                map,
+                entry.map_id,
+                entry.instance_id,
+                prev,
+                entry.spell_id,
+                entry.caster_guid,
+                spell_store,
+                diff_store,
+                broadcasts,
             );
         }
     }
@@ -720,9 +1013,16 @@ fn reconcile_trap_dynobj_targets_like_cpp(
         }
         let applied = unit_mut_on_map(map, cand).and_then(|u| {
             let app = apply_smart_cast_aura_to_unit_state_like_cpp(
-                &mut u.subsystems_mut().auras, entry.caster_guid, cand, entry.cast_id,
-                entry.spell_id, entry.difficulty_id, entry.cast_level,
-                entry.duration_remaining_ms.max(1_000), false, &entry.aura_effects,
+                &mut u.subsystems_mut().auras,
+                entry.caster_guid,
+                cand,
+                entry.cast_id,
+                entry.spell_id,
+                entry.difficulty_id,
+                entry.cast_level,
+                entry.duration_remaining_ms.max(1_000),
+                false,
+                &entry.aura_effects,
             )?;
             sync_unit_cc_flags_from_auras_like_cpp(u);
             Some((app, u.world().position(), u.world().phase_shift().clone()))
@@ -730,8 +1030,15 @@ fn reconcile_trap_dynobj_targets_like_cpp(
         if let Some((app, pos, phase)) = applied {
             still_applied.push(cand);
             broadcasts.push(make_aura_broadcast(
-                entry.map_id, entry.instance_id, cand, pos, phase, entry.cast_id, entry.spell_id,
-                entry.caster_guid, &app,
+                entry.map_id,
+                entry.instance_id,
+                cand,
+                pos,
+                phase,
+                entry.cast_id,
+                entry.spell_id,
+                entry.caster_guid,
+                &app,
             ));
         }
     }
@@ -761,7 +1068,8 @@ fn spawn_trap_guardian_summons_like_cpp(
     for &(entry, count) in summon_effects {
         for idx in 0..count {
             let low_guid = next_trap_summon_low_guid();
-            let summon_guid = ObjectGuid::create_creature_like_cpp(realm_id, map_id, entry, low_guid);
+            let summon_guid =
+                ObjectGuid::create_creature_like_cpp(realm_id, map_id, entry, low_guid);
             let angle = (idx as f32) * std::f32::consts::TAU / (count.max(1) as f32);
             let offset = if count > 1 { 0.8 } else { 0.0 };
             let spawn_pos = Position::new(
@@ -771,9 +1079,22 @@ fn spawn_trap_guardian_summons_like_cpp(
                 trap_pos.orientation,
             );
             let mut creature = Creature::new(false);
-            creature.unit_mut().world_mut().object_mut().create(summon_guid);
-            creature.unit_mut().world_mut().object_mut().set_entry(entry);
-            if creature.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).is_err() {
+            creature
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .create(summon_guid);
+            creature
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .set_entry(entry);
+            if creature
+                .unit_mut()
+                .world_mut()
+                .set_map(u32::from(map_id), instance_id)
+                .is_err()
+            {
                 continue;
             }
             creature.unit_mut().world_mut().relocate(spawn_pos);
@@ -781,12 +1102,19 @@ fn spawn_trap_guardian_summons_like_cpp(
             creature.set_ai_home_position(spawn_pos);
 
             let mut applied_hp = false;
-            if let Some(cats) = summon_templates && let Some(tpl) = cats.template_store.get(entry) {
+            if let Some(cats) = summon_templates
+                && let Some(tpl) = cats.template_store.get(entry)
+            {
                 let diff = cats.difficulty_store.get_like_cpp(tpl.entry, difficulty_id);
                 let lvl = owner_level.max(diff.min_level).max(1);
                 creature.unit_mut().set_level(lvl);
                 creature.unit_mut().set_class(tpl.unit_class);
-                let hp = u64::from(cats.base_stats_store.get_like_cpp(lvl, tpl.unit_class).generate_health_like_cpp(diff)).max(100);
+                let hp = u64::from(
+                    cats.base_stats_store
+                        .get_like_cpp(lvl, tpl.unit_class)
+                        .generate_health_like_cpp(diff),
+                )
+                .max(100);
                 creature.unit_mut().set_max_health(hp);
                 creature.unit_mut().set_health(hp);
                 applied_hp = true;
@@ -799,7 +1127,8 @@ fn spawn_trap_guardian_summons_like_cpp(
             }
             let min_dmg = u32::from(owner_level.max(1)).max(5);
             creature.ai_ownership_mut().min_damage = min_dmg;
-            creature.ai_ownership_mut().max_damage = min_dmg.saturating_add(min_dmg / 2).max(min_dmg + 1);
+            creature.ai_ownership_mut().max_damage =
+                min_dmg.saturating_add(min_dmg / 2).max(min_dmg + 1);
             if owner_faction != 0 {
                 creature.set_faction(owner_faction);
             }
@@ -807,15 +1136,20 @@ fn spawn_trap_guardian_summons_like_cpp(
             creature.unit_mut().set_created_by_like_cpp(owner_guid);
             creature.unit_mut().set_created_by_spell_like_cpp(spell_id);
             creature.unit_mut().subsystems_mut().control.owner_guid = Some(owner_guid);
-            creature.init_temp_summon_like_cpp(TempSummonType::TimedOrDeadDespawn, duration_ms, owner_guid);
-            let _ = creature.forced_despawn_runtime(duration_ms, 0, now_unix);
-            creature.runtime_like_cpp_mut().guardian_runtime_like_cpp = Some(CreatureGuardianRuntimeLikeCpp {
+            creature.init_temp_summon_like_cpp(
+                TempSummonType::TimedOrDeadDespawn,
+                duration_ms,
                 owner_guid,
-                bonus_spell_damage: 0,
-                cast_cooldown_ms: 0,
-                is_controllable: false,
-                is_puppet: false,
-            });
+            );
+            let _ = creature.forced_despawn_runtime(duration_ms, 0, now_unix);
+            creature.runtime_like_cpp_mut().guardian_runtime_like_cpp =
+                Some(CreatureGuardianRuntimeLikeCpp {
+                    owner_guid,
+                    bonus_spell_damage: 0,
+                    cast_cooldown_ms: 0,
+                    is_controllable: false,
+                    is_puppet: false,
+                });
             if !primary_target_guid.is_empty() {
                 let combat = &mut creature.unit_mut().subsystems_mut().combat;
                 let _ = combat.set_in_combat_with(primary_target_guid, false, false);
@@ -889,7 +1223,9 @@ fn resolve_spell_duration_ms_like_cpp(
     if dur_idx == 0 {
         return 0;
     }
-    duration_store.and_then(|d| d.get(u32::from(dur_idx))).map_or(0, |e| e.duration)
+    duration_store
+        .and_then(|d| d.get(u32::from(dur_idx)))
+        .map_or(0, |e| e.duration)
 }
 
 fn resolve_effect_radius_like_cpp(

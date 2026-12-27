@@ -214,8 +214,8 @@ impl SessionSpellState {
             .as_deref()
             .or_else(|| hub.catalogs.spell_store().map(AsRef::as_ref));
         let class_options = hub.catalogs.spell_catalogs.spell_class_options_store();
-        let target_opts = class_options
-            .and_then(|co| co.entry_for_spell_like_cpp(target_spell_id_u32));
+        let target_opts =
+            class_options.and_then(|co| co.entry_for_spell_like_cpp(target_spell_id_u32));
         let target_family = target_opts.map_or(0, |o| o.spell_class_set);
         let target_mask = target_opts.map_or([0_u32; 4], |o| o.spell_class_mask);
 

@@ -37,7 +37,13 @@ fn accumulate_skill_bonus_recursive_like_cpp(
     }
     if let Some(store) = skill_lines {
         for child_id in store.child_skill_line_ids_like_cpp(skill_id) {
-            accumulate_skill_bonus_recursive_like_cpp(target, child_id, amount, Some(store), visited);
+            accumulate_skill_bonus_recursive_like_cpp(
+                target,
+                child_id,
+                amount,
+                Some(store),
+                visited,
+            );
         }
     }
 }
@@ -95,10 +101,10 @@ mod tests {
     use std::time::Instant;
 
     use wow_core::ObjectGuid;
+    use wow_data::character_progression::ChrRacesStore;
     use wow_data::spell::aura_types::{
         SPELL_AURA_MOD_SKILL, SPELL_AURA_MOD_SKILL_2, SPELL_AURA_MOD_SKILL_TALENT,
     };
-    use wow_data::character_progression::ChrRacesStore;
     use wow_data::{
         SkillLineEntry, SkillLineStore, SpellChainStoreLikeCpp, SpellEffectInfo,
         SpellGroupStackRuleStoreLikeCpp, SpellGroupStoreLikeCpp, SpellInfo, SpellStore,
@@ -156,10 +162,22 @@ mod tests {
     #[test]
     fn skill_aura_bonuses_split_perm_and_temp_skip_defense_and_propagate_to_children() {
         let mut spells = SpellStore::new();
-        spells.insert(1001, mk_skill_aura_spell(1001, SPELL_AURA_MOD_SKILL_TALENT, 202, 15));
-        spells.insert(1002, mk_skill_aura_spell(1002, SPELL_AURA_MOD_SKILL, 202, 5));
-        spells.insert(1003, mk_skill_aura_spell(1003, SPELL_AURA_MOD_SKILL_2, 164, 10));
-        spells.insert(1004, mk_skill_aura_spell(1004, SPELL_AURA_MOD_SKILL_TALENT, 95, 25));
+        spells.insert(
+            1001,
+            mk_skill_aura_spell(1001, SPELL_AURA_MOD_SKILL_TALENT, 202, 15),
+        );
+        spells.insert(
+            1002,
+            mk_skill_aura_spell(1002, SPELL_AURA_MOD_SKILL, 202, 5),
+        );
+        spells.insert(
+            1003,
+            mk_skill_aura_spell(1003, SPELL_AURA_MOD_SKILL_2, 164, 10),
+        );
+        spells.insert(
+            1004,
+            mk_skill_aura_spell(1004, SPELL_AURA_MOD_SKILL_TALENT, 95, 25),
+        );
 
         let mut auras = HashMap::new();
         auras.insert(0, mk_app(1001, 0, 15, 202));

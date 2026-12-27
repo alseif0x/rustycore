@@ -116,10 +116,12 @@ async fn persist_prepared_ticket(
             port.save_bug_ticket_like_cpp(t.to_persist_row()).await
         }
         PreparedSupportTicketSaveLikeCpp::Complaint(c) => {
-            port.save_complaint_ticket_like_cpp(c.to_persist_row()).await
+            port.save_complaint_ticket_like_cpp(c.to_persist_row())
+                .await
         }
         PreparedSupportTicketSaveLikeCpp::Suggestion(t) => {
-            port.save_suggestion_ticket_like_cpp(t.to_persist_row()).await
+            port.save_suggestion_ticket_like_cpp(t.to_persist_row())
+                .await
         }
     };
     match outcome {
@@ -168,9 +170,10 @@ async fn persist_reset_kind(
     match outcome {
         PersistenceOutcomeLikeCpp::Applied { .. } => Ok(()),
         PersistenceOutcomeLikeCpp::Failed { reason }
-        | PersistenceOutcomeLikeCpp::Unknown { reason } => {
-            Err(format!("Failed to reset {} tickets: {reason}", kind.as_str()))
-        }
+        | PersistenceOutcomeLikeCpp::Unknown { reason } => Err(format!(
+            "Failed to reset {} tickets: {reason}",
+            kind.as_str()
+        )),
     }
 }
 
@@ -250,7 +253,9 @@ where
     let (actor_guid, actor_name, actor_sec) = actor_identity(host);
 
     // Resolve target GM (either caller self or an online player in PlayerRegistry).
-    let (target_guid, target_name, target_security) = if actor_name.eq_ignore_ascii_case(target_name_query) {
+    let (target_guid, target_name, target_security) = if actor_name
+        .eq_ignore_ascii_case(target_name_query)
+    {
         if !host
             .hub_ref()
             .has_rbac_permission_like_cpp(RBAC_PERM_COMMANDS_BE_ASSIGNED_TICKET)
@@ -272,7 +277,9 @@ where
         if !can_be_assigned {
             return "Target player cannot be assigned tickets.".to_string();
         }
-        let sec = perms.as_deref().map_or(if p.is_gm { 2 } else { 0 }, infer_security_from_permissions);
+        let sec = perms
+            .as_deref()
+            .map_or(if p.is_gm { 2 } else { 0 }, infer_security_from_permissions);
         (p.guid, p.name, sec)
     };
 
@@ -356,14 +363,20 @@ where
 {
     let trimmed = args.trim();
     let Some((id_part, comment_part)) = trimmed.split_once(char::is_whitespace) else {
-        return format!("Usage: .ticket {} comment <ticketId> <comment>", kind.as_str());
+        return format!(
+            "Usage: .ticket {} comment <ticketId> <comment>",
+            kind.as_str()
+        );
     };
     let Ok(id) = id_part.parse::<u32>() else {
         return "Invalid ticket ID.".to_string();
     };
     let comment = comment_part.trim();
     if comment.is_empty() {
-        return format!("Usage: .ticket {} comment <ticketId> <comment>", kind.as_str());
+        return format!(
+            "Usage: .ticket {} comment <ticketId> <comment>",
+            kind.as_str()
+        );
     }
     let (actor_guid, actor_name, _) = actor_identity(host);
     let mgr = global_support_mgr_like_cpp();

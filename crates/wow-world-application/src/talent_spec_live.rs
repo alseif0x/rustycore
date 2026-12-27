@@ -86,9 +86,9 @@ async fn handle_set_bonus_talent_groups_like_cpp<H>(
     let max_bonus = (MAX_SPECIALIZATIONS_LIKE_CPP - 1) as u8;
     let clamped = requested_count.min(max_bonus);
     let current = host.hub_ref().player_talent_runtime_snapshot_like_cpp();
-    let (active_group, old_bonus) = current
-        .as_ref()
-        .map_or((0, 0), |rt| (rt.active_group_like_cpp(), rt.bonus_groups_like_cpp()));
+    let (active_group, old_bonus) = current.as_ref().map_or((0, 0), |rt| {
+        (rt.active_group_like_cpp(), rt.bonus_groups_like_cpp())
+    });
 
     if old_bonus != clamped {
         let _ = host
@@ -162,7 +162,9 @@ pub(crate) async fn activate_talent_group_like_cpp<H>(
         .map_or(0, |(_, tc)| tc);
 
     if let Some(ref port) = lifecycle_port
-        && let Some(buttons) = host.hub_ref().represented_action_buttons_snapshot_like_cpp()
+        && let Some(buttons) = host
+            .hub_ref()
+            .represented_action_buttons_snapshot_like_cpp()
     {
         let rows: Vec<PlayerActionButtonSaveLikeCpp> = buttons
             .iter()
@@ -548,15 +550,13 @@ async fn load_and_send_action_buttons_for_spec_like_cpp<H>(
                         let packed = make_action_button_like_cpp(row.action, row.button_type);
                         host.hub_mut()
                             .represented_set_action_button_like_cpp(row.button, packed);
-                        action_buttons[row.button as usize] = UpdateActionButtons::pack_button(
-                            row.action as i32,
-                            row.button_type,
-                        );
+                        action_buttons[row.button as usize] =
+                            UpdateActionButtons::pack_button(row.action as i32, row.button_type);
                     }
                 }
-                let _ = host
-                    .core()
-                    .with_owned_player_mut_like_cpp(|player| player.mark_action_buttons_loaded_like_cpp());
+                let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+                    player.mark_action_buttons_loaded_like_cpp()
+                });
             }
             PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed { reason } => {
                 warn!(
@@ -583,8 +583,8 @@ fn zero_powers_after_spec_swap_like_cpp<H: CreatureDamageHostLikeCpp>(
         .core()
         .with_owned_player_mut_like_cpp(|player| {
             let unit = player.unit_mut();
-            let display_power = PowerType::from_i8(unit.data().display_power as i8)
-                .unwrap_or(PowerType::Mana);
+            let display_power =
+                PowerType::from_i8(unit.data().display_power as i8).unwrap_or(PowerType::Mana);
             let mut entries = Vec::with_capacity(2);
             if display_power != PowerType::Mana && unit.get_power_index(PowerType::Mana).is_some() {
                 unit.set_power(PowerType::Mana, 0);

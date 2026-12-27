@@ -34,8 +34,7 @@ use wow_persistence::{
 };
 
 use crate::{
-    CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction,
-    SqlTransactionCommitError,
+    CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
 fn bug_report_insert_statement_like_cpp(
@@ -327,9 +326,7 @@ impl SupportBugReportPersistencePortLikeCpp for MariaDbSupportBugReportPersisten
             ));
             for (idx, line) in row.chat_lines.iter().enumerate() {
                 tx.append(complaint_chatline_insert_statement_like_cpp(
-                    row.id,
-                    idx as u32,
-                    line,
+                    row.id, idx as u32, line,
                 ));
             }
             tx_outcome(

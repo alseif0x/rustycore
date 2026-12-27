@@ -75,7 +75,11 @@ pub(super) fn resolve_combo_points_for_cast_like_cpp<H: SpellExecutionHostLikeCp
     }
     host.core()
         .canonical_player_snapshot_like_cpp(|player| {
-            if player.unit().get_power_index(PowerType::ComboPoints).is_some() {
+            if player
+                .unit()
+                .get_power_index(PowerType::ComboPoints)
+                .is_some()
+            {
                 player.get_power(PowerType::ComboPoints).max(0)
             } else {
                 0
@@ -104,7 +108,9 @@ pub fn apply_combo_points_to_effect_value_like_cpp(
         return base_points;
     }
     let scaled = f64::from(base_points) + combo_damage * f64::from(combo_points);
-    scaled.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+    scaled
+        .round()
+        .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
 }
 
 /// Resolve combo-point-scaled base points for one spell effect (`SpellInfo.cpp:495-561`).
@@ -155,7 +161,11 @@ pub fn interpolate_combo_spell_duration_ms_like_cpp(
     base_combo_cost: i32,
     consumed_combo_points: i32,
 ) -> i32 {
-    if minduration <= 0 || minduration == maxduration || base_combo_cost <= 0 || consumed_combo_points <= 0 {
+    if minduration <= 0
+        || minduration == maxduration
+        || base_combo_cost <= 0
+        || consumed_combo_points <= 0
+    {
         return minduration;
     }
     let duration_per_cp = (maxduration - minduration) as f32 / base_combo_cost as f32;
@@ -346,7 +356,11 @@ pub(super) fn resolve_effective_aura_duration_ms_like_cpp<H: SpellExecutionHostL
         let store = hub.catalogs.spell_store().map(AsRef::as_ref);
         let duration_index = store
             .and_then(|s| {
-                s.duration_index_for_difficulty_like_cpp(spell_id, spell_difficulty_id, difficulties)
+                s.duration_index_for_difficulty_like_cpp(
+                    spell_id,
+                    spell_difficulty_id,
+                    difficulties,
+                )
             })
             .unwrap_or(0);
         let dur_store = hub.catalogs.spell_catalogs.spell_duration_store.as_deref();
@@ -354,7 +368,11 @@ pub(super) fn resolve_effective_aura_duration_ms_like_cpp<H: SpellExecutionHostL
         let max_ms = wow_data::spell_max_duration_ms_like_cpp(u32::from(duration_index), dur_store);
         let attrs = store
             .and_then(|s| {
-                s.misc_attributes_for_difficulty_like_cpp(spell_id, spell_difficulty_id, difficulties)
+                s.misc_attributes_for_difficulty_like_cpp(
+                    spell_id,
+                    spell_difficulty_id,
+                    difficulties,
+                )
             })
             .unwrap_or([0; 15]);
         let dispel_type = store.map_or(0, |s| {
@@ -429,14 +447,10 @@ pub(super) fn resolve_effective_aura_duration_ms_like_cpp<H: SpellExecutionHostL
 
     // 2. C++ `Aura::CalcMaxDuration` `SpellModOp::Duration` (`SpellAuras.cpp:891-892`).
     if caster_is_session_player && duration > 0 {
-        duration = apply_player_spell_mod_like_cpp(
-            host,
-            spell_id,
-            SpellModOp::Duration,
-            duration as f32,
-        )
-        .round()
-        .max(0.0) as i32;
+        duration =
+            apply_player_spell_mod_like_cpp(host, spell_id, SpellModOp::Duration, duration as f32)
+                .round()
+                .max(0.0) as i32;
     }
 
     // 3. C++ `SPELL_ATTR8_HASTE_AFFECTS_DURATION` (`SpellAuras.cpp:915-916`).
@@ -613,10 +627,12 @@ pub(super) fn apply_combo_scaled_aura_amounts_like_cpp<H: SpellExecutionHostLike
             if let Some(mut app) = existing {
                 app.represented_effect_amounts = scaled_effects
                     .iter()
-                    .map(|&(effect_index, amount)| RepresentedAuraEffectAmountLikeCpp {
-                        effect_index,
-                        amount,
-                    })
+                    .map(
+                        |&(effect_index, amount)| RepresentedAuraEffectAmountLikeCpp {
+                            effect_index,
+                            amount,
+                        },
+                    )
                     .collect();
                 player.insert_player_visible_aura_like_cpp(app);
             }
@@ -624,38 +640,44 @@ pub(super) fn apply_combo_scaled_aura_amounts_like_cpp<H: SpellExecutionHostLike
     } else if target_guid.is_any_type_creature()
         && let Ok(spell_u32) = u32::try_from(spell_id)
     {
-        let _ = host
-            .core_mut()
-            .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
-                let auras = &mut creature.unit_mut().subsystems_mut().auras;
-                let aura_ref = wow_entities::AuraRef::new(spell_u32, caster_guid);
-                let stacks = auras
-                    .loaded_aura_state_like_cpp(aura_ref)
-                    .map_or(1u8, |s| s.stack_amount.max(1));
-                let slot = auras
-                    .applied_auras
-                    .iter()
-                    .find(|a| a.spell_id == spell_u32 && a.caster_guid == caster_guid)
-                    .map(|a| a.slot);
-                let Some(slot) = slot else {
-                    return;
-                };
-                for &(idx, per_stack) in &scaled_effects {
-                    let total = per_stack.saturating_mul(i32::from(stacks));
-                    let eff_ref =
-                        AppliedAuraRef::new(spell_u32, caster_guid, slot, 1u32 << u32::from(idx));
-                    auras.applied_aura_amounts.insert(eff_ref, total);
-                }
-                if let Some(vis) = auras.visible_aura_applications_like_cpp.get_mut(&slot) {
-                    vis.effect_amounts = scaled_effects
+        let _ =
+            host.core_mut()
+                .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
+                    let auras = &mut creature.unit_mut().subsystems_mut().auras;
+                    let aura_ref = wow_entities::AuraRef::new(spell_u32, caster_guid);
+                    let stacks = auras
+                        .loaded_aura_state_like_cpp(aura_ref)
+                        .map_or(1u8, |s| s.stack_amount.max(1));
+                    let slot = auras
+                        .applied_auras
                         .iter()
-                        .map(|&(effect_index, per_stack)| VisibleAuraEffectAmountLikeCpp {
-                            effect_index,
-                            amount: per_stack.saturating_mul(i32::from(stacks)),
-                        })
-                        .collect();
-                }
-            });
+                        .find(|a| a.spell_id == spell_u32 && a.caster_guid == caster_guid)
+                        .map(|a| a.slot);
+                    let Some(slot) = slot else {
+                        return;
+                    };
+                    for &(idx, per_stack) in &scaled_effects {
+                        let total = per_stack.saturating_mul(i32::from(stacks));
+                        let eff_ref = AppliedAuraRef::new(
+                            spell_u32,
+                            caster_guid,
+                            slot,
+                            1u32 << u32::from(idx),
+                        );
+                        auras.applied_aura_amounts.insert(eff_ref, total);
+                    }
+                    if let Some(vis) = auras.visible_aura_applications_like_cpp.get_mut(&slot) {
+                        vis.effect_amounts = scaled_effects
+                            .iter()
+                            .map(
+                                |&(effect_index, per_stack)| VisibleAuraEffectAmountLikeCpp {
+                                    effect_index,
+                                    amount: per_stack.saturating_mul(i32::from(stacks)),
+                                },
+                            )
+                            .collect();
+                    }
+                });
     }
 }
 
@@ -678,7 +700,10 @@ pub(super) fn apply_add_combo_points_effect_like_cpp<H: SpellExecutionHostLikeCp
         .0
         .cast_primary_target_missed_like_cpp()
     {
-        debug!(spell_id, "SPELL_EFFECT_ADD_COMBO_POINTS skipped due to cast miss");
+        debug!(
+            spell_id,
+            "SPELL_EFFECT_ADD_COMBO_POINTS skipped due to cast miss"
+        );
         return;
     }
     let mutation = host.core().mutate_canonical_player_like_cpp(|player| {
@@ -801,7 +826,11 @@ pub(super) fn maybe_refund_power_cost_on_miss_like_cpp<H: SpellExecutionHostLike
         (!updated_powers.is_empty()).then(|| (updated_powers, player.values_update(true)))
     });
     if let Some(Some((updated_powers, update))) = outcome {
-        debug!(spell_id, ?updated_powers, "SPELL_ATTR1_DISCOUNT_POWER_ON_MISS refunded power");
+        debug!(
+            spell_id,
+            ?updated_powers,
+            "SPELL_ATTR1_DISCOUNT_POWER_ON_MISS refunded power"
+        );
         host.send_packet(&PowerUpdate {
             guid: player_guid,
             powers: updated_powers,
@@ -816,15 +845,39 @@ mod tests {
 
     #[test]
     fn combo_value_and_duration_math_match_cpp_formulas() {
-        assert_eq!(apply_combo_points_to_effect_value_like_cpp(100, 0.0, 50.0, 0.0, 5), 350);
-        assert_eq!(apply_combo_points_to_effect_value_like_cpp(100, 0.0, 50.0, 0.0, 0), 100);
-        assert_eq!(apply_combo_points_to_effect_value_like_cpp(200, 1.5, 0.0, 0.25, 4), 400);
+        assert_eq!(
+            apply_combo_points_to_effect_value_like_cpp(100, 0.0, 50.0, 0.0, 5),
+            350
+        );
+        assert_eq!(
+            apply_combo_points_to_effect_value_like_cpp(100, 0.0, 50.0, 0.0, 0),
+            100
+        );
+        assert_eq!(
+            apply_combo_points_to_effect_value_like_cpp(200, 1.5, 0.0, 0.25, 4),
+            400
+        );
         // Slice and Dice: 9000..21000 across 5 CP -> 3000ms per CP? (21000-9000)/5 = 2400 -> 1 CP = 11400, 5 CP = 21000.
-        assert_eq!(interpolate_combo_spell_duration_ms_like_cpp(9_000, 21_000, 5, 1), 11_400);
-        assert_eq!(interpolate_combo_spell_duration_ms_like_cpp(9_000, 21_000, 5, 5), 21_000);
-        assert_eq!(interpolate_combo_spell_duration_ms_like_cpp(6_000, 6_000, 5, 5), 6_000);
+        assert_eq!(
+            interpolate_combo_spell_duration_ms_like_cpp(9_000, 21_000, 5, 1),
+            11_400
+        );
+        assert_eq!(
+            interpolate_combo_spell_duration_ms_like_cpp(9_000, 21_000, 5, 5),
+            21_000
+        );
+        assert_eq!(
+            interpolate_combo_spell_duration_ms_like_cpp(6_000, 6_000, 5, 5),
+            6_000
+        );
         // Negative duration mod takes min(always, not_stack), never doubles them.
-        assert_eq!(apply_negative_duration_mods_like_cpp(6_000, -15, -25, 0, 0), 4_500);
-        assert_eq!(apply_negative_duration_mods_like_cpp(6_000, -30, -20, -10, -25), 3_150);
+        assert_eq!(
+            apply_negative_duration_mods_like_cpp(6_000, -15, -25, 0, 0),
+            4_500
+        );
+        assert_eq!(
+            apply_negative_duration_mods_like_cpp(6_000, -30, -20, -10, -25),
+            3_150
+        );
     }
 }

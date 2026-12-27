@@ -227,7 +227,9 @@ pub(crate) fn evaluate_smart_cast_hit_result_like_cpp(
 ) -> (CreatureSpellTargetHitResultLikeCpp, bool) {
     let auras = &victim_unit.subsystems().auras;
     let attributes = spell_store
-        .and_then(|s| s.misc_attributes_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store))
+        .and_then(|s| {
+            s.misc_attributes_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store)
+        })
         .unwrap_or([0; 15]);
     let ignores_all_immunities = attributes[0] & SPELL_ATTR0_NO_IMMUNITIES_LIKE_CPP != 0;
     let ignores_school_immunities = attributes[2] & SPELL_ATTR2_NO_SCHOOL_IMMUNITIES_LIKE_CPP != 0;
@@ -303,7 +305,9 @@ pub(crate) fn evaluate_smart_cast_hit_result_like_cpp(
     // Fallback when spell has no hydrated `SpellHitMetadata` (e.g. lightweight SmartAI/BossAI
     // spell rows): still enforce active `SPELL_AURA_REFLECT_SPELLS` (`74`) / `163`.
     if !no_reflection {
-        let reflect_pct = auras.spell_reflect_chance_like_cpp(school_mask).clamp(0, 100);
+        let reflect_pct = auras
+            .spell_reflect_chance_like_cpp(school_mask)
+            .clamp(0, 100);
         if reflect_pct > 0 {
             let roll = irand_like_cpp(0, 99);
             if roll < reflect_pct {
@@ -385,7 +389,8 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
     let Some(base_spell) = spell_store.get(spell_id) else {
         return;
     };
-    let effective_spell = creature_ai_effective_spell_info_like_cpp(base_spell, difficulty_id, config);
+    let effective_spell =
+        creature_ai_effective_spell_info_like_cpp(base_spell, difficulty_id, config);
     let attributes = spell_store
         .misc_attributes_for_difficulty_like_cpp(
             spell_id,
@@ -471,8 +476,17 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             let mut cur_val = eff.effect_base_points;
             for hk in [Hk::EffectLaunchTarget, Hk::EffectHit, Hk::EffectHitTarget] {
                 let out = run_map_effect_hit_hook_like_cpp(
-                    managed.map(), map_id, Some(store), hk, spell_id, idx_u8, caster_guid,
-                    effective_target_guid, cur_val, cur_val, cur_val,
+                    managed.map(),
+                    map_id,
+                    Some(store),
+                    hk,
+                    spell_id,
+                    idx_u8,
+                    caster_guid,
+                    effective_target_guid,
+                    cur_val,
+                    cur_val,
+                    cur_val,
                 );
                 eff_prevented |= out.prevent_default_effect;
                 if out.effect_value != cur_val {
@@ -521,14 +535,24 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
                     && let Some(managed) = manager.find_map(u32::from(map_id), instance_id)
                 {
                     wow_world_spell::spell_scripts::run_map_aura_calc_amount_hook_like_cpp(
-                        managed.map(), map_id, Some(store), spell_id,
+                        managed.map(),
+                        map_id,
+                        Some(store),
+                        spell_id,
                         eff.effect_index.min(u32::from(u8::MAX)) as u8,
-                        caster_guid, effective_target_guid, base_val,
+                        caster_guid,
+                        effective_target_guid,
+                        base_val,
                     )
                 } else {
                     base_val
                 };
-                aura_effects.push((eff.effect_index, eff.effect_aura, val, eff.effect_misc_value_1));
+                aura_effects.push((
+                    eff.effect_index,
+                    eff.effect_aura,
+                    val,
+                    eff.effect_misc_value_1,
+                ));
             }
             e if spell_effect_types::is_unit_area_aura_effect_like_cpp(e) => {
                 has_unit_area_aura = true;
@@ -550,15 +574,37 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
     };
     if has_unit_area_aura && !reflected {
         let _ = crate::creature_area_aura_tick::register_creature_owned_unit_area_aura_like_cpp(
-            manager, map_id, instance_id, effective_target_guid, caster_guid, cast_id,
-            spell_id, difficulty_id, spell_x_spell_visual_id, aura_duration_ms, attributes,
-            &effective_spell, config,
+            manager,
+            map_id,
+            instance_id,
+            effective_target_guid,
+            caster_guid,
+            cast_id,
+            spell_id,
+            difficulty_id,
+            spell_x_spell_visual_id,
+            aura_duration_ms,
+            attributes,
+            &effective_spell,
+            config,
         );
     }
     crate::creature_spell_dispel::execute_creature_spell_dispel_effects_on_map_like_cpp(
-        manager, map_id, instance_id, caster_guid, effective_target_guid, spell_id,
-        difficulty_id, reflected, &effective_spell, spell_store, source_position,
-        visibility_range, config, plan, &mut pending_deaths,
+        manager,
+        map_id,
+        instance_id,
+        caster_guid,
+        effective_target_guid,
+        spell_id,
+        difficulty_id,
+        reflected,
+        &effective_spell,
+        spell_store,
+        source_position,
+        visibility_range,
+        config,
+        plan,
+        &mut pending_deaths,
     );
     let aura_is_positive = wow_data::represented_spell_is_positive_like_cpp(&effective_spell);
 
@@ -575,7 +621,9 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
 
     if effective_target_guid.is_player() {
         if let Some(managed) = manager.find_map_mut(u32::from(map_id), instance_id)
-            && let Some(player) = managed.map_mut().get_typed_player_mut(effective_target_guid)
+            && let Some(player) = managed
+                .map_mut()
+                .get_typed_player_mut(effective_target_guid)
             && player.unit().is_alive()
         {
             if damage_raw > 0 {
@@ -613,9 +661,17 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
                 if !lethal_player_victim && (final_dmg > 0 || damage_res.absorbed > 0) {
                     let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
                     let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
-                        player.unit_mut(), true, Some(spell_store),
-                        config.difficulty_store.as_deref(), None, difficulty_id,
-                        Some(spell_id), true, final_dmg > 0, true, now_ms,
+                        player.unit_mut(),
+                        true,
+                        Some(spell_store),
+                        config.difficulty_store.as_deref(),
+                        None,
+                        difficulty_id,
+                        Some(spell_id),
+                        true,
+                        final_dmg > 0,
+                        true,
+                        now_ms,
                     );
                     if !broken.is_empty() {
                         damage_broken_slots.extend(broken.into_iter().map(|(s, _)| s));
@@ -635,18 +691,36 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             if !aura_effects.is_empty() && !lethal_player_victim && player.unit().is_alive() {
                 let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
                 let dr = wow_world_spell::resolve_and_advance_diminishing_on_unit_like_cpp(
-                    &mut player.unit_mut().subsystems_mut().auras, true, 0, false,
-                    &effective_spell, aura_duration_ms, now_ms, difficulty_id,
-                    config.difficulty_store.as_deref(), None,
+                    &mut player.unit_mut().subsystems_mut().auras,
+                    true,
+                    0,
+                    false,
+                    &effective_spell,
+                    aura_duration_ms,
+                    now_ms,
+                    difficulty_id,
+                    config.difficulty_store.as_deref(),
+                    None,
                 );
                 if !dr.immune && dr.duration_ms != 0 {
                     applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
-                        &mut player.unit_mut().subsystems_mut().auras, caster_guid,
-                        effective_target_guid, cast_id, spell_id, difficulty_id,
-                        u16::from(caster_level), dr.duration_ms, aura_is_positive, &aura_effects,
+                        &mut player.unit_mut().subsystems_mut().auras,
+                        caster_guid,
+                        effective_target_guid,
+                        cast_id,
+                        spell_id,
+                        difficulty_id,
+                        u16::from(caster_level),
+                        dr.duration_ms,
+                        aura_is_positive,
+                        &aura_effects,
                     );
                     if dr.group != wow_entities::DIMINISHING_NONE {
-                        player.unit_mut().subsystems_mut().auras.apply_diminishing_aura(dr.group, true, now_ms);
+                        player
+                            .unit_mut()
+                            .subsystems_mut()
+                            .auras
+                            .apply_diminishing_aura(dr.group, true, now_ms);
                     }
                     sync_unit_cc_flags_from_auras_like_cpp(player.unit_mut());
                 }
@@ -655,9 +729,7 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
         // Admit lethal native player death BEFORE zeroing HP when running under the
         // async `native_combat.rs` loop (which awaits `MapPlayerCombatCall::NativeDeath`
         // strictly outside the `MapManager` lock).
-        if lethal_player_victim
-            && let Some(deaths) = pending_deaths.as_deref_mut()
-        {
+        if lethal_player_victim && let Some(deaths) = pending_deaths.as_deref_mut() {
             deaths.push(admit_map_player_death(
                 manager,
                 MapKey::new(u32::from(map_id), instance_id),
@@ -668,7 +740,9 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
         }
     } else if effective_target_guid.is_any_type_creature()
         && let Some(managed) = manager.find_map_mut(u32::from(map_id), instance_id)
-        && let Some(creature) = managed.map_mut().get_typed_creature_mut(effective_target_guid)
+        && let Some(creature) = managed
+            .map_mut()
+            .get_typed_creature_mut(effective_target_guid)
         && creature.is_alive()
     {
         if damage_raw > 0 {
@@ -701,9 +775,17 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             } else if final_dmg > 0 || damage_res.absorbed > 0 {
                 let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
                 let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
-                    creature.unit_mut(), false, Some(spell_store),
-                    config.difficulty_store.as_deref(), None, difficulty_id,
-                    Some(spell_id), true, final_dmg > 0, true, now_ms,
+                    creature.unit_mut(),
+                    false,
+                    Some(spell_store),
+                    config.difficulty_store.as_deref(),
+                    None,
+                    difficulty_id,
+                    Some(spell_id),
+                    true,
+                    final_dmg > 0,
+                    true,
+                    now_ms,
                 );
                 if !broken.is_empty() {
                     damage_broken_slots.extend(broken.into_iter().map(|(s, _)| s));
@@ -718,7 +800,17 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             .map(|pkt| pkt.to_bytes());
         }
         let is_totem_target = creature.is_totem_unit_type_like_cpp();
-        if heal_raw > 0 && creature.is_alive() && !(is_totem_target && effective_spell.effects().iter().any(|e| e.effect == spell_effect_types::SPELL_EFFECT_HEAL && wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(&effective_spell, e))) {
+        if heal_raw > 0
+            && creature.is_alive()
+            && !(is_totem_target
+                && effective_spell.effects().iter().any(|e| {
+                    e.effect == spell_effect_types::SPELL_EFFECT_HEAL
+                        && wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(
+                            &effective_spell,
+                            e,
+                        )
+                }))
+        {
             let cur_hp = creature.current_health();
             let max_hp = creature.max_health();
             let next = cur_hp.saturating_add(u64::from(heal_raw)).min(max_hp);
@@ -732,7 +824,14 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             )
             .map(|pkt| pkt.to_bytes());
         }
-        let totem_aura_immune = is_totem_target && effective_spell.effects().iter().filter(|e| e.effect == spell_effect_types::SPELL_EFFECT_APPLY_AURA).all(|e| wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(&effective_spell, e));
+        let totem_aura_immune = is_totem_target
+            && effective_spell
+                .effects()
+                .iter()
+                .filter(|e| e.effect == spell_effect_types::SPELL_EFFECT_APPLY_AURA)
+                .all(|e| {
+                    wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(&effective_spell, e)
+                });
         if !aura_effects.is_empty() && creature.is_alive() && !totem_aura_immune {
             applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
                 &mut creature.unit_mut().subsystems_mut().auras,
@@ -760,9 +859,17 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
         for &(eff_idx, _, amt, _) in &aura_effects {
             for hk in [Hk::OnEffectApply, Hk::AfterEffectApply] {
                 let out = run_map_aura_lifecycle_hook_like_cpp(
-                    managed.map(), map_id, Some(store), hk, spell_id,
-                    eff_idx.min(u32::from(u8::MAX)) as u8, caster_guid, effective_target_guid,
-                    amt, 1, 0,
+                    managed.map(),
+                    map_id,
+                    Some(store),
+                    hk,
+                    spell_id,
+                    eff_idx.min(u32::from(u8::MAX)) as u8,
+                    caster_guid,
+                    effective_target_guid,
+                    amt,
+                    1,
+                    0,
                 );
                 script_actions.extend(out.actions);
             }
@@ -770,7 +877,10 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
     }
     if !script_actions.is_empty() {
         let _ = wow_world_spell::spell_scripts::flush_script_actions_for_creature_map_like_cpp(
-            manager, map_id, instance_id, script_actions,
+            manager,
+            map_id,
+            instance_id,
+            script_actions,
         );
     }
 
@@ -781,12 +891,20 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             update_all: false,
             auras: damage_broken_slots
                 .into_iter()
-                .map(|slot| AuraInfoLikeCpp { slot, aura_data: None })
+                .map(|slot| AuraInfoLikeCpp {
+                    slot,
+                    aura_data: None,
+                })
                 .collect(),
         };
         push_nearby_spell_effect_event_like_cpp(
-            plan, effective_target_guid, map_id, instance_id,
-            source_position, visibility_range, clear_pkt.to_bytes(),
+            plan,
+            effective_target_guid,
+            map_id,
+            instance_id,
+            source_position,
+            visibility_range,
+            clear_pkt.to_bytes(),
         );
     }
     if damage_raw > 0 {
@@ -920,7 +1038,9 @@ pub(crate) fn resolve_aura_duration_ms_like_cpp(
     difficulty_store: Option<&DifficultyStore>,
 ) -> i32 {
     spell_store
-        .and_then(|s| s.duration_index_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store))
+        .and_then(|s| {
+            s.duration_index_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store)
+        })
         .filter(|&idx| idx != 0)
         .and_then(|idx| spell_duration_store.and_then(|ds| ds.get(u32::from(idx))))
         .map_or(-1, |entry| entry.duration)

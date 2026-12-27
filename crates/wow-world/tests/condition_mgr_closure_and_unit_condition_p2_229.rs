@@ -19,10 +19,11 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use wow_ai::{SmartEventContext, SmartEventType, SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType};
-use wow_conditions::{
-    clear_condition_mgr_store_like_cpp, set_condition_mgr_store_like_cpp,
+use wow_ai::{
+    SmartEventContext, SmartEventType, SmartScriptHolder, SmartScriptRuntime, SmartScriptStore,
+    SmartScriptType,
 };
+use wow_conditions::{clear_condition_mgr_store_like_cpp, set_condition_mgr_store_like_cpp};
 use wow_constants::{ConditionSourceType, ConditionType, DeathState, ServerOpcodes};
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::{SpellVisualCasterKind, select_spell_visual_id_with_evaluators};
@@ -102,7 +103,9 @@ fn spawn_test_player(
         if g.find_map(0, 0).is_none() {
             g.create_world_map(0, 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -273,9 +276,11 @@ fn unit_condition_db2_evaluation_and_spell_visual_selection_like_cpp() {
         op: [4, 6, 0, 0, 0, 0, 0, 0],
         value: [30, 80, 0, 0, 0, 0, 0, 0],
     };
-    let uc_store = Arc::new(UnitConditionStoreLikeCpp::from_entries([cond_501, cond_502]));
-    let presence =
-        ConditionPresenceCatalog::from_effective_ids([], [501, 502]).with_unit_condition_store(uc_store);
+    let uc_store = Arc::new(UnitConditionStoreLikeCpp::from_entries([
+        cond_501, cond_502,
+    ]));
+    let presence = ConditionPresenceCatalog::from_effective_ids([], [501, 502])
+        .with_unit_condition_store(uc_store);
 
     // Without aura 1459: cond 501 fails, cond 502 passes (level 80 >= 80).
     let core = SessionHubHostLikeCpp::core(&player.session);
@@ -316,8 +321,10 @@ fn unit_condition_db2_evaluation_and_spell_visual_selection_like_cpp() {
             SpellVisualCasterKind::Player,
             |_| Ok(true),
             |cid| {
-                Ok(eval_player_caster_unit_condition_like_cpp(core, cid, Some(&presence), None)
-                    .unwrap_or(false))
+                Ok(
+                    eval_player_caster_unit_condition_like_cpp(core, cid, Some(&presence), None)
+                        .unwrap_or(false),
+                )
             },
         )
         .unwrap()
@@ -327,7 +334,12 @@ fn unit_condition_db2_evaluation_and_spell_visual_selection_like_cpp() {
     // Apply Arcane Intellect (1459) -> cond 501 passes -> row 9001 selected!
     {
         let mut g = canonical.lock().unwrap();
-        let p = g.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(player.guid).unwrap();
+        let p = g
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player.guid)
+            .unwrap();
         add_visible_aura(p, 1459, 0);
     }
     assert_eq!(
@@ -342,7 +354,14 @@ fn areatrigger_client_and_spell_proc_conditions_evaluate_full_snapshots_like_cpp
     let _guard = GLOBAL_TEST_LOCK.lock().unwrap();
     let canonical = shared_map_manager();
     let registry = Arc::new(PlayerRegistry::new());
-    let player = spawn_test_player(&canonical, &registry, 2, 200, "TriggerTester", Position::ZERO);
+    let player = spawn_test_player(
+        &canonical,
+        &registry,
+        2,
+        200,
+        "TriggerTester",
+        Position::ZERO,
+    );
 
     // AreaTrigger 777 requires QuestRewarded(9001) AND Aura(1459) — both previously rejected by 17-type whitelist!
     // AreaTrigger 778 has script_id != 0 -> must still fail closed!
@@ -416,7 +435,9 @@ fn areatrigger_client_and_spell_proc_conditions_evaluate_full_snapshots_like_cpp
 
         // Satisfy QuestRewarded(9001) + Aura(1459) + Aura(7302).
         let p = map.get_typed_player_mut(player.guid).unwrap();
-        p.gameplay_state_mut().quests.set_rewarded_like_cpp(9001, true);
+        p.gameplay_state_mut()
+            .quests
+            .set_rewarded_like_cpp(9001, true);
         add_visible_aura(p, 1459, 0);
         add_visible_aura(p, 7302, 1);
 
@@ -545,7 +566,12 @@ fn smart_event_conditions_gate_reactive_gossip_and_polling_5000ms_recheck_like_c
     {
         let g = canonical.lock().unwrap();
         assert_eq!(
-            g.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().faction(),
+            g.find_map(0, 0)
+                .unwrap()
+                .map()
+                .get_typed_creature(npc_guid)
+                .unwrap()
+                .faction(),
             14
         );
     }
@@ -574,7 +600,12 @@ fn smart_event_conditions_gate_reactive_gossip_and_polling_5000ms_recheck_like_c
     // Grant aura 21562 -> at 4_900ms still waiting (5_000ms recheck, NOT 30_000ms!), at +200ms fires!
     {
         let mut g = canonical.lock().unwrap();
-        let p = g.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(player.guid).unwrap();
+        let p = g
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player.guid)
+            .unwrap();
         add_visible_aura(p, 21562, 0);
     }
     ctx.condition_filter = {
@@ -606,7 +637,12 @@ fn smart_event_conditions_gate_reactive_gossip_and_polling_5000ms_recheck_like_c
     {
         let g = canonical.lock().unwrap();
         assert_eq!(
-            g.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().faction(),
+            g.find_map(0, 0)
+                .unwrap()
+                .map()
+                .get_typed_creature(npc_guid)
+                .unwrap()
+                .faction(),
             35
         );
     }
@@ -642,7 +678,10 @@ fn vehicle_spell_filter_passive_apply_and_creature_template_vehicle_1000ms_eject
 
     let mut spell_store = SpellStore::new();
     // SPELL_ATTR0_PASSIVE = 0x0000_0040
-    spell_store.insert_spell_misc_attributes_like_cpp(60002, [0x0000_0040, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    spell_store.insert_spell_misc_attributes_like_cpp(
+        60002,
+        [0x0000_0040, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    );
 
     // VehicleSpell: spell 60001 requires pilot to have Aura 8888 (pilot does NOT have it).
     // CreatureTemplateVehicle: requires pilot to have Aura 9999.
@@ -721,7 +760,12 @@ fn vehicle_spell_filter_passive_apply_and_creature_template_vehicle_1000ms_eject
     assert!(has_u32(&raw, make_unit_action_button_like_cpp(60002, 9)));
     {
         let g = canonical.lock().unwrap();
-        let c = g.find_map(0, 0).unwrap().map().get_typed_creature(veh_guid).unwrap();
+        let c = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(veh_guid)
+            .unwrap();
         assert!(
             c.unit()
                 .subsystems()
@@ -741,7 +785,12 @@ fn vehicle_spell_filter_passive_apply_and_creature_template_vehicle_1000ms_eject
     );
     {
         let g = canonical.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(pilot.guid).unwrap();
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(pilot.guid)
+            .unwrap();
         assert_eq!(p.unit().subsystems().vehicle.vehicle_guid, Some(veh_guid));
     }
     assert_eq!(
@@ -751,7 +800,12 @@ fn vehicle_spell_filter_passive_apply_and_creature_template_vehicle_1000ms_eject
     assert!(drain_opcodes(&pilot.realm_rx).contains(&Some(ServerOpcodes::ControlUpdate)));
     {
         let g = canonical.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(pilot.guid).unwrap();
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(pilot.guid)
+            .unwrap();
         assert!(p.unit().subsystems().vehicle.vehicle_guid.is_none());
     }
 

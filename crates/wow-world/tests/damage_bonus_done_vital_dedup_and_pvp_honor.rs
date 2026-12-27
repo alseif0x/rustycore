@@ -147,7 +147,12 @@ fn db2_eff(
     }
 }
 
-fn aura_app(slot: u8, spell_id: i32, caster_guid: ObjectGuid, amount: i32) -> AuraApplicationLikeCpp {
+fn aura_app(
+    slot: u8,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    amount: i32,
+) -> AuraApplicationLikeCpp {
     AuraApplicationLikeCpp {
         spell_id,
         difficulty_id: 0,
@@ -203,7 +208,11 @@ fn make_session_with_player(
     instance_id: u32,
     race: u8,
     level: u8,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let handle = {
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(u32::from(map_id), instance_id);
@@ -302,25 +311,121 @@ fn spell_damage_and_melee_damage_bonus_done_apply_spell_mods_and_weapon_rules_li
         c.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(aura_app(0, AURA_VICTIM_AP_BONUS as i32, p_guid, 7));
+            .insert_runtime_application_like_cpp(aura_app(
+                0,
+                AURA_VICTIM_AP_BONUS as i32,
+                p_guid,
+                7,
+            ));
         map.insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
             .unwrap();
     }
 
     let specs: &[(u32, u32, i32, i32, i32, [u32; 4])] = &[
-        (SPELL_FIRE_NUKE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, [0; 4]),
-        (SPELL_HOLY_STRIKE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, [0; 4]),
-        (SPELL_HOLY_STRIKE_IGNORED, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, [0; 4]),
-        (AURA_VICTIM_AP_BONUS, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 7, 0, [0; 4]),
-        (AURA_FLAT_DMG_MOD, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_ADD_FLAT_MODIFIER, 20, SpellModOp::HealingAndDamage as i32, [0x01, 0, 0, 0]),
-        (AURA_PCT_DMG_MOD, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_ADD_PCT_MODIFIER, 25, SpellModOp::HealingAndDamage as i32, [0x01, 0, 0, 0]),
-        (AURA_COEFF_PCT_MOD, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_ADD_PCT_MODIFIER, 50, SpellModOp::BonusCoefficient as i32, [0x01, 0, 0, 0]),
-        (AURA_OTHER_FAMILY_MOD, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_ADD_PCT_MODIFIER, 500, SpellModOp::HealingAndDamage as i32, [0x01, 0, 0, 0]),
-        (AURA_AUTOATTACK_MOD, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_AUTOATTACK_DAMAGE, 100, 0, [0; 4]),
-        (AURA_VERSUS_UNDEAD_FLAT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_DONE_CREATURE, 10, 32, [0; 4]),
-        (AURA_VERSUS_UNDEAD_AP, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_MELEE_ATTACK_POWER_VERSUS, 7, 32, [0; 4]),
-        (AURA_VERSUS_UNDEAD_PCT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_DONE_VERSUS, 10, 32, [0; 4]),
-        (AURA_MECH_DMG_PCT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_DONE_FOR_MECHANIC, 20, 15, [0; 4]),
+        (
+            SPELL_FIRE_NUKE,
+            SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            100,
+            0,
+            [0; 4],
+        ),
+        (
+            SPELL_HOLY_STRIKE,
+            SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            100,
+            0,
+            [0; 4],
+        ),
+        (
+            SPELL_HOLY_STRIKE_IGNORED,
+            SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            100,
+            0,
+            [0; 4],
+        ),
+        (
+            AURA_VICTIM_AP_BONUS,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS,
+            7,
+            0,
+            [0; 4],
+        ),
+        (
+            AURA_FLAT_DMG_MOD,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_ADD_FLAT_MODIFIER,
+            20,
+            SpellModOp::HealingAndDamage as i32,
+            [0x01, 0, 0, 0],
+        ),
+        (
+            AURA_PCT_DMG_MOD,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_ADD_PCT_MODIFIER,
+            25,
+            SpellModOp::HealingAndDamage as i32,
+            [0x01, 0, 0, 0],
+        ),
+        (
+            AURA_COEFF_PCT_MOD,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_ADD_PCT_MODIFIER,
+            50,
+            SpellModOp::BonusCoefficient as i32,
+            [0x01, 0, 0, 0],
+        ),
+        (
+            AURA_OTHER_FAMILY_MOD,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_ADD_PCT_MODIFIER,
+            500,
+            SpellModOp::HealingAndDamage as i32,
+            [0x01, 0, 0, 0],
+        ),
+        (
+            AURA_AUTOATTACK_MOD,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_AUTOATTACK_DAMAGE,
+            100,
+            0,
+            [0; 4],
+        ),
+        (
+            AURA_VERSUS_UNDEAD_FLAT,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_DAMAGE_DONE_CREATURE,
+            10,
+            32,
+            [0; 4],
+        ),
+        (
+            AURA_VERSUS_UNDEAD_AP,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_MELEE_ATTACK_POWER_VERSUS,
+            7,
+            32,
+            [0; 4],
+        ),
+        (
+            AURA_VERSUS_UNDEAD_PCT,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_DAMAGE_DONE_VERSUS,
+            10,
+            32,
+            [0; 4],
+        ),
+        (
+            AURA_MECH_DMG_PCT,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_DAMAGE_DONE_FOR_MECHANIC,
+            20,
+            15,
+            [0; 4],
+        ),
     ];
 
     let mut base = wow_world_test_support::spell_catalog::canonical_spell_store(
@@ -328,7 +433,10 @@ fn spell_damage_and_melee_damage_bonus_done_apply_spell_mods_and_weapon_rules_li
     );
     let mut effects = Vec::with_capacity(specs.len());
     for (idx, &(id, eff, aura, bp, misc1, mask)) in specs.iter().enumerate() {
-        base.insert(id as i32, spell_info_with_aura(id as i32, eff, aura, bp, misc1, mask));
+        base.insert(
+            id as i32,
+            spell_info_with_aura(id as i32, eff, aura, bp, misc1, mask),
+        );
         effects.push(db2_eff((idx + 1) as u32, id, eff, aura, bp, misc1, mask));
     }
 
@@ -347,8 +455,18 @@ fn spell_damage_and_melee_damage_bonus_done_apply_spell_mods_and_weapon_rules_li
     let mut ignored_attrs = [0i32; 15];
     ignored_attrs[6] = SPELL_ATTR6_IGNORE_CASTER_DAMAGE_MODIFIERS as i32;
     let misc_entries = vec![
-        SpellMiscEntry { id: 1, spell_id: SPELL_FIRE_NUKE, school_mask: 0x04, ..Default::default() },
-        SpellMiscEntry { id: 2, spell_id: SPELL_HOLY_STRIKE, school_mask: 0x02, ..Default::default() },
+        SpellMiscEntry {
+            id: 1,
+            spell_id: SPELL_FIRE_NUKE,
+            school_mask: 0x04,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 2,
+            spell_id: SPELL_HOLY_STRIKE,
+            school_mask: 0x02,
+            ..Default::default()
+        },
         SpellMiscEntry {
             id: 3,
             spell_id: SPELL_HOLY_STRIKE_IGNORED,
@@ -360,18 +478,56 @@ fn spell_damage_and_melee_damage_bonus_done_apply_spell_mods_and_weapon_rules_li
     let (spell_store, spell_misc_store) = hydrate_store(base, categories, misc_entries, effects);
 
     let class_opts = Arc::new(SpellClassOptionsStore::from_entries([
-        SpellClassOptionsEntry { id: 1, spell_id: SPELL_FIRE_NUKE as i32, modal_next_spell: 0, spell_class_set: 3, spell_class_mask: [0x01, 0, 0, 0] },
-        SpellClassOptionsEntry { id: 2, spell_id: SPELL_HOLY_STRIKE as i32, modal_next_spell: 0, spell_class_set: 3, spell_class_mask: [0x01, 0, 0, 0] },
-        SpellClassOptionsEntry { id: 3, spell_id: AURA_FLAT_DMG_MOD as i32, modal_next_spell: 0, spell_class_set: 3, spell_class_mask: [0; 4] },
-        SpellClassOptionsEntry { id: 4, spell_id: AURA_PCT_DMG_MOD as i32, modal_next_spell: 0, spell_class_set: 3, spell_class_mask: [0; 4] },
-        SpellClassOptionsEntry { id: 5, spell_id: AURA_COEFF_PCT_MOD as i32, modal_next_spell: 0, spell_class_set: 3, spell_class_mask: [0; 4] },
-        SpellClassOptionsEntry { id: 6, spell_id: AURA_OTHER_FAMILY_MOD as i32, modal_next_spell: 0, spell_class_set: 8, spell_class_mask: [0; 4] },
+        SpellClassOptionsEntry {
+            id: 1,
+            spell_id: SPELL_FIRE_NUKE as i32,
+            modal_next_spell: 0,
+            spell_class_set: 3,
+            spell_class_mask: [0x01, 0, 0, 0],
+        },
+        SpellClassOptionsEntry {
+            id: 2,
+            spell_id: SPELL_HOLY_STRIKE as i32,
+            modal_next_spell: 0,
+            spell_class_set: 3,
+            spell_class_mask: [0x01, 0, 0, 0],
+        },
+        SpellClassOptionsEntry {
+            id: 3,
+            spell_id: AURA_FLAT_DMG_MOD as i32,
+            modal_next_spell: 0,
+            spell_class_set: 3,
+            spell_class_mask: [0; 4],
+        },
+        SpellClassOptionsEntry {
+            id: 4,
+            spell_id: AURA_PCT_DMG_MOD as i32,
+            modal_next_spell: 0,
+            spell_class_set: 3,
+            spell_class_mask: [0; 4],
+        },
+        SpellClassOptionsEntry {
+            id: 5,
+            spell_id: AURA_COEFF_PCT_MOD as i32,
+            modal_next_spell: 0,
+            spell_class_set: 3,
+            spell_class_mask: [0; 4],
+        },
+        SpellClassOptionsEntry {
+            id: 6,
+            spell_id: AURA_OTHER_FAMILY_MOD as i32,
+            modal_next_spell: 0,
+            spell_class_set: 8,
+            spell_class_mask: [0; 4],
+        },
     ]));
 
     let mut undead_tpl = CreatureTemplateLifecycleRecordLikeCpp::default();
     undead_tpl.entry = 50_139;
     undead_tpl.creature_type = 6; // Undead -> mask 1 << 5 = 32
-    let lifecycle_store = Arc::new(CreatureTemplateLifecycleStoreLikeCpp::from_templates([undead_tpl]));
+    let lifecycle_store = Arc::new(CreatureTemplateLifecycleStoreLikeCpp::from_templates([
+        undead_tpl,
+    ]));
 
     session.set_spell_store(spell_store);
     session.set_spell_misc_store(spell_misc_store);
@@ -383,7 +539,12 @@ fn spell_damage_and_melee_damage_bonus_done_apply_spell_mods_and_weapon_rules_li
     // Seed player effective combat stats (SP = 100, Holy ModDamageDonePercent[1] = 1.5, Fire [2] = 1.0) + active auras.
     {
         let mut mgr = manager.lock().unwrap();
-        let p = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(p_guid).unwrap();
+        let p = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(p_guid)
+            .unwrap();
         p.set_player_aura_authority_complete_like_cpp(true);
         let mut stats = PlayerEffectiveCombatStatsLikeCpp::default();
         stats.spell_power = 100;
@@ -475,10 +636,30 @@ fn vital_and_stat_auras_deduplicate_exclusive_same_effect_stack_groups_like_cpp(
         (HP_FLAT_UNGROUPED, SPELL_AURA_MOD_INCREASE_HEALTH, 200, 0),
         (HP_PCT_WEAK, SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT, 10, 0),
         (HP_PCT_STRONG, SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT, 20, 0),
-        (MANA_FLAT_WEAK, SPELL_AURA_MOD_INCREASE_ENERGY, 300, PowerType::Mana as i32),
-        (MANA_FLAT_STRONG, SPELL_AURA_MOD_INCREASE_ENERGY, 600, PowerType::Mana as i32),
-        (MANA_PCT_WEAK, SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT, 15, PowerType::Mana as i32),
-        (MANA_PCT_STRONG, SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT, 25, PowerType::Mana as i32),
+        (
+            MANA_FLAT_WEAK,
+            SPELL_AURA_MOD_INCREASE_ENERGY,
+            300,
+            PowerType::Mana as i32,
+        ),
+        (
+            MANA_FLAT_STRONG,
+            SPELL_AURA_MOD_INCREASE_ENERGY,
+            600,
+            PowerType::Mana as i32,
+        ),
+        (
+            MANA_PCT_WEAK,
+            SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT,
+            15,
+            PowerType::Mana as i32,
+        ),
+        (
+            MANA_PCT_STRONG,
+            SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT,
+            25,
+            PowerType::Mana as i32,
+        ),
     ];
     let mut spell_store = wow_world_test_support::spell_catalog::canonical_spell_store(
         defs.iter().map(|&(id, ..)| (id as u32, 0)),
@@ -520,9 +701,15 @@ fn vital_and_stat_auras_deduplicate_exclusive_same_effect_stack_groups_like_cpp(
         ]),
         same_effect_stack_by_group_id: BTreeMap::from([
             (1001, BTreeSet::from([SPELL_AURA_MOD_INCREASE_HEALTH])),
-            (1002, BTreeSet::from([SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT])),
+            (
+                1002,
+                BTreeSet::from([SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT]),
+            ),
             (1003, BTreeSet::from([SPELL_AURA_MOD_INCREASE_ENERGY])),
-            (1004, BTreeSet::from([SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT])),
+            (
+                1004,
+                BTreeSet::from([SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT]),
+            ),
         ]),
     };
     let races = ChrRacesStore::from_entries([]);
@@ -537,12 +724,20 @@ fn vital_and_stat_auras_deduplicate_exclusive_same_effect_stack_groups_like_cpp(
     let view = PlayerStatAuraView::new(&auras, catalogs).unwrap();
 
     // Only strongest in group 1001 (800) + ungrouped (200) = 1000.
-    assert_eq!(view.total_aura_modifier(SPELL_AURA_MOD_INCREASE_HEALTH), 1000.0);
+    assert_eq!(
+        view.total_aura_modifier(SPELL_AURA_MOD_INCREASE_HEALTH),
+        1000.0
+    );
     // Only strongest in group 1002 (20%) = 1.20.
-    assert!((view.total_aura_multiplier(SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT) - 1.20).abs() < 1e-5);
+    assert!(
+        (view.total_aura_multiplier(SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT) - 1.20).abs() < 1e-5
+    );
     // Only strongest in group 1003 (600) for Mana.
     assert_eq!(
-        view.total_aura_modifier_by_type_and_misc_value(SPELL_AURA_MOD_INCREASE_ENERGY, PowerType::Mana as i32),
+        view.total_aura_modifier_by_type_and_misc_value(
+            SPELL_AURA_MOD_INCREASE_ENERGY,
+            PowerType::Mana as i32
+        ),
         600
     );
     // Only strongest in group 1004 (25%) for Mana = 1.25.
@@ -557,7 +752,8 @@ fn vital_and_stat_auras_deduplicate_exclusive_same_effect_stack_groups_like_cpp(
 }
 
 #[tokio::test]
-async fn live_pvp_spell_kill_rewards_honor_with_aura_212_emits_pvp_credit_on_realm_and_enforces_gates() {
+async fn live_pvp_spell_kill_rewards_honor_with_aura_212_emits_pvp_credit_on_realm_and_enforces_gates()
+ {
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     let killer_guid = ObjectGuid::create_player(1, 139_301);
     let victim_horde = ObjectGuid::create_player(1, 139_302);
@@ -587,16 +783,80 @@ async fn live_pvp_spell_kill_rewards_honor_with_aura_212_emits_pvp_credit_on_rea
         (AURA_RES_SICK, 0),
         (SPELL_KILL_BLAST, 0),
     ]);
-    base.insert(AURA_HONOR_20 as i32, spell_info_with_aura(AURA_HONOR_20 as i32, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_HONOR_GAIN_PCT, 20, 0, [0; 4]));
-    base.insert(AURA_HONOR_50 as i32, spell_info_with_aura(AURA_HONOR_50 as i32, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_HONOR_GAIN_PCT, 50, 0, [0; 4]));
-    base.insert(AURA_RES_SICK as i32, spell_info_with_aura(AURA_RES_SICK as i32, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_NO_PVP_CREDIT, 0, 0, [0; 4]));
-    base.insert(SPELL_KILL_BLAST as i32, spell_info_with_aura(SPELL_KILL_BLAST as i32, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 15_000, 0, [0; 4]));
+    base.insert(
+        AURA_HONOR_20 as i32,
+        spell_info_with_aura(
+            AURA_HONOR_20 as i32,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_HONOR_GAIN_PCT,
+            20,
+            0,
+            [0; 4],
+        ),
+    );
+    base.insert(
+        AURA_HONOR_50 as i32,
+        spell_info_with_aura(
+            AURA_HONOR_50 as i32,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_HONOR_GAIN_PCT,
+            50,
+            0,
+            [0; 4],
+        ),
+    );
+    base.insert(
+        AURA_RES_SICK as i32,
+        spell_info_with_aura(
+            AURA_RES_SICK as i32,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_NO_PVP_CREDIT,
+            0,
+            0,
+            [0; 4],
+        ),
+    );
+    base.insert(
+        SPELL_KILL_BLAST as i32,
+        spell_info_with_aura(
+            SPELL_KILL_BLAST as i32,
+            SPELL_EFFECT_SCHOOL_DAMAGE,
+            0,
+            15_000,
+            0,
+            [0; 4],
+        ),
+    );
     let spell_store = Arc::new(base);
 
     let map_store = Arc::new(MapStore::from_entries([
-        MapEntry { id: 0, instance_type: MAP_COMMON, expansion_id: 0, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
-        MapEntry { id: 489, instance_type: MAP_BATTLEGROUND, expansion_id: 0, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
-        MapEntry { id: 559, instance_type: MAP_ARENA, expansion_id: 1, parent_map_id: -1, cosmetic_parent_map_id: -1, flags1: 0, flags2: 0 },
+        MapEntry {
+            id: 0,
+            instance_type: MAP_COMMON,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        MapEntry {
+            id: 489,
+            instance_type: MAP_BATTLEGROUND,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        MapEntry {
+            id: 559,
+            instance_type: MAP_ARENA,
+            expansion_id: 1,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
     ]));
     killer_session.set_spell_store(Arc::clone(&spell_store));
     killer_session.set_map_store(Arc::clone(&map_store));
@@ -606,7 +866,10 @@ async fn live_pvp_spell_kill_rewards_honor_with_aura_212_emits_pvp_credit_on_rea
     // title 5 (rank 9) on victim_horde, and NO_PVP_CREDIT on victim_no_pvp.
     {
         let mut mgr = manager.lock().unwrap();
-        let map = mgr.find_map_mut(u32::from(map_wsg), instance_id).unwrap().map_mut();
+        let map = mgr
+            .find_map_mut(u32::from(map_wsg), instance_id)
+            .unwrap()
+            .map_mut();
         let k = map.get_typed_player_mut(killer_guid).unwrap();
         k.set_player_aura_authority_complete_like_cpp(true);
         for (slot, id, amt) in [(0u8, AURA_HONOR_20, 20), (1u8, AURA_HONOR_50, 50)] {
@@ -628,7 +891,12 @@ async fn live_pvp_spell_kill_rewards_honor_with_aura_212_emits_pvp_credit_on_rea
         v_np.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(aura_app(0, AURA_RES_SICK as i32, victim_no_pvp, 0));
+            .insert_runtime_application_like_cpp(aura_app(
+                0,
+                AURA_RES_SICK as i32,
+                victim_no_pvp,
+                0,
+            ));
     }
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);

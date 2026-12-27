@@ -102,10 +102,11 @@ pub fn clear_fishing_steps_for_player_like_cpp(player_guid: ObjectGuid) {
 /// since its last respawn (`GameObject::IsInSkillupList`).
 #[must_use]
 pub fn gameobject_skillup_recorded_like_cpp(go_guid: ObjectGuid, player_guid: ObjectGuid) -> bool {
-    gameobject_skillup_store()
-        .lock()
-        .ok()
-        .is_some_and(|guard| guard.get(&go_guid).is_some_and(|set| set.contains(&player_guid)))
+    gameobject_skillup_store().lock().ok().is_some_and(|guard| {
+        guard
+            .get(&go_guid)
+            .is_some_and(|set| set.contains(&player_guid))
+    })
 }
 
 /// Record that `player_guid` received a gathering skill-up attempt from `go_guid`
@@ -215,10 +216,7 @@ pub const fn skill_by_lock_type_like_cpp(lock_type: i32) -> u16 {
 /// Result of C++ `Spell::CanOpenLock` (`Spell.cpp:8375-8447`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenLockCheckLikeCpp {
-    Allowed {
-        skill_id: u16,
-        req_skill_value: u32,
-    },
+    Allowed { skill_id: u16, req_skill_value: u32 },
     LowSkill,
     BadTarget,
 }
@@ -260,7 +258,8 @@ pub fn can_open_lock_like_cpp(
         match lock_info.lock_type[j] {
             LOCK_KEY_ITEM_LIKE_CPP => {
                 if lock_info.index[j] > 0
-                    && cast_item_entry.is_some_and(|entry| i32::try_from(entry) == Ok(lock_info.index[j]))
+                    && cast_item_entry
+                        .is_some_and(|entry| i32::try_from(entry) == Ok(lock_info.index[j]))
                 {
                     return OpenLockCheckLikeCpp::Allowed {
                         skill_id: 0,
@@ -354,14 +353,9 @@ pub fn compute_gather_skill_chance_like_cpp(
         green_level = yellow_level.saturating_add(gray_level) / 2;
     }
 
-    let base_chance = skill_gain_chance_like_cpp(
-        skill_value,
-        gray_level,
-        green_level,
-        yellow_level,
-        config,
-    )
-    .saturating_mul(multiplicator.max(1) as i32);
+    let base_chance =
+        skill_gain_chance_like_cpp(skill_value, gray_level, green_level, yellow_level, config)
+            .saturating_mul(multiplicator.max(1) as i32);
 
     match effective_family_skill {
         SKILL_HERBALISM_LIKE_CPP
@@ -403,16 +397,20 @@ impl crate::session::HubRef<'_> {
             return false;
         }
 
-        let Some((current_value, max_value)) = self.core.with_owned_player_like_cpp(|player| {
-            player
-                .skill_records_like_cpp()
-                .iter()
-                .find(|row| {
-                    row.skill_line_id == u32::from(skill_id)
-                        && row.state != wow_entities::PlayerSkillLoadState::Deleted
-                })
-                .map(|row| (row.current_value, row.max_value))
-        }).flatten() else {
+        let Some((current_value, max_value)) = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .skill_records_like_cpp()
+                    .iter()
+                    .find(|row| {
+                        row.skill_line_id == u32::from(skill_id)
+                            && row.state != wow_entities::PlayerSkillLoadState::Deleted
+                    })
+                    .map(|row| (row.current_value, row.max_value))
+            })
+            .flatten()
+        else {
             return false;
         };
 
@@ -533,7 +531,12 @@ impl crate::session::HubRef<'_> {
         let resolved_skill_id = self
             .catalogs
             .skill_line_store()
-            .map(|store| store.profession_skill_for_exp_like_cpp(u32::from(SKILL_FISHING_SKILL_LIKE_CPP), expansion))
+            .map(|store| {
+                store.profession_skill_for_exp_like_cpp(
+                    u32::from(SKILL_FISHING_SKILL_LIKE_CPP),
+                    expansion,
+                )
+            })
             .and_then(|id| u16::try_from(id).ok())
             .filter(|&id| id != 0)
             .unwrap_or(SKILL_FISHING_SKILL_LIKE_CPP);
@@ -565,11 +568,7 @@ impl crate::session::HubRef<'_> {
 
         if reached {
             let config = SkillUpConfigLikeCpp::default();
-            return self.update_skill_pro_like_cpp(
-                resolved_skill_id,
-                1000,
-                config.gain_gathering,
-            );
+            return self.update_skill_pro_like_cpp(resolved_skill_id, 1000, config.gain_gathering);
         }
         false
     }

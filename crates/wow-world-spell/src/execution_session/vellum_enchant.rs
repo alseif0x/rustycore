@@ -173,7 +173,10 @@ pub(super) fn check_enchant_item_cast_prerequisites_like_cpp<H: SpellExecutionHo
             store.effects_for_difficulty_like_cpp(
                 spell_info.spell_id,
                 difficulty_id,
-                host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref),
+                host.hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref),
             )
         })
         .unwrap_or_else(|| spell_info.effects());
@@ -186,7 +189,9 @@ pub(super) fn check_enchant_item_cast_prerequisites_like_cpp<H: SpellExecutionHo
                     .hub_ref()
                     .catalogs
                     .spell_store()
-                    .map(|s| s.effect_item_type_like_cpp(spell_info.spell_id, difficulty_id, idx as u32))
+                    .map(|s| {
+                        s.effect_item_type_like_cpp(spell_info.spell_id, difficulty_id, idx as u32)
+                    })
                     .unwrap_or(0);
                 if perm_enchant_item_type.is_none() {
                     perm_enchant_item_type = Some(item_type);
@@ -268,7 +273,11 @@ pub(super) fn check_enchant_item_cast_prerequisites_like_cpp<H: SpellExecutionHo
         .spell_catalogs
         .spell_equipped_items_store
         .as_deref()
-        .and_then(|store| store.entry_for_spell_id_like_cpp(spell_info.spell_id).cloned())
+        .and_then(|store| {
+            store
+                .entry_for_spell_id_like_cpp(spell_info.spell_id)
+                .cloned()
+        })
         && host.hub_ref().catalogs.item_store().is_some()
         && !host
             .hub_ref()
@@ -373,7 +382,8 @@ pub(super) fn try_execute_vellum_enchant_like_cpp<H: SpellExecutionHostLikeCpp>(
             ));
         }
         VellumConsumeOutcome::Destroyed(values_update) => {
-            host.core().send_player_values_update_like_cpp(&values_update);
+            host.core()
+                .send_player_values_update_like_cpp(&values_update);
             host.send_packet(&UpdateObject::out_of_range_objects(
                 vec![target_item_guid],
                 map_id,

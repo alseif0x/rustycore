@@ -22,10 +22,10 @@ use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{attributes, spell_effect_types};
 use wow_data::{
     EffectiveCoreSpellDb2StoresLikeCpp, ItemRecord, ItemStatsStore, ItemStore,
-    ItemWeaponTemplateEntry, SpellCastTimesStore, SpellCategoriesEntry, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
-    SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
-    SpellPowerDifficultyStore, SpellPowerStore, SpellRangeEntry, SpellRangeStore,
+    ItemWeaponTemplateEntry, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesEntry, SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Entry,
+    SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry,
+    SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellRangeEntry, SpellRangeStore,
     SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{
@@ -55,7 +55,8 @@ use wow_world_spell::{
     check_client_cast_prerequisites_like_cpp, check_ranged_weapon_and_ammo_like_cpp,
     execute_ready_on_next_swing_melee_spell_like_cpp,
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
-    teardown_player_spells_on_death_or_transfer_like_cpp, tick_auto_repeat_spell_with_diff_like_cpp,
+    teardown_player_spells_on_death_or_transfer_like_cpp,
+    tick_auto_repeat_spell_with_diff_like_cpp,
 };
 use wow_world_test_support::map_objects::shared_map_manager;
 
@@ -340,13 +341,41 @@ fn weapon_tpl(delay_ms: u16) -> ItemWeaponTemplateEntry {
 fn install_p2_189_catalogs(session: &mut WorldSession) {
     let mut base = SpellStore::new();
     for (id, eff, bp) in [
-        (HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 100),
-        (WAND_SHOOT_SPELL_ID_LIKE_CPP, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 75),
-        (SPELL_HEROIC_STRIKE, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 250),
-        (SPELL_CLEAVE, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 180),
-        (SPELL_AIMED_SHOT, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 50),
-        (SPELL_SINISTER_STRIKE, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 0),
-        (SPELL_THROWN_SHOT, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 0),
+        (
+            HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            100,
+        ),
+        (
+            WAND_SHOOT_SPELL_ID_LIKE_CPP,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            75,
+        ),
+        (
+            SPELL_HEROIC_STRIKE,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            250,
+        ),
+        (
+            SPELL_CLEAVE,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            180,
+        ),
+        (
+            SPELL_AIMED_SHOT,
+            spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+            50,
+        ),
+        (
+            SPELL_SINISTER_STRIKE,
+            spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+            0,
+        ),
+        (
+            SPELL_THROWN_SHOT,
+            spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+            0,
+        ),
     ] {
         base.insert(id, spell_info(id, eff, bp));
     }
@@ -365,22 +394,102 @@ fn install_p2_189_catalogs(session: &mut WorldSession) {
                 spell_cat(2, SPELL_THROWN_SHOT as u32, 3),
             ]),
             SpellMiscStore::from_entries([
-                SpellMiscEntry { id: 1, spell_id: HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP as u32, attributes: auto_attrs, range_index: 1, school_mask: 1, ..Default::default() },
-                SpellMiscEntry { id: 2, spell_id: WAND_SHOOT_SPELL_ID_LIKE_CPP as u32, attributes: auto_attrs, range_index: 1, school_mask: 4, ..Default::default() },
-                SpellMiscEntry { id: 3, spell_id: SPELL_HEROIC_STRIKE as u32, attributes: swing_attrs, school_mask: 1, ..Default::default() },
-                SpellMiscEntry { id: 4, spell_id: SPELL_CLEAVE as u32, attributes: swing_attrs, school_mask: 1, ..Default::default() },
-                SpellMiscEntry { id: 5, spell_id: SPELL_AIMED_SHOT as u32, attributes: ranged_attrs, range_index: 1, school_mask: 1, ..Default::default() },
-                SpellMiscEntry { id: 6, spell_id: SPELL_SINISTER_STRIKE as u32, school_mask: 1, ..Default::default() },
-                SpellMiscEntry { id: 7, spell_id: SPELL_THROWN_SHOT as u32, attributes: ranged_attrs, range_index: 1, school_mask: 1, ..Default::default() },
+                SpellMiscEntry {
+                    id: 1,
+                    spell_id: HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP as u32,
+                    attributes: auto_attrs,
+                    range_index: 1,
+                    school_mask: 1,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 2,
+                    spell_id: WAND_SHOOT_SPELL_ID_LIKE_CPP as u32,
+                    attributes: auto_attrs,
+                    range_index: 1,
+                    school_mask: 4,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 3,
+                    spell_id: SPELL_HEROIC_STRIKE as u32,
+                    attributes: swing_attrs,
+                    school_mask: 1,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 4,
+                    spell_id: SPELL_CLEAVE as u32,
+                    attributes: swing_attrs,
+                    school_mask: 1,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 5,
+                    spell_id: SPELL_AIMED_SHOT as u32,
+                    attributes: ranged_attrs,
+                    range_index: 1,
+                    school_mask: 1,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 6,
+                    spell_id: SPELL_SINISTER_STRIKE as u32,
+                    school_mask: 1,
+                    ..Default::default()
+                },
+                SpellMiscEntry {
+                    id: 7,
+                    spell_id: SPELL_THROWN_SHOT as u32,
+                    attributes: ranged_attrs,
+                    range_index: 1,
+                    school_mask: 1,
+                    ..Default::default()
+                },
             ]),
             SpellEffectDb2Store::from_entries([
-                db2_effect(1, HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 100),
-                db2_effect(2, WAND_SHOOT_SPELL_ID_LIKE_CPP as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 75),
-                db2_effect(3, SPELL_HEROIC_STRIKE as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 250),
-                db2_effect(4, SPELL_CLEAVE as u32, spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE, 180),
-                db2_effect(5, SPELL_AIMED_SHOT as u32, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 50),
-                db2_effect(6, SPELL_SINISTER_STRIKE as u32, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 0),
-                db2_effect(7, SPELL_THROWN_SHOT as u32, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 0),
+                db2_effect(
+                    1,
+                    HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    100,
+                ),
+                db2_effect(
+                    2,
+                    WAND_SHOOT_SPELL_ID_LIKE_CPP as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    75,
+                ),
+                db2_effect(
+                    3,
+                    SPELL_HEROIC_STRIKE as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    250,
+                ),
+                db2_effect(
+                    4,
+                    SPELL_CLEAVE as u32,
+                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                    180,
+                ),
+                db2_effect(
+                    5,
+                    SPELL_AIMED_SHOT as u32,
+                    spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+                    50,
+                ),
+                db2_effect(
+                    6,
+                    SPELL_SINISTER_STRIKE as u32,
+                    spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+                    0,
+                ),
+                db2_effect(
+                    7,
+                    SPELL_THROWN_SHOT as u32,
+                    spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+                    0,
+                ),
             ]),
             SpellShapeshiftStore::from_entries([]),
             SpellInterruptsStore::from_entries([]),
@@ -516,28 +625,59 @@ async fn hunter_auto_shot_pauses_on_move_cast_range_and_resumes_like_cpp() {
         50,
     );
     // 34y > 30y base range, but <= 36y (`30.0 * 120.0 * 0.01`) via GetRangedModRange().
-    spawn_creature(&canonical, target_guid, 3_000, Position::new(34.0, 0.0, 0.0, 0.0), 1_000);
+    spawn_creature(
+        &canonical,
+        target_guid,
+        3_000,
+        Position::new(34.0, 0.0, 0.0, 0.0),
+        1_000,
+    );
 
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
     let cast_id = ObjectGuid::new(0, 1);
 
     // 1. Casting Auto Shot arms CURRENT_AUTOREPEAT_SPELL and fires shot #1 immediately.
-    cast_spell(&mut session, &guid_gen, &catalogs, HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP,
+        target_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(creature_hp(&canonical, target_guid), 900);
     assert!(drain_cancel_auto_repeat_guids(&send_rx).is_empty());
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
-        assert!(p.unit().subsystems().spells.current_spell(CurrentSpellSlot::Autorepeat).is_some());
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(caster_guid)
+            .unwrap();
+        assert!(
+            p.unit()
+                .subsystems()
+                .spells
+                .current_spell(CurrentSpellSlot::Autorepeat)
+                .is_some()
+        );
         assert_eq!(p.unit().attack_timer(WeaponAttackType::RangedAttack), 2_000);
     }
 
     // 2. Moving pauses Auto Shot (no shot fired, stays armed, zero CancelAutoRepeat).
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap()
-            .unit_mut().set_movement_flags_like_cpp(MovementFlag::FORWARD);
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::FORWARD);
     }
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 2_500, &guid_gen, &catalogs).await;
     assert_eq!(creature_hp(&canonical, target_guid), 900);
@@ -546,8 +686,14 @@ async fn hunter_auto_shot_pauses_on_move_cast_range_and_resumes_like_cpp() {
     // 3. Stopping movement resumes immediately and fires shot #2.
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap()
-            .unit_mut().set_movement_flags_like_cpp(MovementFlag::empty());
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::empty());
     }
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 100, &guid_gen, &catalogs).await;
     assert_eq!(creature_hp(&canonical, target_guid), 800);
@@ -555,17 +701,26 @@ async fn hunter_auto_shot_pauses_on_move_cast_range_and_resumes_like_cpp() {
     // 4. Active non-melee cast pauses Auto Shot without cancelling.
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap()
-            .unit_mut().subsystems_mut().spells.execution.active = Some(SpellCastState {
-                spell_id: SPELL_AIMED_SHOT,
-                target_guid,
-                target_data: Default::default(),
-                cast_id,
-                cast_start_time: Instant::now(),
-                cast_time_ms: 2_000,
-                spell_visual: Default::default(),
-                metadata: SpellCastMetadata::default(),
-            });
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .execution
+            .active = Some(SpellCastState {
+            spell_id: SPELL_AIMED_SHOT,
+            target_guid,
+            target_data: Default::default(),
+            cast_id,
+            cast_start_time: Instant::now(),
+            cast_time_ms: 2_000,
+            spell_visual: Default::default(),
+            metadata: SpellCastMetadata::default(),
+        });
     }
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 2_500, &guid_gen, &catalogs).await;
     assert_eq!(creature_hp(&canonical, target_guid), 800);
@@ -575,8 +730,18 @@ async fn hunter_auto_shot_pauses_on_move_cast_range_and_resumes_like_cpp() {
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
-        map.get_typed_player_mut(caster_guid).unwrap().unit_mut().subsystems_mut().spells.execution.active = None;
-        map.get_typed_creature_mut(target_guid).unwrap().unit_mut().world_mut().relocate(Position::new(45.0, 0.0, 0.0, 0.0));
+        map.get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .execution
+            .active = None;
+        map.get_typed_creature_mut(target_guid)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(45.0, 0.0, 0.0, 0.0));
     }
     let _ = drain_opcodes(&send_rx);
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 100, &guid_gen, &catalogs).await;
@@ -587,20 +752,50 @@ async fn hunter_auto_shot_pauses_on_move_cast_range_and_resumes_like_cpp() {
 
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(target_guid).unwrap()
-            .unit_mut().world_mut().relocate(Position::new(34.0, 0.0, 0.0, 0.0));
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(target_guid)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(34.0, 0.0, 0.0, 0.0));
     }
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 100, &guid_gen, &catalogs).await;
     assert_eq!(creature_hp(&canonical, target_guid), 700);
 
     // 5. CMSG_CANCEL_AUTO_REPEAT_SPELL cancels Auto Shot and emits SMSG_CANCEL_AUTO_REPEAT (0x26DE).
     let _ = drain_opcodes(&send_rx);
-    dispatch_client_opcode(&mut session, ClientOpcodes::CancelAutoRepeatSpell, WorldPacket::new_empty()).await;
+    dispatch_client_opcode(
+        &mut session,
+        ClientOpcodes::CancelAutoRepeatSpell,
+        WorldPacket::new_empty(),
+    )
+    .await;
     assert_eq!(drain_cancel_auto_repeat_guids(&send_rx), vec![caster_guid]);
     let guard = canonical.lock().unwrap();
-    let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
-    assert!(p.unit().subsystems().spells.execution.active_auto_repeat.is_none());
-    assert!(p.unit().subsystems().spells.current_spell(CurrentSpellSlot::Autorepeat).is_none());
+    let p = guard
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_player(caster_guid)
+        .unwrap();
+    assert!(
+        p.unit()
+            .subsystems()
+            .spells
+            .execution
+            .active_auto_repeat
+            .is_none()
+    );
+    assert!(
+        p.unit()
+            .subsystems()
+            .spells
+            .current_spell(CurrentSpellSlot::Autorepeat)
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -610,21 +805,50 @@ async fn wand_shoot_cancels_on_move_out_of_range_and_death_teardown_like_cpp() {
     let (mut session, send_rx, canonical) =
         setup_session(caster_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_189_catalogs(&mut session);
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_302), ITEM_WAND, 1, 50, 50);
-    spawn_creature(&canonical, target_guid, 3_001, Position::new(20.0, 0.0, 0.0, 0.0), 1_000);
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_302),
+        ITEM_WAND,
+        1,
+        50,
+        50,
+    );
+    spawn_creature(
+        &canonical,
+        target_guid,
+        3_001,
+        Position::new(20.0, 0.0, 0.0, 0.0),
+        1_000,
+    );
 
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
     let cast_id = ObjectGuid::new(0, 2);
 
     // 1. Wand Shoot fires shot #1, then moving cancels + emits SMSG_CANCEL_AUTO_REPEAT.
-    cast_spell(&mut session, &guid_gen, &catalogs, WAND_SHOOT_SPELL_ID_LIKE_CPP, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        WAND_SHOOT_SPELL_ID_LIKE_CPP,
+        target_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(creature_hp(&canonical, target_guid), 925);
     let _ = drain_opcodes(&send_rx);
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap()
-            .unit_mut().set_movement_flags_like_cpp(MovementFlag::FORWARD);
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::FORWARD);
     }
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 100, &guid_gen, &catalogs).await;
     assert_eq!(drain_cancel_auto_repeat_guids(&send_rx), vec![caster_guid]);
@@ -632,15 +856,37 @@ async fn wand_shoot_cancels_on_move_out_of_range_and_death_teardown_like_cpp() {
     // 2. Out-of-range when ready cancels Wand Shoot + emits SMSG_CANCEL_AUTO_REPEAT.
     {
         let mut guard = canonical.lock().unwrap();
-        let p = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap();
-        p.unit_mut().set_movement_flags_like_cpp(MovementFlag::empty());
-        p.unit_mut().set_attack_timer(WeaponAttackType::RangedAttack, 1_000);
+        let p = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap();
+        p.unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::empty());
+        p.unit_mut()
+            .set_attack_timer(WeaponAttackType::RangedAttack, 1_000);
     }
-    cast_spell(&mut session, &guid_gen, &catalogs, WAND_SHOOT_SPELL_ID_LIKE_CPP, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        WAND_SHOOT_SPELL_ID_LIKE_CPP,
+        target_guid,
+        cast_id,
+    )
+    .await;
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(target_guid).unwrap()
-            .unit_mut().world_mut().relocate(Position::new(40.0, 0.0, 0.0, 0.0));
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(target_guid)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(40.0, 0.0, 0.0, 0.0));
     }
     let _ = drain_opcodes(&send_rx);
     tick_auto_repeat_spell_with_diff_like_cpp(&mut session, 1_200, &guid_gen, &catalogs).await;
@@ -650,19 +896,67 @@ async fn wand_shoot_cancels_on_move_out_of_range_and_death_teardown_like_cpp() {
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
-        map.get_typed_creature_mut(target_guid).unwrap().unit_mut().world_mut().relocate(Position::new(20.0, 0.0, 0.0, 0.0));
-        map.get_typed_player_mut(caster_guid).unwrap().unit_mut().set_attack_timer(WeaponAttackType::RangedAttack, 1_000);
+        map.get_typed_creature_mut(target_guid)
+            .unwrap()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(20.0, 0.0, 0.0, 0.0));
+        map.get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .set_attack_timer(WeaponAttackType::RangedAttack, 1_000);
     }
-    cast_spell(&mut session, &guid_gen, &catalogs, WAND_SHOOT_SPELL_ID_LIKE_CPP, target_guid, cast_id).await;
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_HEROIC_STRIKE, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        WAND_SHOOT_SPELL_ID_LIKE_CPP,
+        target_guid,
+        cast_id,
+    )
+    .await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_HEROIC_STRIKE,
+        target_guid,
+        cast_id,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     teardown_player_spells_on_death_or_transfer_like_cpp(&mut session);
     assert_eq!(drain_cancel_auto_repeat_guids(&send_rx), vec![caster_guid]);
     let guard = canonical.lock().unwrap();
-    let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
-    assert!(p.unit().subsystems().spells.execution.active_auto_repeat.is_none());
-    assert!(p.unit().subsystems().spells.execution.pending_melee_spell.is_none());
-    assert!(p.unit().subsystems().spells.current_spell(CurrentSpellSlot::Melee).is_none());
+    let p = guard
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_player(caster_guid)
+        .unwrap();
+    assert!(
+        p.unit()
+            .subsystems()
+            .spells
+            .execution
+            .active_auto_repeat
+            .is_none()
+    );
+    assert!(
+        p.unit()
+            .subsystems()
+            .spells
+            .execution
+            .pending_melee_spell
+            .is_none()
+    );
+    assert!(
+        p.unit()
+            .subsystems()
+            .spells
+            .current_spell(CurrentSpellSlot::Melee)
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -672,31 +966,73 @@ async fn on_next_swing_melee_spell_arms_replaces_cancels_and_fires_on_base_swing
     let (mut session, _send_rx, canonical) =
         setup_session(caster_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_189_catalogs(&mut session);
-    spawn_creature(&canonical, target_guid, 3_002, Position::new(2.0, 0.0, 0.0, 0.0), 1_000);
+    spawn_creature(
+        &canonical,
+        target_guid,
+        3_002,
+        Position::new(2.0, 0.0, 0.0, 0.0),
+        1_000,
+    );
 
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
     let cast_id = ObjectGuid::new(0, 3);
 
     // 1. Arming Heroic Strike does NOT deal immediate damage and sets CurrentSpellSlot::Melee.
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_HEROIC_STRIKE, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_HEROIC_STRIKE,
+        target_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(creature_hp(&canonical, target_guid), 1_000);
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(caster_guid)
+            .unwrap();
         assert_eq!(
-            p.unit().subsystems().spells.current_spell(CurrentSpellSlot::Melee).map(|s| s.spell_id),
+            p.unit()
+                .subsystems()
+                .spells
+                .current_spell(CurrentSpellSlot::Melee)
+                .map(|s| s.spell_id),
             Some(SPELL_HEROIC_STRIKE as u32)
         );
     }
 
     // 2. Arming Cleave replaces Heroic Strike; CMSG_CANCEL_CAST cancels it.
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_CLEAVE, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_CLEAVE,
+        target_guid,
+        cast_id,
+    )
+    .await;
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(caster_guid)
+            .unwrap();
         assert_eq!(
-            p.unit().subsystems().spells.execution.pending_melee_spell.as_ref().map(|m| m.spell_id),
+            p.unit()
+                .subsystems()
+                .spells
+                .execution
+                .pending_melee_spell
+                .as_ref()
+                .map(|m| m.spell_id),
             Some(SPELL_CLEAVE)
         );
     }
@@ -706,17 +1042,49 @@ async fn on_next_swing_melee_spell_arms_replaces_cancels_and_fires_on_base_swing
     dispatch_client_opcode(&mut session, ClientOpcodes::CancelCast, cancel_pkt).await;
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap();
-        assert!(p.unit().subsystems().spells.execution.pending_melee_spell.is_none());
-        assert!(p.unit().subsystems().spells.current_spell(CurrentSpellSlot::Melee).is_none());
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(caster_guid)
+            .unwrap();
+        assert!(
+            p.unit()
+                .subsystems()
+                .spells
+                .execution
+                .pending_melee_spell
+                .is_none()
+        );
+        assert!(
+            p.unit()
+                .subsystems()
+                .spells
+                .current_spell(CurrentSpellSlot::Melee)
+                .is_none()
+        );
     }
 
     // 3. Re-arm Heroic Strike -> ready non-extra BASE_ATTACK suppresses white swing and executes.
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_HEROIC_STRIKE, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_HEROIC_STRIKE,
+        target_guid,
+        cast_id,
+    )
+    .await;
     let (swings, _err) = {
         let mut guard = canonical.lock().unwrap();
-        let p = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap();
-        p.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        let p = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap();
+        p.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 0);
         take_canonical_player_attack_swings_like_cpp(
             p,
             100,
@@ -733,10 +1101,17 @@ async fn on_next_swing_melee_spell_arms_replaces_cancels_and_fires_on_base_swing
         )
         .expect("ready BASE_ATTACK swing processed")
     };
-    assert!(swings.is_empty(), "CURRENT_MELEE_SPELL must suppress white main-hand swing");
-    assert!(execute_ready_on_next_swing_melee_spell_like_cpp(&mut session, &guid_gen, &catalogs).await);
+    assert!(
+        swings.is_empty(),
+        "CURRENT_MELEE_SPELL must suppress white main-hand swing"
+    );
+    assert!(
+        execute_ready_on_next_swing_melee_spell_like_cpp(&mut session, &guid_gen, &catalogs).await
+    );
     assert_eq!(creature_hp(&canonical, target_guid), 750);
-    assert!(!execute_ready_on_next_swing_melee_spell_like_cpp(&mut session, &guid_gen, &catalogs).await);
+    assert!(
+        !execute_ready_on_next_swing_melee_spell_like_cpp(&mut session, &guid_gen, &catalogs).await
+    );
 }
 
 #[tokio::test]
@@ -746,15 +1121,30 @@ async fn ranged_weapon_dmg_ap_scaling_normalized_speeds_range_mod_and_check_item
     let (mut session, _send_rx, canonical) =
         setup_session(caster_guid, Position::new(0.0, 0.0, 0.0, 0.0));
     install_p2_189_catalogs(&mut session);
-    spawn_creature(&canonical, target_guid, 3_003, Position::new(34.0, 0.0, 0.0, 0.0), 10_000);
+    spawn_creature(
+        &canonical,
+        target_guid,
+        3_003,
+        Position::new(34.0, 0.0, 0.0, 0.0),
+        10_000,
+    );
 
     {
         let mut guard = canonical.lock().unwrap();
-        let p = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(caster_guid).unwrap();
-        p.unit_mut().set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
-        p.unit_mut().set_weapon_damage(WeaponAttackType::RangedAttack, 200.0, 200.0);
-        p.unit_mut().set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-        p.unit_mut().set_base_attack_time_like_cpp(WeaponAttackType::RangedAttack, 3_000);
+        let p = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(caster_guid)
+            .unwrap();
+        p.unit_mut()
+            .set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
+        p.unit_mut()
+            .set_weapon_damage(WeaponAttackType::RangedAttack, 200.0, 200.0);
+        p.unit_mut()
+            .set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        p.unit_mut()
+            .set_base_attack_time_like_cpp(WeaponAttackType::RangedAttack, 3_000);
         p.replace_effective_combat_stats_like_cpp(PlayerEffectiveCombatStatsLikeCpp {
             attack_power: 1_400,
             ranged_attack_power: 700,
@@ -769,13 +1159,52 @@ async fn ranged_weapon_dmg_ap_scaling_normalized_speeds_range_mod_and_check_item
     }
 
     // 1. Spell::CheckItems ranged weapon & Thrown ammo checks.
-    assert_eq!(check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0), Err(SpellCastResult::EquippedItem));
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_401), ITEM_BOW, 1, 0, 50);
-    assert_eq!(check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0), Err(SpellCastResult::EquippedItem));
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_402), ITEM_THROWN, 0, 20, 20);
-    assert_eq!(check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_THROWN_SHOT, 0), Err(SpellCastResult::NoAmmo));
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_402), ITEM_THROWN, 5, 20, 20);
-    assert_eq!(check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_THROWN_SHOT, 0), Ok(()));
+    assert_eq!(
+        check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0),
+        Err(SpellCastResult::EquippedItem)
+    );
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_401),
+        ITEM_BOW,
+        1,
+        0,
+        50,
+    );
+    assert_eq!(
+        check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0),
+        Err(SpellCastResult::EquippedItem)
+    );
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_402),
+        ITEM_THROWN,
+        0,
+        20,
+        20,
+    );
+    assert_eq!(
+        check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_THROWN_SHOT, 0),
+        Err(SpellCastResult::NoAmmo)
+    );
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_402),
+        ITEM_THROWN,
+        5,
+        20,
+        20,
+    );
+    assert_eq!(
+        check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_THROWN_SHOT, 0),
+        Ok(())
+    );
 
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
@@ -784,30 +1213,122 @@ async fn ranged_weapon_dmg_ap_scaling_normalized_speeds_range_mod_and_check_item
 
     // 2. Normalized Thrown shot: 200 + (700 / 14) * 2.0 = 300.
     let hp0 = creature_hp(&canonical, target_guid);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_THROWN_SHOT, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_THROWN_SHOT,
+        target_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(hp0 - creature_hp(&canonical, target_guid), 300);
 
     // 3. Bow (delay 3.0s, ItemRange 120.0 -> 36y max range):
     //    check_client_cast_prerequisites passes at 34y with Bow, fails without Bow.
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_403), ITEM_BOW, 1, 50, 50);
-    assert_eq!(check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0), Ok(()));
-    let aimed_info = spell_info(SPELL_AIMED_SHOT, spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG, 50);
-    let client_meta = SpellCastMetadata { from_client: true, ..SpellCastMetadata::default() };
-    assert!(check_client_cast_prerequisites_like_cpp(&mut session, &aimed_info, cast_id, &visual, target_guid, None, 0, true, client_meta));
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_403),
+        ITEM_BOW,
+        1,
+        50,
+        50,
+    );
+    assert_eq!(
+        check_ranged_weapon_and_ammo_like_cpp(&session, SPELL_AIMED_SHOT, 0),
+        Ok(())
+    );
+    let aimed_info = spell_info(
+        SPELL_AIMED_SHOT,
+        spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG,
+        50,
+    );
+    let client_meta = SpellCastMetadata {
+        from_client: true,
+        ..SpellCastMetadata::default()
+    };
+    assert!(check_client_cast_prerequisites_like_cpp(
+        &mut session,
+        &aimed_info,
+        cast_id,
+        &visual,
+        target_guid,
+        None,
+        0,
+        true,
+        client_meta
+    ));
     clear_equip_slot(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED);
-    assert!(!check_client_cast_prerequisites_like_cpp(&mut session, &aimed_info, cast_id, &visual, target_guid, None, 0, true, client_meta));
-    equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_RANGED, ObjectGuid::create_item(1, 89_403), ITEM_BOW, 1, 50, 50);
+    assert!(!check_client_cast_prerequisites_like_cpp(
+        &mut session,
+        &aimed_info,
+        cast_id,
+        &visual,
+        target_guid,
+        None,
+        0,
+        true,
+        client_meta
+    ));
+    equip_item(
+        &canonical,
+        caster_guid,
+        EQUIPMENT_SLOT_RANGED,
+        ObjectGuid::create_item(1, 89_403),
+        ITEM_BOW,
+        1,
+        50,
+        50,
+    );
 
     // Aimed Shot (bp = 50): 200 + (700 / 14) * 3.0 + 50 = 400 (ranged dmg + ranged AP + bow delay).
     let hp1 = creature_hp(&canonical, target_guid);
-    cast_spell(&mut session, &guid_gen, &catalogs, SPELL_AIMED_SHOT, target_guid, cast_id).await;
+    cast_spell(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_AIMED_SHOT,
+        target_guid,
+        cast_id,
+    )
+    .await;
     assert_eq!(hp1 - creature_hp(&canonical, target_guid), 400);
 
     // 4. Normalized melee speeds (BaseAttack 100, AP 1400): Dagger 1.7s=270, 1H 2.4s=340, 2H 3.3s=430.
-    for (idx, (entry, expected)) in [(ITEM_DAGGER, 270_u64), (ITEM_SWORD_1H, 340), (ITEM_AXE_2H, 430)].into_iter().enumerate() {
-        equip_item(&canonical, caster_guid, EQUIPMENT_SLOT_MAINHAND, ObjectGuid::create_item(1, 89_500 + idx as i64), entry, 1, 50, 50);
+    for (idx, (entry, expected)) in [
+        (ITEM_DAGGER, 270_u64),
+        (ITEM_SWORD_1H, 340),
+        (ITEM_AXE_2H, 430),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        equip_item(
+            &canonical,
+            caster_guid,
+            EQUIPMENT_SLOT_MAINHAND,
+            ObjectGuid::create_item(1, 89_500 + idx as i64),
+            entry,
+            1,
+            50,
+            50,
+        );
         let before = creature_hp(&canonical, target_guid);
-        cast_spell(&mut session, &guid_gen, &catalogs, SPELL_SINISTER_STRIKE, target_guid, cast_id).await;
-        assert_eq!(before - creature_hp(&canonical, target_guid), expected, "entry {entry} normalized melee dmg");
+        cast_spell(
+            &mut session,
+            &guid_gen,
+            &catalogs,
+            SPELL_SINISTER_STRIKE,
+            target_guid,
+            cast_id,
+        )
+        .await;
+        assert_eq!(
+            before - creature_hp(&canonical, target_guid),
+            expected,
+            "entry {entry} normalized melee dmg"
+        );
     }
 }

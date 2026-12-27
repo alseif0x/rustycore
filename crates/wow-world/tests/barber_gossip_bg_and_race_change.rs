@@ -431,7 +431,10 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
             },
         ]
     );
-    assert!(earned_achs.contains(&545), "GotHaircut achievement must trigger");
+    assert!(
+        earned_achs.contains(&545),
+        "GotHaircut achievement must trigger"
+    );
     assert!(
         earned_achs.contains(&546),
         "MoneySpentAtBarberShop achievement must trigger"

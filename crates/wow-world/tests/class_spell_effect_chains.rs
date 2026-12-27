@@ -31,7 +31,7 @@ use wow_data::spell::spell_effect_types::{
 };
 use wow_data::spell::{SpellEffectInfo, SpellInfo};
 use wow_data::spell_db2::{
-    SpellCastTimesStore, SpellCategoriesEntry, SpellCategoriesStore, SpellCastingRequirementsStore,
+    SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore,
     SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellInterruptsStore,
     SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
     SpellShapeshiftStore,
@@ -39,8 +39,8 @@ use wow_data::spell_db2::{
 use wow_data::{
     CurrencyTypesStore, DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, MapEntry, MapStore,
     SpellCastCostStoreLikeCpp, SpellCategoryStore, SpellChainStoreLikeCpp, SpellClassOptionsStore,
-    SpellDurationEntry, SpellDurationStore, SpellGroupStackRuleStoreLikeCpp, SpellGroupStoreLikeCpp,
-    SpellXSpellVisualStore,
+    SpellDurationEntry, SpellDurationStore, SpellGroupStackRuleStoreLikeCpp,
+    SpellGroupStoreLikeCpp, SpellXSpellVisualStore,
 };
 use wow_entities::{
     Creature, CurrentSpellRef, CurrentSpellSlot, MapObjectRecord, Player, SpellCastMetadata,
@@ -145,7 +145,11 @@ impl SpellChainFixture {
             let mut mgr = manager.lock().unwrap();
             let map = mgr.create_world_map(0, 0);
             let mut player = Player::new(Some(1), false);
-            player.unit_mut().world_mut().object_mut().create(player_guid);
+            player
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .create(player_guid);
             player.unit_mut().world_mut().set_map(0, 0).unwrap();
             player
                 .unit_mut()
@@ -162,8 +166,18 @@ impl SpellChainFixture {
             player
                 .unit_mut()
                 .set_weapon_damage(WeaponAttackType::BaseAttack, 40.0, 60.0);
-            player.unit_mut().subsystems_mut().spells.history.cooldowns_loaded = true;
-            player.unit_mut().subsystems_mut().spells.history.charges_loaded = true;
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .cooldowns_loaded = true;
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .charges_loaded = true;
             map.map_mut()
                 .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).unwrap())
                 .unwrap();
@@ -464,9 +478,8 @@ impl SpellChainFixture {
         session.set_spell_store(Arc::new(spell_store));
         session.set_spell_chain_store(Arc::new(SpellChainStoreLikeCpp::default()));
         session.set_spell_group_store(Arc::new(SpellGroupStoreLikeCpp::default()));
-        session.set_spell_group_stack_rule_store(Arc::new(
-            SpellGroupStackRuleStoreLikeCpp::default(),
-        ));
+        session
+            .set_spell_group_stack_rule_store(Arc::new(SpellGroupStackRuleStoreLikeCpp::default()));
 
         Self {
             session,
@@ -499,9 +512,8 @@ impl SpellChainFixture {
         creature.unit_mut().set_health(hp);
         creature.set_ai_identity_runtime(9999, 14, 0, 0);
         if is_boss {
-            creature.set_type_flags_runtime_like_cpp(
-                wow_constants::CreatureTypeFlags::BOSS_MOB.bits(),
-            );
+            creature
+                .set_type_flags_runtime_like_cpp(wow_constants::CreatureTypeFlags::BOSS_MOB.bits());
         }
         if rooted {
             creature
@@ -525,7 +537,8 @@ impl SpellChainFixture {
     }
 
     async fn cast(&mut self, spell_id: i32, target_guid: ObjectGuid) {
-        let cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, spell_id as u32, 1);
+        let cast_id =
+            ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, spell_id as u32, 1);
         execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
             &mut self.session,
             &self.item_guid_generator,
@@ -602,7 +615,12 @@ async fn interrupt_cast_cancels_spell_locks_school_and_enforces_school_lockout()
     {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        let spells = &map.get_typed_creature(caster_mob).unwrap().unit().subsystems().spells;
+        let spells = &map
+            .get_typed_creature(caster_mob)
+            .unwrap()
+            .unit()
+            .subsystems()
+            .spells;
         assert!(
             spells.current_spell(CurrentSpellSlot::Generic).is_none(),
             "Kick must clear creature's active cast"
@@ -788,7 +806,12 @@ async fn movement_effects_charge_knockback_immunities_blink_and_disengage() {
     let (player_pos, mob_stunned) = {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        let p_pos = map.get_typed_player(player_guid).unwrap().unit().world().position();
+        let p_pos = map
+            .get_typed_player(player_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position();
         let mob_flags = map
             .get_typed_creature(normal_mob)
             .unwrap()
@@ -813,14 +836,23 @@ async fn movement_effects_charge_knockback_immunities_blink_and_disengage() {
     );
 
     // 2. Knockback: moves non-stunned normal creature, skips boss and rooted creatures.
-    let knock_mob =
-        fix.spawn_creature(107, Position::new(player_pos.x + 4.0, 10.0, 0.0, 0.0), 1000, false, false);
+    let knock_mob = fix.spawn_creature(
+        107,
+        Position::new(player_pos.x + 4.0, 10.0, 0.0, 0.0),
+        1000,
+        false,
+        false,
+    );
     fix.drain_packets();
     fix.cast(SPELL_THUNDERSTORM, knock_mob).await;
     let knock_pos = {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        map.get_typed_creature(knock_mob).unwrap().unit().world().position()
+        map.get_typed_creature(knock_mob)
+            .unwrap()
+            .unit()
+            .world()
+            .position()
     };
     assert!(
         knock_pos.x > player_pos.x + 8.0,
@@ -840,25 +872,47 @@ async fn movement_effects_charge_knockback_immunities_blink_and_disengage() {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
         (
-            map.get_typed_creature(boss_mob).unwrap().unit().world().position(),
-            map.get_typed_creature(rooted_mob).unwrap().unit().world().position(),
+            map.get_typed_creature(boss_mob)
+                .unwrap()
+                .unit()
+                .world()
+                .position(),
+            map.get_typed_creature(rooted_mob)
+                .unwrap()
+                .unit()
+                .world()
+                .position(),
         )
     };
-    assert_eq!(boss_pos.x, 15.0, "World boss must be immune to player knockback");
-    assert_eq!(rooted_pos.x, 15.0, "Rooted target must be immune to knockback");
+    assert_eq!(
+        boss_pos.x, 15.0,
+        "World boss must be immune to player knockback"
+    );
+    assert_eq!(
+        rooted_pos.x, 15.0,
+        "Rooted target must be immune to knockback"
+    );
 
     // 3. Blink (LEAP) teleports player 20yd forward and sends SMSG_MOVE_TELEPORT.
     let before_blink = {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        map.get_typed_player(player_guid).unwrap().unit().world().position()
+        map.get_typed_player(player_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position()
     };
     fix.drain_packets();
     fix.cast(SPELL_BLINK, ObjectGuid::EMPTY).await;
     let after_blink = {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        map.get_typed_player(player_guid).unwrap().unit().world().position()
+        map.get_typed_player(player_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position()
     };
     assert!(
         (after_blink.x - before_blink.x - 20.0).abs() < 0.1,
@@ -879,7 +933,11 @@ async fn movement_effects_charge_knockback_immunities_blink_and_disengage() {
     let after_disengage = {
         let mgr = fix.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        map.get_typed_player(player_guid).unwrap().unit().world().position()
+        map.get_typed_player(player_guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position()
     };
     assert!(
         after_disengage.x < after_blink.x - 5.0,

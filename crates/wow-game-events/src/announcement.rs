@@ -67,7 +67,10 @@ pub fn collect_active_game_event_world_states_like_cpp(
     mgr: &GameEventMgrLikeCpp,
 ) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
-    for event_id in mgr.game_event_active_set_like_cpp().active_event_ids_like_cpp() {
+    for event_id in mgr
+        .game_event_active_set_like_cpp()
+        .active_event_ids_like_cpp()
+    {
         out.extend(build_game_event_condition_world_state_updates_like_cpp(
             mgr.game_events_like_cpp(),
             event_id,

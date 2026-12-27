@@ -46,17 +46,13 @@ use wow_data::{
     PlayerChoiceStoreLikeCpp, SpellCategoryStore, SpellClassOptionsStore, SpellDurationStore,
     SpellEffectInfo, SpellInfo, SpellXSpellVisualStore,
 };
-use wow_entities::{
-    Item, Player, PlayerSkillLoadState, PlayerSkillRecord, SpellCastMetadata,
-};
+use wow_entities::{Item, Player, PlayerSkillLoadState, PlayerSkillRecord, SpellCastMetadata};
 use wow_map::{MapKey, MapManager, PlayerHandle};
 use wow_packet::WorldPacket;
 use wow_packet::packets::player_choice::ChoiceResponse;
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
 use wow_world::session::registry::build_dispatch_table;
-use wow_world::session::{
-    CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession,
-};
+use wow_world::session::{CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world::{
     handle_player_choice_response_for_session_like_cpp, install_player_choice_store_like_cpp,
     send_player_choice_for_session_like_cpp,
@@ -406,15 +402,8 @@ async fn p2_145_launch_quest_choice_spell_sends_localized_realm_display_packet()
     install_player_choice_store_like_cpp(&mut session, build_choice_store(CHOICE_ID, 0));
 
     let hc = SessionHandlerCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        SPELL_LAUNCH_CHOICE as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, SPELL_LAUNCH_CHOICE as u32, 1);
     let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         &mut session,
         hc.id_generators.item.as_ref(),
@@ -600,19 +589,25 @@ async fn p2_145_handle_player_choice_response_grants_all_rewards_and_enforces_an
     global_player_choice_registry_like_cpp().register_response_callback_like_cpp(
         "p2_145_test_choice_script",
         Arc::new(move |ev| {
-            callback_hits_c
-                .lock()
-                .unwrap()
-                .push((ev.player_guid, ev.choice_id, ev.response_identifier, ev.response_id));
+            callback_hits_c.lock().unwrap().push((
+                ev.player_guid,
+                ev.choice_id,
+                ev.response_identifier,
+                ev.response_id,
+            ));
         }),
     );
 
     // Negative 1: Unknown ChoiceID in SendPlayerChoice must fail without sending or mutating.
-    assert!(!send_player_choice_for_session_like_cpp(&session, npc_sender, 999_999));
+    assert!(!send_player_choice_for_session_like_cpp(
+        &session, npc_sender, 999_999
+    ));
     assert!(drain_opcodes(&realm_rx).is_empty());
 
     // Open valid choice on session.
-    assert!(send_player_choice_for_session_like_cpp(&session, npc_sender, CHOICE_ID));
+    assert!(send_player_choice_for_session_like_cpp(
+        &session, npc_sender, CHOICE_ID
+    ));
     let opened = drain_opcodes(&realm_rx);
     assert!(
         opened
@@ -671,9 +666,8 @@ async fn p2_145_handle_player_choice_response_grants_all_rewards_and_enforces_an
 
     let outcome =
         handle_player_choice_response_for_session_like_cpp(&mut session, &item_gen, &decoded).await;
-    global_player_choice_registry_like_cpp().unregister_response_callback_like_cpp(
-        "p2_145_test_choice_script",
-    );
+    global_player_choice_registry_like_cpp()
+        .unregister_response_callback_like_cpp("p2_145_test_choice_script");
 
     assert_eq!(
         outcome,

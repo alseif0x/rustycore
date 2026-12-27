@@ -264,7 +264,6 @@ pub(crate) fn creature_reaction_to_candidate_like_cpp(
     }
 
     if creature_faction_id != 0 {
-
         let player_flags2 = UnitFlags2::from_bits_truncate(candidate.player_unit_flags2);
         if !player_flags2.contains(UnitFlags2::IGNORE_REPUTATION)
             && let Some(faction_store) = config.faction_store.as_ref()
@@ -729,8 +728,9 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     creature,
                     candidate.player_guid,
                     &owner_snapshots,
-                ) || !creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate)
-                {
+                ) || !creature_aggro_candidate_is_targetable_for_attack_like_cpp(
+                    creature, candidate,
+                ) {
                     outcome.targetability_rejections += 1;
                     continue;
                 }

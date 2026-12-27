@@ -127,8 +127,8 @@ impl Guild {
         if tab_right.withdraw_item_limit == GUILD_WITHDRAW_SLOT_UNLIMITED {
             return GUILD_WITHDRAW_SLOT_UNLIMITED as i32;
         }
-        let remaining =
-            i64::from(tab_right.withdraw_item_limit) - i64::from(member.bank_withdraw_tab_slots[idx]);
+        let remaining = i64::from(tab_right.withdraw_item_limit)
+            - i64::from(member.bank_withdraw_tab_slots[idx]);
         if remaining > 0 {
             remaining.min(i64::from(i32::MAX)) as i32
         } else {
@@ -166,7 +166,12 @@ impl Guild {
 
     /// C++ `Guild::_MemberHasTabRights` (`Guild.cpp:3244`).
     #[must_use]
-    pub fn member_has_tab_rights_like_cpp(&self, guid: &ObjectGuid, tab_id: u8, rights: i8) -> bool {
+    pub fn member_has_tab_rights_like_cpp(
+        &self,
+        guid: &ObjectGuid,
+        tab_id: u8,
+        rights: i8,
+    ) -> bool {
         if self.is_leader(guid) {
             return true;
         }
@@ -734,7 +739,11 @@ impl GuildRegistry {
             )
         })?;
         if !guild.member_has_tab_rights_like_cpp(&actor_guid, src_tab, bank_rights::DEPOSIT_ITEM)
-            || !guild.member_has_tab_rights_like_cpp(&actor_guid, dst_tab, bank_rights::DEPOSIT_ITEM)
+            || !guild.member_has_tab_rights_like_cpp(
+                &actor_guid,
+                dst_tab,
+                bank_rights::DEPOSIT_ITEM,
+            )
         {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -752,10 +761,16 @@ impl GuildRegistry {
                 "",
             ));
         }
-        let src_item = guild.bank_tabs[usize::from(src_tab)].slots.remove(&src_slot);
-        let dst_item = guild.bank_tabs[usize::from(dst_tab)].slots.remove(&dst_slot);
+        let src_item = guild.bank_tabs[usize::from(src_tab)]
+            .slots
+            .remove(&src_slot);
+        let dst_item = guild.bank_tabs[usize::from(dst_tab)]
+            .slots
+            .remove(&dst_slot);
         let moved_entry = src_item.as_ref().map_or(0, |i| i.item_entry);
-        let moved_count = src_item.as_ref().map_or(0, |i| i.count.min(u32::from(u16::MAX)) as u16);
+        let moved_count = src_item
+            .as_ref()
+            .map_or(0, |i| i.count.min(u32::from(u16::MAX)) as u16);
         if let Some(item) = src_item {
             guild.bank_tabs[usize::from(dst_tab)]
                 .slots
@@ -840,11 +855,21 @@ mod tests {
         .unwrap();
 
         // Buy tab 0 (100g = 1_000_000 copper) & tab 1 (250g = 2_500_000 copper).
-        assert_eq!(reg.buy_bank_tab_like_cpp(gm.guid, 0, 1010).unwrap(), 1_000_000);
-        assert_eq!(reg.buy_bank_tab_like_cpp(gm.guid, 1, 1011).unwrap(), 2_500_000);
+        assert_eq!(
+            reg.buy_bank_tab_like_cpp(gm.guid, 0, 1010).unwrap(),
+            1_000_000
+        );
+        assert_eq!(
+            reg.buy_bank_tab_like_cpp(gm.guid, 1, 1011).unwrap(),
+            2_500_000
+        );
 
         // Deposit 200_000 copper, member withdraws 50_000 (hits daily cap), 2nd withdraw fails.
-        assert_eq!(reg.deposit_bank_money_like_cpp(gm.guid, 200_000, 1020).unwrap(), 200_000);
+        assert_eq!(
+            reg.deposit_bank_money_like_cpp(gm.guid, 200_000, 1020)
+                .unwrap(),
+            200_000
+        );
         assert_eq!(
             reg.withdraw_bank_money_like_cpp(member.guid, 50_000, false, 1021)
                 .unwrap(),
@@ -882,7 +907,9 @@ mod tests {
             1031,
         )
         .unwrap();
-        let taken = reg.withdraw_bank_item_like_cpp(member.guid, 0, 0, 5, 1032).unwrap();
+        let taken = reg
+            .withdraw_bank_item_like_cpp(member.guid, 0, 0, 5, 1032)
+            .unwrap();
         assert_eq!(taken.count, 5);
         assert_eq!(
             reg.withdraw_bank_item_like_cpp(member.guid, 0, 1, 1, 1033)
@@ -906,9 +933,14 @@ mod tests {
         );
 
         // Guild chat recipients include both GM and Member; Officer chat only includes GM.
-        let gchat = reg.guild_chat_recipients_like_cpp(&member.guid, false).unwrap();
+        let gchat = reg
+            .guild_chat_recipients_like_cpp(&member.guid, false)
+            .unwrap();
         assert_eq!(gchat.len(), 2);
-        assert!(reg.guild_chat_recipients_like_cpp(&member.guid, true).is_none());
+        assert!(
+            reg.guild_chat_recipients_like_cpp(&member.guid, true)
+                .is_none()
+        );
         let ochat = reg.guild_chat_recipients_like_cpp(&gm.guid, true).unwrap();
         assert_eq!(ochat, vec![gm.guid]);
         let _ = guild;

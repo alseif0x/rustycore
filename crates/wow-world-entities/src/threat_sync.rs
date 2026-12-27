@@ -149,22 +149,23 @@ fn read_unit_vehicle_and_accessory_on_map_like_cpp(
     unit_guid: ObjectGuid,
 ) -> (Option<ObjectGuid>, bool) {
     if unit_guid.is_player() {
-        map.get_typed_player(unit_guid)
-            .map_or((None, false), |p| {
-                (p.unit().subsystems().vehicle.vehicle_guid, false)
-            })
-    } else if unit_guid.is_creature() {
-        map.get_typed_creature(unit_guid).map_or((None, false), |c| {
-            (
-                c.unit().subsystems().vehicle.vehicle_guid,
-                c.has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY),
-            )
+        map.get_typed_player(unit_guid).map_or((None, false), |p| {
+            (p.unit().subsystems().vehicle.vehicle_guid, false)
         })
+    } else if unit_guid.is_creature() {
+        map.get_typed_creature(unit_guid)
+            .map_or((None, false), |c| {
+                (
+                    c.unit().subsystems().vehicle.vehicle_guid,
+                    c.has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY),
+                )
+            })
     } else if unit_guid.is_pet() {
         map.get_typed_pet(unit_guid).map_or((None, false), |p| {
             (
                 p.creature().unit().subsystems().vehicle.vehicle_guid,
-                p.creature().has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY),
+                p.creature()
+                    .has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY),
             )
         })
     } else {
@@ -241,17 +242,19 @@ fn set_unit_in_combat_on_map_like_cpp(
 ) {
     if unit_guid.is_player() {
         if let Some(p) = map.get_typed_player_mut(unit_guid) {
-            p.unit_mut()
-                .subsystems_mut()
-                .combat
-                .set_in_combat_with(other_guid, both_player_controlled, false);
+            p.unit_mut().subsystems_mut().combat.set_in_combat_with(
+                other_guid,
+                both_player_controlled,
+                false,
+            );
         }
     } else if unit_guid.is_creature() {
         if let Some(c) = map.get_typed_creature_mut(unit_guid) {
-            c.unit_mut()
-                .subsystems_mut()
-                .combat
-                .set_in_combat_with(other_guid, both_player_controlled, false);
+            c.unit_mut().subsystems_mut().combat.set_in_combat_with(
+                other_guid,
+                both_player_controlled,
+                false,
+            );
         }
     } else if unit_guid.is_pet()
         && let Some(p) = map.get_typed_pet_mut(unit_guid)
@@ -349,11 +352,7 @@ pub fn add_threat_with_redirects_on_map_like_cpp(
                 if unit_exists_and_alive_on_map_like_cpp(map, redir_guid) {
                     let redirected = orig_amount * (pct as f32) / 100.0;
                     add_threat_with_redirects_on_map_like_cpp(
-                        map,
-                        owner_guid,
-                        redir_guid,
-                        redirected,
-                        true,
+                        map, owner_guid, redir_guid, redirected, true,
                     );
                     amount = (amount - redirected).max(0.0);
                 }

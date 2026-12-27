@@ -145,7 +145,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                         self.difficulty_store,
                     )
                     .filter(|s| !s.is_empty())
-                    .or_else(|| spell_store.get(aura.spell_id).map(wow_data::SpellInfo::effects));
+                    .or_else(|| {
+                        spell_store
+                            .get(aura.spell_id)
+                            .map(wow_data::SpellInfo::effects)
+                    });
                 let Some(effects) = effects else {
                     return false;
                 };
@@ -194,7 +198,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                         self.difficulty_store,
                     )
                     .filter(|s| !s.is_empty())
-                    .or_else(|| spell_store.get(aura.spell_id).map(wow_data::SpellInfo::effects));
+                    .or_else(|| {
+                        spell_store
+                            .get(aura.spell_id)
+                            .map(wow_data::SpellInfo::effects)
+                    });
                 let has_poly_mech = effects.is_some_and(|list| {
                     list.iter().any(|eff| {
                         u32::try_from(eff.effect_mechanic)
@@ -330,7 +338,9 @@ impl AuraRemovalCxLikeCpp<'_> {
         let mut best = 0_i32;
         if let Some(auras) = self.player.visible_auras_snapshot_like_cpp() {
             for aura in auras.values() {
-                if let Some(&(_, default_pct)) = FUROR_RANKS.iter().find(|&&(id, _)| id == aura.spell_id) {
+                if let Some(&(_, default_pct)) =
+                    FUROR_RANKS.iter().find(|&&(id, _)| id == aura.spell_id)
+                {
                     let amt = self
                         .spell_store
                         .and_then(|s| s.get(aura.spell_id))
@@ -354,10 +364,11 @@ impl AuraRemovalCxLikeCpp<'_> {
             &self.player.spell_acquisition_access_like_cpp(),
             self.consumer_test,
         );
-        let auras = self.player.visible_auras_snapshot_like_cpp().unwrap_or_default();
-        let has_spell = |id: i32| {
-            known.contains(&id) || auras.values().any(|a| a.spell_id == id)
-        };
+        let auras = self
+            .player
+            .visible_auras_snapshot_like_cpp()
+            .unwrap_or_default();
+        let has_spell = |id: i32| known.contains(&id) || auras.values().any(|a| a.spell_id == id);
         let mut rage_points = 0_i32;
         if has_spell(STANCE_MASTERY) {
             rage_points += 10;

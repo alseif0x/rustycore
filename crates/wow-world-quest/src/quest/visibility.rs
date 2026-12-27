@@ -292,7 +292,9 @@ pub fn represented_can_see_spell_click_on_like_cpp(
         match click_info.user_type {
             wow_data::SPELL_CLICK_USER_FRIEND_LIKE_CPP => {
                 let player_guid = owner.player_guid_like_cpp();
-                if !(creature.is_summon && player_guid.is_some() && creature.owner_guid == player_guid)
+                if !(creature.is_summon
+                    && player_guid.is_some()
+                    && creature.owner_guid == player_guid)
                 {
                     let player_faction_template = npc_access.player_faction_template_id_like_cpp();
                     if creature.is_summon
@@ -342,9 +344,10 @@ pub fn represented_can_see_spell_click_on_like_cpp(
                     .unwrap_or(creature.guid);
                 let require_same_subgroup =
                     click_info.user_type == wow_data::SPELL_CLICK_USER_PARTY_LIKE_CPP;
-                match owner
-                    .spell_click_group_relation_like_cpp(effective_target_guid, require_same_subgroup)
-                {
+                match owner.spell_click_group_relation_like_cpp(
+                    effective_target_guid,
+                    require_same_subgroup,
+                ) {
                     Some(true) => {}
                     Some(false) => return Outcome::Hidden,
                     None => return Outcome::ExactContextUnrepresented,

@@ -79,9 +79,7 @@ impl crate::session::HubMut<'_> {
 
         // C++ `Player::GiveLevel` (`Player.cpp:2531-2533`): keep active Hunter/Summon
         // pet synchronized when the owner levels up.
-        if level_changed
-            && let Some(pet_guid) = self.shared().represented_pet_guid_like_cpp()
-        {
+        if level_changed && let Some(pet_guid) = self.shared().represented_pet_guid_like_cpp() {
             let map_id = self.core.player_map_id_like_cpp();
             let owner_level_xp = self.shared().resolved_player_xp_for_level_like_cpp(level);
             let xp_for_level = |lvl: u8| {

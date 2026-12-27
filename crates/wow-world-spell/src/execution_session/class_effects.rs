@@ -242,9 +242,11 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
                     } else {
                         wow_entities::EQUIPMENT_SLOT_MAINHAND
                     };
-                    let entry = crate::player_cast_session::equipped_slot_item_state_like_cpp(player, equip_slot)
-                        .filter(|&(_, is_broken, _)| !is_broken)
-                        .map(|(entry, _, _)| entry);
+                    let entry = crate::player_cast_session::equipped_slot_item_state_like_cpp(
+                        player, equip_slot,
+                    )
+                    .filter(|&(_, is_broken, _)| !is_broken)
+                    .map(|(entry, _, _)| entry);
                     (
                         dmg[0].max(0.0),
                         dmg[1].max(dmg[0].max(0.0)),
@@ -286,7 +288,13 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
     let speed_sec = {
         let hub = host.hub_ref();
         let weapon_delay_sec = equipped_weapon_entry
-            .and_then(|e| hub.catalogs.items.stats_store.as_deref()?.weapon_template(e))
+            .and_then(|e| {
+                hub.catalogs
+                    .items
+                    .stats_store
+                    .as_deref()?
+                    .weapon_template(e)
+            })
             .filter(|w| w.item_delay > 0)
             .map(|w| f32::from(w.item_delay) / 1000.0)
             .unwrap_or_else(|| (attack_time_ms as f32 / 1000.0).max(0.25));
@@ -758,7 +766,9 @@ pub(super) async fn maybe_trigger_drunken_vomit_like_cpp<H: SpellExecutionHostLi
 
 /// C++ `Spell::EffectTaunt` Hand of Reckoning (`62124` -> `67485`) trigger (`SpellEffects.cpp:2716-2718`).
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn maybe_trigger_hand_of_reckoning_damage_like_cpp<H: SpellExecutionHostLikeCpp>(
+pub(super) async fn maybe_trigger_hand_of_reckoning_damage_like_cpp<
+    H: SpellExecutionHostLikeCpp,
+>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,

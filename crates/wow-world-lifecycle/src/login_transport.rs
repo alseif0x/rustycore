@@ -123,9 +123,9 @@ pub fn map_transport_create_block_like_cpp(
 ) -> UpdateBlock {
     let transport_guid =
         ObjectGuid::create_transport(HighGuid::Transport, transport.guid_low as i64);
-    let path_progress =
-        ((path_position.timer_ms as f32 / path_position.total_time_ms.max(1) as f32) * 65535.0)
-            as u32;
+    let path_progress = ((path_position.timer_ms as f32
+        / path_position.total_time_ms.max(1) as f32)
+        * 65535.0) as u32;
     let create_data = GameObjectCreateData {
         guid: transport_guid,
         entry: transport.entry,
@@ -303,9 +303,7 @@ pub fn transport_position_for_login_like_cpp(
         })
         .collect();
     let template = wow_entities::TransportTemplate::generate_path_like_cpp(
-        &waypoints,
-        move_speed,
-        accel_rate,
+        &waypoints, move_speed, accel_rate,
     )?;
     let timer_ms = now_ms % template.total_path_time_ms;
     let computed = template.compute_position_like_cpp(timer_ms)?;

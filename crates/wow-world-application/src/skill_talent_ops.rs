@@ -136,7 +136,8 @@ pub async fn handle_unlearn_skill_host_like_cpp<H: TalentHostLikeCpp>(
         let hub = host.hub_ref();
         if let Some(skills) = hub.catalogs.skill_store.as_ref() {
             for removed_skill in &removed_skills {
-                if let Some(abilities) = skills.skill_line_abilities_by_skill_like_cpp(*removed_skill)
+                if let Some(abilities) =
+                    skills.skill_line_abilities_by_skill_like_cpp(*removed_skill)
                 {
                     for ability in abilities {
                         if ability.spell <= 0 {
@@ -165,7 +166,11 @@ pub async fn handle_unlearn_skill_host_like_cpp<H: TalentHostLikeCpp>(
 
     host.hub_ref()
         .send_complete_player_skill_values_update_like_cpp();
-    debug!(skill_id, removed_count = removed_skills.len(), "UnlearnSkill processed");
+    debug!(
+        skill_id,
+        removed_count = removed_skills.len(),
+        "UnlearnSkill processed"
+    );
 }
 
 /// `CMSG_REMOVE_GLYPH` (`0x3300`, `SkillHandler.cpp:89-106`).
@@ -281,7 +286,8 @@ pub async fn handle_remove_glyph_host_like_cpp<H: TalentHostLikeCpp>(
         match port.save_character_glyphs_like_cpp(guid_low, rows).await {
             wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed => {}
             wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason }
-            | wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+            | wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } =>
+            {
                 warn!(
                     guid = guid_low,
                     glyph_slot = req.glyph_slot,
@@ -346,7 +352,6 @@ pub async fn handle_learn_preview_talents_host_like_cpp<H: TalentHostLikeCpp>(
     }
     debug!(
         requested = req.talents.len(),
-        learned,
-        "LearnPreviewTalents processed"
+        learned, "LearnPreviewTalents processed"
     );
 }

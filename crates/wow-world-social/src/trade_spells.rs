@@ -162,10 +162,7 @@ pub(crate) fn validate_trade_spell_at_accept_like_cpp(
             .subsystems()
             .spells
             .history
-            .is_school_locked(
-                school_mask,
-                wow_world_core::session::unix_now_ms_like_cpp(),
-            )
+            .is_school_locked(school_mask, wow_world_core::session::unix_now_ms_like_cpp())
     {
         return Err(TradeSpellRejectLikeCpp::CheckCastFailed(
             SpellCastResult::NotReady,

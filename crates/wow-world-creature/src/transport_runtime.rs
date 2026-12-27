@@ -141,8 +141,7 @@ pub fn tick_live_transports_on_maps_like_cpp(
         }
 
         if tr.entering_this_map {
-            let create_block =
-                transport_create_block_from_snapshot_like_cpp(&tr.snapshot, now_ms);
+            let create_block = transport_create_block_from_snapshot_like_cpp(&tr.snapshot, now_ms);
             let bytes =
                 UpdateObject::create_world_objects(vec![create_block], tr.map_id).to_bytes();
             for r in &recipients {

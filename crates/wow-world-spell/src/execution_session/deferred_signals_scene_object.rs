@@ -46,11 +46,19 @@ fn spell_has_unit_owned_aura_effect_like_cpp(
         return false;
     };
     let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
-    let difficulty_store = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    let difficulty_store = host
+        .hub_ref()
+        .catalogs
+        .difficulty_store()
+        .map(AsRef::as_ref);
     let Some(effects) = spell_store
         .effects_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store)
         .filter(|e| !e.is_empty())
-        .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+        .or_else(|| {
+            spell_store
+                .get(spell_id)
+                .map(|info| info.effects.as_slice())
+        })
     else {
         return false;
     };
@@ -142,14 +150,27 @@ pub(super) async fn consume_batch7_scene_object_signal_like_cpp<H: SpellExecutio
         let map = managed.map_mut();
         let Some((creator_pos, phase_shift)) = map
             .get_typed_player(creator_guid)
-            .map(|p| (p.unit().world().position(), p.unit().world().phase_shift().clone()))
-            .or_else(|| {
-                map.get_typed_creature(creator_guid)
-                    .map(|c| (c.unit().world().position(), c.unit().world().phase_shift().clone()))
+            .map(|p| {
+                (
+                    p.unit().world().position(),
+                    p.unit().world().phase_shift().clone(),
+                )
             })
             .or_else(|| {
-                map.get_typed_player(player_guid)
-                    .map(|p| (p.unit().world().position(), p.unit().world().phase_shift().clone()))
+                map.get_typed_creature(creator_guid).map(|c| {
+                    (
+                        c.unit().world().position(),
+                        c.unit().world().phase_shift().clone(),
+                    )
+                })
+            })
+            .or_else(|| {
+                map.get_typed_player(player_guid).map(|p| {
+                    (
+                        p.unit().world().position(),
+                        p.unit().world().phase_shift().clone(),
+                    )
+                })
             })
         else {
             return true;
@@ -168,7 +189,11 @@ pub(super) async fn consume_batch7_scene_object_signal_like_cpp<H: SpellExecutio
             next_scene_object_low_guid(),
         );
         let mut scene = SceneObject::new();
-        if scene.world_mut().set_map(key.map_id, key.instance_id).is_err() {
+        if scene
+            .world_mut()
+            .set_map(key.map_id, key.instance_id)
+            .is_err()
+        {
             return true;
         }
         scene.world_mut().object_mut().create(scene_guid);

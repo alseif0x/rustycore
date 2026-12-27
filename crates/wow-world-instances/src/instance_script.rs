@@ -150,12 +150,7 @@ pub struct InstanceScriptStateLikeCpp {
 
 impl InstanceScriptStateLikeCpp {
     #[must_use]
-    pub fn new_like_cpp(
-        map_id: u16,
-        instance_id: u32,
-        header: [u8; 2],
-        boss_count: usize,
-    ) -> Self {
+    pub fn new_like_cpp(map_id: u16, instance_id: u32, header: [u8; 2], boss_count: usize) -> Self {
         Self::new_with_headers_like_cpp(map_id, instance_id, &header, boss_count)
     }
 
@@ -200,7 +195,8 @@ impl InstanceScriptStateLikeCpp {
         catalog: Option<&CriteriaTreeCatalogLikeCpp>,
     ) -> InstanceGameEventTriggerOutcomeLikeCpp {
         if self.triggered_events.len() >= MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP {
-            let excess = self.triggered_events.len() + 1 - MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP;
+            let excess =
+                self.triggered_events.len() + 1 - MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP;
             self.triggered_events.drain(..excess);
         }
         self.triggered_events.push((event_id, source));
@@ -243,7 +239,8 @@ impl InstanceScriptStateLikeCpp {
             Some(player_guid) if player_guid.is_player() => apply_to_player(player_guid),
             Some(_) => {}
         }
-        self.player_timed_criteria.retain(|_, tracker| !tracker.is_empty());
+        self.player_timed_criteria
+            .retain(|_, tracker| !tracker.is_empty());
         outcome
     }
 
@@ -265,7 +262,11 @@ impl InstanceScriptStateLikeCpp {
 
     /// C++ `InstanceScript::AddDoor` (`InstanceScript.cpp:176-205`): tracks a live spawned
     /// door GUID if `go_entry` matches any `DoorData` rule, returning its initial open state.
-    pub fn register_door_guid_like_cpp(&mut self, go_entry: u32, go_guid: ObjectGuid) -> Option<bool> {
+    pub fn register_door_guid_like_cpp(
+        &mut self,
+        go_entry: u32,
+        go_guid: ObjectGuid,
+    ) -> Option<bool> {
         let initial_open = self.is_door_open_like_cpp(go_entry)?;
         let list = self.door_guids.entry(go_entry).or_default();
         if !list.contains(&go_guid) {
@@ -759,7 +760,8 @@ pub fn instance_script_get_guid_data_like_cpp(
     field: u32,
 ) -> Option<ObjectGuid> {
     let reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
-    reg.get(&(map_id, instance_id))?.get_guid_data_like_cpp(field)
+    reg.get(&(map_id, instance_id))?
+        .get_guid_data_like_cpp(field)
 }
 
 /// Apply one `SMART_ACTION_SET_INST_DATA` event (`SmartScript.cpp:984-998`) and resolve affected
@@ -786,9 +788,16 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
                 }
             }
         }
-        let completed = if outcome.transitioned { outcome.dungeon_encounters_completed } else { [0; 4] };
+        let completed = if outcome.transitioned {
+            outcome.dungeon_encounters_completed
+        } else {
+            [0; 4]
+        };
         let ended = outcome.transitioned
-            && matches!(state, EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done);
+            && matches!(
+                state,
+                EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done
+            );
         let started = outcome.transitioned && state == EncounterStateLikeCpp::InProgress;
         Some((updates, completed, ended, started))
     } else {
@@ -811,7 +820,9 @@ pub fn instance_script_initialize_combat_resurrections_like_cpp(
         return false;
     };
     script.combat_res_charges = charges;
-    script.combat_resurrections.initialize_like_cpp(charges, interval_ms);
+    script
+        .combat_resurrections
+        .initialize_like_cpp(charges, interval_ms);
     true
 }
 
@@ -831,9 +842,7 @@ pub fn instance_script_combat_resurrections_like_cpp(
 /// Advance timed criteria across every registered `InstanceScript` by `diff_ms` under
 /// one short lock (caller must NOT hold `MapManager`).
 #[must_use]
-pub fn instance_script_tick_all_timed_criteria_like_cpp(
-    diff_ms: u32,
-) -> Vec<(ObjectGuid, u32)> {
+pub fn instance_script_tick_all_timed_criteria_like_cpp(diff_ms: u32) -> Vec<(ObjectGuid, u32)> {
     if diff_ms == 0 {
         return Vec::new();
     }
@@ -909,7 +918,12 @@ pub fn instance_script_grant_due_combat_resurrections_like_cpp(
             .update_like_cpp(diff_ms, player_count)
         {
             script.combat_res_charges = in_combat_res_count;
-            granted.push((map_id, instance_id, in_combat_res_count, combat_res_charge_recovery));
+            granted.push((
+                map_id,
+                instance_id,
+                in_combat_res_count,
+                combat_res_charge_recovery,
+            ));
         }
     }
     granted
@@ -938,8 +952,10 @@ pub fn instance_script_completed_encounters_mask_like_cpp(map_id: u16, instance_
     let Ok(reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
         return 0;
     };
-    reg.get(&(map_id, instance_id))
-        .map_or(0, InstanceScriptStateLikeCpp::completed_encounters_mask_like_cpp)
+    reg.get(&(map_id, instance_id)).map_or(
+        0,
+        InstanceScriptStateLikeCpp::completed_encounters_mask_like_cpp,
+    )
 }
 
 /// Trigger a C++ `GameEvents::Trigger` (`InstanceScript::TriggerGameEvent`) on a registered

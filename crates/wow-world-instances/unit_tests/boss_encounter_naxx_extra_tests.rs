@@ -20,9 +20,9 @@ use crate::instance_script::{
 };
 
 fn has_spell(actions: &[BossEncounterActionLikeCpp], id: u32) -> bool {
-    actions.iter().any(|a| {
-        matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id)
-    })
+    actions.iter().any(
+        |a| matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id),
+    )
 }
 
 fn has_done(actions: &[BossEncounterActionLikeCpp]) -> bool {
@@ -226,9 +226,18 @@ fn naxx_military_construct_remaining_bosses_and_doors_match_cpp() {
         )
         .unwrap();
         // Gothik (`11`) also shares entrance door `181124` with Razuvious (`NotInProg`).
-        let expected_updated = if boss_id == BOSS_ID_GOTHIK_LIKE_CPP { 2 } else { 1 };
+        let expected_updated = if boss_id == BOSS_ID_GOTHIK_LIKE_CPP {
+            2
+        } else {
+            1
+        };
         assert_eq!(updated, expected_updated);
-        assert!(outcome.door_states.iter().any(|&(e, open)| e == entry && open));
+        assert!(
+            outcome
+                .door_states
+                .iter()
+                .any(|&(e, open)| e == entry && open)
+        );
     }
     instance_script_clear_like_cpp(map_id, inst_id);
 }

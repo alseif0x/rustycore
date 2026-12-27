@@ -113,7 +113,11 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
     /// Sorted list of all active formation `leader_spawn_id`s registered on this map.
     #[must_use]
     pub fn creature_group_leader_spawn_ids_like_cpp(&self) -> Vec<SpawnId> {
-        let mut ids: Vec<SpawnId> = self.creature_group_holder_like_cpp.keys().copied().collect();
+        let mut ids: Vec<SpawnId> = self
+            .creature_group_holder_like_cpp
+            .keys()
+            .copied()
+            .collect();
         ids.sort_unstable();
         ids
     }
@@ -154,7 +158,10 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
 
     /// Register an already-spawned canonical creature carrying `formation_info_like_cpp`
     /// into `Map::creature_group_holder_like_cpp` (`FormationMgr::AddCreatureToGroup`).
-    pub fn register_creature_in_formation_group_like_cpp(&mut self, creature_guid: ObjectGuid) -> bool {
+    pub fn register_creature_in_formation_group_like_cpp(
+        &mut self,
+        creature_guid: ObjectGuid,
+    ) -> bool {
         let Some(leader_spawn_id) = self
             .get_typed_creature(creature_guid)
             .and_then(|c| c.formation_info_like_cpp().map(|info| info.leader_spawn_id))
@@ -211,9 +218,11 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
         if target_guid.is_empty() {
             return Vec::new();
         }
-        let Some((leader_spawn_id, group_ai)) = self
-            .get_typed_creature(member_guid)
-            .and_then(|c| c.formation_info_like_cpp().map(|i| (i.leader_spawn_id, i.group_ai)))
+        let Some((leader_spawn_id, group_ai)) =
+            self.get_typed_creature(member_guid).and_then(|c| {
+                c.formation_info_like_cpp()
+                    .map(|i| (i.leader_spawn_id, i.group_ai))
+            })
         else {
             return Vec::new();
         };
@@ -269,7 +278,11 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
             if other.is_in_combat() || other.ai_ownership().combat_target.is_some() {
                 continue;
             }
-            other.unit_mut().subsystems_mut().combat.add_threat(target_guid, 1.0);
+            other
+                .unit_mut()
+                .subsystems_mut()
+                .combat
+                .add_threat(target_guid, 1.0);
             other.unit_mut().set_attacking(Some(target_guid));
             other.ai_ownership_mut().combat_target = Some(target_guid);
             other.set_ai_state(CreatureAiState::InCombat);

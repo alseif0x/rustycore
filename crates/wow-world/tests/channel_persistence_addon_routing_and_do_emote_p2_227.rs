@@ -28,11 +28,11 @@ use wow_data::{
 };
 use wow_entities::Player;
 use wow_map::MapKey;
-use wow_packet::packets::chat::{ChatMsg, ChatPkt};
 use wow_packet::WorldPacket;
+use wow_packet::packets::chat::{ChatMsg, ChatPkt};
 use wow_persistence::{
-    ChannelPersistenceOutcomeLikeCpp, ChannelPersistencePortLikeCpp,
-    ChannelUsagePersistKeyLikeCpp, CustomChannelPersistRowLikeCpp, PersistenceFutureLikeCpp,
+    ChannelPersistenceOutcomeLikeCpp, ChannelPersistencePortLikeCpp, ChannelUsagePersistKeyLikeCpp,
+    CustomChannelPersistRowLikeCpp, PersistenceFutureLikeCpp,
 };
 use wow_social::channel::{
     CPP_TEAM_ALLIANCE_LIKE_CPP, ChannelPlayerActionLikeCpp, ChannelRegistry, channel_member_flags,
@@ -172,7 +172,9 @@ fn spawn_player(
         if g.find_map(0, 0).is_none() {
             g.create_world_map(0, 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -264,7 +266,10 @@ fn spawn_player(
     }
 }
 
-fn build_client_pkt(opcode: ClientOpcodes, write_body: impl FnOnce(&mut WorldPacket)) -> WorldPacket {
+fn build_client_pkt(
+    opcode: ClientOpcodes,
+    write_body: impl FnOnce(&mut WorldPacket),
+) -> WorldPacket {
     let mut w = WorldPacket::new_server(ServerOpcodes::Chat);
     write_body(&mut w);
     let mut raw = Vec::with_capacity(w.data().len());
@@ -297,7 +302,12 @@ fn drain_addon_commands(
     out
 }
 
-fn encode_chat_addon_pkt(msg_type: ChatMsg, prefix: &str, text: &str, is_logged: bool) -> WorldPacket {
+fn encode_chat_addon_pkt(
+    msg_type: ChatMsg,
+    prefix: &str,
+    text: &str,
+    is_logged: bool,
+) -> WorldPacket {
     build_client_pkt(ClientOpcodes::ChatAddonMessage, |pkt| {
         pkt.write_bits(prefix.len() as u32, 5);
         pkt.write_bits(text.len() as u32, 8);
@@ -550,14 +560,38 @@ async fn gm_channel_set_ownership_rbac_and_commit_fence_like_cpp() {
     let port = Arc::new(InMemoryChannelPort::default());
     install_global_channel_persistence_port_like_cpp(Some(port.clone()));
 
-    let mut gm = spawn_player(&canonical, &registry, &guilds, &channels, 10, 2, 10, "GmUser");
-    let mut admin = spawn_player(&canonical, &registry, &guilds, &channels, 11, 3, 11, "AdminUser");
+    let mut gm = spawn_player(
+        &canonical, &registry, &guilds, &channels, 10, 2, 10, "GmUser",
+    );
+    let mut admin = spawn_player(
+        &canonical,
+        &registry,
+        &guilds,
+        &channels,
+        11,
+        3,
+        11,
+        "AdminUser",
+    );
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
     channels
-        .join_channel_like_cpp(1, 1, 0, 0, "TradeTest", "", admin.guid, "AdminUser".into(), 1)
+        .join_channel_like_cpp(
+            1,
+            1,
+            0,
+            0,
+            "TradeTest",
+            "",
+            admin.guid,
+            "AdminUser".into(),
+            1,
+        )
         .unwrap();
-    assert_eq!(channels.channel_ownership_like_cpp(1, "TradeTest"), Some(true));
+    assert_eq!(
+        channels.channel_ownership_like_cpp(1, "TradeTest"),
+        Some(true)
+    );
 
     // Security 2 (GM) lacks permission 465 -> live ownership stays true and DB untouched.
     dispatch_with_catalogs(
@@ -567,7 +601,10 @@ async fn gm_channel_set_ownership_rbac_and_commit_fence_like_cpp() {
         encode_chat_say_pkt(".channel set ownership TradeTest off"),
     )
     .await;
-    assert_eq!(channels.channel_ownership_like_cpp(1, "TradeTest"), Some(true));
+    assert_eq!(
+        channels.channel_ownership_like_cpp(1, "TradeTest"),
+        Some(true)
+    );
     assert!(port.ownership_updates.lock().unwrap().is_empty());
 
     // Security 3 (Admin) with injected DB failure -> COMMIT fence preserves live ownership = true.
@@ -579,7 +616,10 @@ async fn gm_channel_set_ownership_rbac_and_commit_fence_like_cpp() {
         encode_chat_say_pkt(".channel set ownership TradeTest off"),
     )
     .await;
-    assert_eq!(channels.channel_ownership_like_cpp(1, "TradeTest"), Some(true));
+    assert_eq!(
+        channels.channel_ownership_like_cpp(1, "TradeTest"),
+        Some(true)
+    );
 
     // Security 3 (Admin) with DB commit -> updates DB + live channel ownership = false.
     port.fail_writes.store(false, Ordering::Relaxed);
@@ -590,14 +630,19 @@ async fn gm_channel_set_ownership_rbac_and_commit_fence_like_cpp() {
         encode_chat_say_pkt(".channel set ownership TradeTest off"),
     )
     .await;
-    assert_eq!(channels.channel_ownership_like_cpp(1, "TradeTest"), Some(false));
+    assert_eq!(
+        channels.channel_ownership_like_cpp(1, "TradeTest"),
+        Some(false)
+    );
     assert_eq!(
         *port.ownership_updates.lock().unwrap(),
         vec![("TradeTest".to_string(), false)]
     );
 
     // Leaving and rejoining preserved channel with ownership=false grants no OWNER flag.
-    let _ = channels.leave_channel_like_cpp(1, "TradeTest", admin.guid).unwrap();
+    let _ = channels
+        .leave_channel_like_cpp(1, "TradeTest", admin.guid)
+        .unwrap();
     let rejoin = channels
         .join_channel_like_cpp(1, 1, 0, 0, "TradeTest", "", gm.guid, "GmUser".into(), 1)
         .unwrap();
@@ -613,9 +658,15 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
     let guilds = Arc::new(GuildRegistry::new());
     let channels = Arc::new(ChannelRegistry::new());
 
-    let mut leader = spawn_player(&canonical, &registry, &guilds, &channels, 20, 0, 20, "Leader");
-    let mut officer = spawn_player(&canonical, &registry, &guilds, &channels, 21, 0, 21, "Officer");
-    let mut regular = spawn_player(&canonical, &registry, &guilds, &channels, 22, 0, 22, "Regular");
+    let mut leader = spawn_player(
+        &canonical, &registry, &guilds, &channels, 20, 0, 20, "Leader",
+    );
+    let mut officer = spawn_player(
+        &canonical, &registry, &guilds, &channels, 21, 0, 21, "Officer",
+    );
+    let mut regular = spawn_player(
+        &canonical, &registry, &guilds, &channels, 22, 0, 22, "Regular",
+    );
 
     let member_seed = |guid: ObjectGuid, account_id: u32, name: &str| GuildMemberSeed {
         guid,
@@ -632,7 +683,11 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
 
     // Seed guild: Leader (rank 0), Officer (rank 1 = Officer, has OFFCHAT_LISTEN/SPEAK), Regular (rank 4 = Initiate).
     let _g = guilds
-        .create_guild("AddonGuild", member_seed(leader.guid, 20, "Leader"), 1_750_000_000)
+        .create_guild(
+            "AddonGuild",
+            member_seed(leader.guid, 20, "Leader"),
+            1_750_000_000,
+        )
         .unwrap();
     let _ = guilds.invite_member(leader.guid, officer.guid, "Officer", true, 1_750_000_000);
     let _ = guilds.accept_invite(member_seed(officer.guid, 21, "Officer"));
@@ -724,10 +779,7 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap();
         let p = map.map_mut().get_typed_player_mut(regular.guid).unwrap();
-        p.gameplay_state_mut()
-            .social
-            .ignore_guids
-            .push(leader.guid);
+        p.gameplay_state_mut().social.ignore_guids.push(leader.guid);
     }
 
     // Officer (non-mod) sends channel addon targeted by exact ChannelGUID -> Leader gets it with ChannelGUID, Regular ignores it.
@@ -834,7 +886,10 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         virtual_realm: 1,
     }
     .to_bytes_with_channel_guid_like_cpp(ch.channel_guid);
-    assert_eq!(decode_smsg_chat(&direct).channel_guid, Some(ch.channel_guid));
+    assert_eq!(
+        decode_smsg_chat(&direct).channel_guid,
+        Some(ch.channel_guid)
+    );
 }
 
 #[tokio::test]
@@ -844,7 +899,9 @@ async fn text_emote_triggers_do_emote_achievement_criteria_like_cpp() {
     let guilds = Arc::new(GuildRegistry::new());
     let channels = Arc::new(ChannelRegistry::new());
 
-    let mut actor = spawn_player(&canonical, &registry, &guilds, &channels, 30, 0, 30, "Emoter");
+    let mut actor = spawn_player(
+        &canonical, &registry, &guilds, &channels, 30, 0, 30, "Emoter",
+    );
 
     let mut crit_cat = CriteriaTreeCatalogLikeCpp::new();
     crit_cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
@@ -894,8 +951,10 @@ async fn text_emote_triggers_do_emote_achievement_criteria_like_cpp() {
         encode_text_emote_pkt(ObjectGuid::EMPTY, 102),
     )
     .await;
-    let first_ops: Vec<Option<ServerOpcodes>> =
-        drain_packets(&actor.inst_rx).into_iter().map(|(op, _)| op).collect();
+    let first_ops: Vec<Option<ServerOpcodes>> = drain_packets(&actor.inst_rx)
+        .into_iter()
+        .map(|(op, _)| op)
+        .collect();
     assert!(first_ops.contains(&Some(ServerOpcodes::TextEmote)));
     assert!(!first_ops.contains(&Some(ServerOpcodes::AchievementEarned)));
 
@@ -907,8 +966,10 @@ async fn text_emote_triggers_do_emote_achievement_criteria_like_cpp() {
         encode_text_emote_pkt(ObjectGuid::EMPTY, 101),
     )
     .await;
-    let second_ops: Vec<Option<ServerOpcodes>> =
-        drain_packets(&actor.inst_rx).into_iter().map(|(op, _)| op).collect();
+    let second_ops: Vec<Option<ServerOpcodes>> = drain_packets(&actor.inst_rx)
+        .into_iter()
+        .map(|(op, _)| op)
+        .collect();
     assert!(second_ops.contains(&Some(ServerOpcodes::TextEmote)));
     assert!(second_ops.contains(&Some(ServerOpcodes::CriteriaUpdate)));
     assert!(second_ops.contains(&Some(ServerOpcodes::AchievementEarned)));

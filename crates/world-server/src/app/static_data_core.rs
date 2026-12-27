@@ -43,7 +43,10 @@ pub(super) struct StaticDataCoreLikeCpp {
     pub creature_template_sparring_store: Arc<wow_data::CreatureTemplateSparringStoreLikeCpp>,
     pub gameobject_template_lifecycle_store: Arc<wow_data::GameObjectTemplateLifecycleStoreLikeCpp>,
     pub gameobject_override_lifecycle_store: Arc<wow_data::GameObjectOverrideLifecycleStoreLikeCpp>,
-    pub scene_template_store: Arc<wow_data::SceneTemplateStoreLikeCpp>, pub broadcast_text_store: Arc<wow_data::BroadcastTextStore>, pub broadcast_text_locale_store: Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>, pub liquid_type_store: Arc<wow_data::LiquidTypeStore>,
+    pub scene_template_store: Arc<wow_data::SceneTemplateStoreLikeCpp>,
+    pub broadcast_text_store: Arc<wow_data::BroadcastTextStore>,
+    pub broadcast_text_locale_store: Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>,
+    pub liquid_type_store: Arc<wow_data::LiquidTypeStore>,
     pub script_name_interner: wow_data::ScriptNameInternerLikeCpp,
     pub creature_health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
     pub difficulty_store: Arc<wow_data::DifficultyStore>,
@@ -586,8 +589,22 @@ pub(super) async fn load_like_cpp(
         "Failed to load gameobject spawn ids for C++ ConditionMgr validation",
     )
     .await?;
-    info!("Loaded condition validation spawn id stores: {} creature spawns, {} gameobject spawns", creature_spawn_store.len(), gameobject_spawn_store.len());
-    let (broadcast_text_store, broadcast_text_locale_store, liquid_type_store) = (Arc::new(wow_data::BroadcastTextStore::load(d, l).unwrap_or_else(|_| wow_data::BroadcastTextStore::from_entries([]))), Arc::new(wow_data::BroadcastTextLocaleStoreLikeCpp::load_from_data_dir_like_cpp(d, l)), Arc::new(wow_data::LiquidTypeStore::load(d, l).unwrap_or_else(|_| wow_data::LiquidTypeStore::from_entries([]))));
+    info!(
+        "Loaded condition validation spawn id stores: {} creature spawns, {} gameobject spawns",
+        creature_spawn_store.len(),
+        gameobject_spawn_store.len()
+    );
+    let (broadcast_text_store, broadcast_text_locale_store, liquid_type_store) = (
+        Arc::new(
+            wow_data::BroadcastTextStore::load(d, l)
+                .unwrap_or_else(|_| wow_data::BroadcastTextStore::from_entries([])),
+        ),
+        Arc::new(wow_data::BroadcastTextLocaleStoreLikeCpp::load_from_data_dir_like_cpp(d, l)),
+        Arc::new(
+            wow_data::LiquidTypeStore::load(d, l)
+                .unwrap_or_else(|_| wow_data::LiquidTypeStore::from_entries([])),
+        ),
+    );
     Ok(StaticDataCoreLikeCpp {
         data_dir,
         locale,
@@ -629,7 +646,10 @@ pub(super) async fn load_like_cpp(
         creature_template_sparring_store,
         gameobject_template_lifecycle_store,
         gameobject_override_lifecycle_store,
-        scene_template_store, broadcast_text_store, broadcast_text_locale_store, liquid_type_store,
+        scene_template_store,
+        broadcast_text_store,
+        broadcast_text_locale_store,
+        liquid_type_store,
         script_name_interner,
         creature_health_rates,
         difficulty_store,

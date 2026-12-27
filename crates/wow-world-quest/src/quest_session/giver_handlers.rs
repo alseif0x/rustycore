@@ -150,8 +150,11 @@ pub async fn handle_quest_giver_hello<H: QuestHandlerSessionHostLikeCpp>(
     };
 
     // C++ `QuestHandler.cpp:97-99`: `ClearMenus(); if (creature->AI()->OnGossipHello(_player)) return;`.
-    let smart_outcome =
-        wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(host.core(), guid, false);
+    let smart_outcome = wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(
+        host.core(),
+        guid,
+        false,
+    );
     if smart_outcome.close_gossip {
         let _ = host.core().with_owned_player_mut_like_cpp(|player| {
             player.reset_interaction_data_like_cpp();
@@ -533,12 +536,12 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             access.entry,
             quest_id,
         ) && host
-                .hub_ref()
-                .catalogs
-                .quests
-                .pool_store
-                .as_ref()
-                .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
+            .hub_ref()
+            .catalogs
+            .quests
+            .pool_store
+            .as_ref()
+            .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
     }
 
     if source_guid.is_game_object() {
@@ -559,12 +562,12 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             access.entry,
             quest_id,
         ) && host
-                .hub_ref()
-                .catalogs
-                .quests
-                .pool_store
-                .as_ref()
-                .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
+            .hub_ref()
+            .catalogs
+            .quests
+            .pool_store
+            .as_ref()
+            .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
     }
 
     // Player quest sharing and Item questgiver branches are not represented in this slice.

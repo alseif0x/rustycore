@@ -98,9 +98,16 @@ fn icc_wing_bosses_drive_phases_heroic_mechanics_and_live_doors() {
         target: BossSpellTargetLikeCpp::SelfUnit,
         triggered: true,
     }));
-    let done = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &saurfang.on_death_like_cpp());
+    let done =
+        apply_boss_encounter_actions_to_map_like_cpp(&mut map, &saurfang.on_death_like_cpp());
     assert_eq!(done[0].1, 1);
-    assert_eq!(map.get_typed_game_object(saurfang_door).unwrap().data().state, 0);
+    assert_eq!(
+        map.get_typed_game_object(saurfang_door)
+            .unwrap()
+            .data()
+            .state,
+        0
+    );
 
     // 3. Professor Putricide (25H): Unbound Plague + 80% P2 Tear Gas/Malleable Goo + 35% P3 Mutated Plague.
     let mut putricide = WotlkWingBossEncounterLikeCpp::for_creature_like_cpp(
@@ -259,7 +266,13 @@ fn ulduar_keepers_and_flame_leviathan_unlock_ancient_gate_of_the_keepers() {
     assert_eq!(freya.phase, 2);
     let _ = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &freya.on_death_like_cpp());
     // Still closed until Mimiron is Done!
-    assert_eq!(map.get_typed_game_object(ancient_gate).unwrap().data().state, 1);
+    assert_eq!(
+        map.get_typed_game_object(ancient_gate)
+            .unwrap()
+            .data()
+            .state,
+        1
+    );
 
     // 4. Mimiron (Firefighter Hard Mode): P1 -> P2 -> P3 -> P4 -> defeat opens Ancient Gate 194255!
     let mut mimiron = WotlkWingBossEncounterLikeCpp::for_creature_like_cpp(
@@ -279,9 +292,16 @@ fn ulduar_keepers_and_flame_leviathan_unlock_ancient_gate_of_the_keepers() {
     let _ = mimiron.advance_phase_like_cpp(); // P3
     let _ = mimiron.advance_phase_like_cpp(); // P4
     assert_eq!(mimiron.phase, 4);
-    let mim_done = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &mimiron.on_death_like_cpp());
+    let mim_done =
+        apply_boss_encounter_actions_to_map_like_cpp(&mut map, &mimiron.on_death_like_cpp());
     assert_eq!(mim_done[0].1, 1);
-    assert_eq!(map.get_typed_game_object(ancient_gate).unwrap().data().state, 0); // OPEN!
+    assert_eq!(
+        map.get_typed_game_object(ancient_gate)
+            .unwrap()
+            .data()
+            .state,
+        0
+    ); // OPEN!
 
     instance_script_clear_like_cpp(INSTANCE_MAP_ULDUAR_LIKE_CPP, inst_id);
 }

@@ -42,7 +42,8 @@ static PENDING_DESTRUCTIBLE_EVENTS_LIKE_CPP: OnceLock<
     Mutex<HashMap<ObjectGuid, Vec<PendingDestructibleBuildingEventLikeCpp>>>,
 > = OnceLock::new();
 
-fn queue_lock() -> &'static Mutex<HashMap<ObjectGuid, Vec<PendingDestructibleBuildingEventLikeCpp>>> {
+fn queue_lock() -> &'static Mutex<HashMap<ObjectGuid, Vec<PendingDestructibleBuildingEventLikeCpp>>>
+{
     PENDING_DESTRUCTIBLE_EVENTS_LIKE_CPP.get_or_init(|| Mutex::new(HashMap::new()))
 }
 

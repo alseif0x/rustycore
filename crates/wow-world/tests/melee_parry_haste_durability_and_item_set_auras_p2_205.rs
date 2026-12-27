@@ -27,13 +27,13 @@ use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{aura_types, spell_effect_types};
 use wow_data::{
-    EffectiveCoreSpellDb2StoresLikeCpp, ItemEffectEntry, ItemEffectStore, ItemRecord,
-    ItemSetEntry, ItemSetSpellEntry, ItemSetSpellStore, ItemSetStore, ItemSparseTemplateEntry,
-    ItemStatsStore, ItemStore, SpellCastTimesStore, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellClassOptionsStore, SpellCooldownsStore,
-    SpellEffectDb2Entry, SpellEffectDb2Store, SpellInfo, SpellInterruptsStore,
-    SpellItemEnchantmentEntry, SpellItemEnchantmentStore, SpellMiscEntry, SpellMiscStore,
-    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, ItemEffectEntry, ItemEffectStore, ItemRecord, ItemSetEntry,
+    ItemSetSpellEntry, ItemSetSpellStore, ItemSetStore, ItemSparseTemplateEntry, ItemStatsStore,
+    ItemStore, SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesStore,
+    SpellClassOptionsStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
+    SpellInfo, SpellInterruptsStore, SpellItemEnchantmentEntry, SpellItemEnchantmentStore,
+    SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
+    SpellShapeshiftStore,
 };
 use wow_entities::{
     AppliedAuraRef, AuraApplicationLikeCpp, Creature, CreatureAiState, EQUIPMENT_SLOT_CHEST,
@@ -276,10 +276,34 @@ impl P2205Harness {
             );
         }
         let db2_effects = vec![
-            db2_eff(1, SPELL_CHEST_EQUIP, aura_types::SPELL_AURA_MOD_STAT as i16, 12, 0),
-            db2_eff(2, SPELL_HANDS_EQUIP, aura_types::SPELL_AURA_MOD_STAT as i16, 8, 1),
-            db2_eff(3, SPELL_SET_2PC_BONUS, aura_types::SPELL_AURA_MOD_STAT as i16, 25, 2),
-            db2_eff(4, SPELL_ENCH_EQUIP_AURA, aura_types::SPELL_AURA_MOD_STAT as i16, 10, 3),
+            db2_eff(
+                1,
+                SPELL_CHEST_EQUIP,
+                aura_types::SPELL_AURA_MOD_STAT as i16,
+                12,
+                0,
+            ),
+            db2_eff(
+                2,
+                SPELL_HANDS_EQUIP,
+                aura_types::SPELL_AURA_MOD_STAT as i16,
+                8,
+                1,
+            ),
+            db2_eff(
+                3,
+                SPELL_SET_2PC_BONUS,
+                aura_types::SPELL_AURA_MOD_STAT as i16,
+                25,
+                2,
+            ),
+            db2_eff(
+                4,
+                SPELL_ENCH_EQUIP_AURA,
+                aura_types::SPELL_AURA_MOD_STAT as i16,
+                10,
+                3,
+            ),
             db2_eff(
                 5,
                 SPELL_PREVENT_COMBAT_DURABILITY,
@@ -312,15 +336,13 @@ impl P2205Harness {
             armor_record(ITEM_CHEST_ENTRY, InventoryType::Chest),
             armor_record(ITEM_HANDS_ENTRY, InventoryType::Hands),
         ]));
-        let item_stats_store = Arc::new(
-            ItemStatsStore::from_sparse_and_random_property_templates(
-                [
-                    (ITEM_CHEST_ENTRY, armor_sparse(InventoryType::Chest, 100)),
-                    (ITEM_HANDS_ENTRY, armor_sparse(InventoryType::Hands, 100)),
-                ],
-                [],
-            ),
-        );
+        let item_stats_store = Arc::new(ItemStatsStore::from_sparse_and_random_property_templates(
+            [
+                (ITEM_CHEST_ENTRY, armor_sparse(InventoryType::Chest, 100)),
+                (ITEM_HANDS_ENTRY, armor_sparse(InventoryType::Hands, 100)),
+            ],
+            [],
+        ));
         let item_effect_store = Arc::new(ItemEffectStore::from_entries([
             ItemEffectEntry {
                 id: 1,
@@ -636,18 +658,33 @@ impl P2205Harness {
     fn try_daze(&self, pos: Position, state: u8, roll: f32) -> Option<Vec<u8>> {
         let mut g = self.canonical.lock().unwrap();
         apply_creature_rear_daze_on_player_with_roll_like_cpp(
-            &mut g, 0, 0, self.creature_guid, pos, self.player_guid, state, roll,
+            &mut g,
+            0,
+            0,
+            self.creature_guid,
+            pos,
+            self.player_guid,
+            state,
+            roll,
         )
     }
 
     fn with_player_mut<R>(&self, f: impl FnOnce(&mut Player) -> R) -> R {
         let mut g = self.canonical.lock().unwrap();
-        f(g.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(self.player_guid).unwrap())
+        f(g.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(self.player_guid)
+            .unwrap())
     }
 
     fn with_creature_mut<R>(&self, f: impl FnOnce(&mut Creature) -> R) -> R {
         let mut g = self.canonical.lock().unwrap();
-        f(g.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(self.creature_guid).unwrap())
+        f(g.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(self.creature_guid)
+            .unwrap())
     }
 }
 
@@ -910,15 +947,17 @@ async fn live_equip_unequip_equipment_set_and_combat_durability_break_reconcile_
         auras.remove_runtime_application_like_cpp(40);
         auras.applied_auras.retain(|a| a.slot != 40);
     });
-    let wear1 = apply_combat_durability_wear_for_slot_like_cpp(&mut h.session, EQUIPMENT_SLOT_CHEST)
-        .expect("wear must decrement chest 2 -> 1");
+    let wear1 =
+        apply_combat_durability_wear_for_slot_like_cpp(&mut h.session, EQUIPMENT_SLOT_CHEST)
+            .expect("wear must decrement chest 2 -> 1");
     assert!(wear1.changed && !wear1.became_broken);
     assert_eq!(h.item_durability(h.chest_guid), 1);
 
     // 4. Breaking chest (1 -> 0) strips equip & enchant auras while preserving 2pc ItemSet bonus!
     h.drain_opcodes();
-    let wear2 = apply_combat_durability_wear_for_slot_like_cpp(&mut h.session, EQUIPMENT_SLOT_CHEST)
-        .expect("wear must break chest 1 -> 0");
+    let wear2 =
+        apply_combat_durability_wear_for_slot_like_cpp(&mut h.session, EQUIPMENT_SLOT_CHEST)
+            .expect("wear must break chest 1 -> 0");
     assert!(wear2.changed && wear2.became_broken);
     assert_eq!(h.item_durability(h.chest_guid), 0);
     assert!(!h.player_has_aura(SPELL_CHEST_EQUIP));

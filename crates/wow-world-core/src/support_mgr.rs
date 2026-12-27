@@ -347,9 +347,11 @@ impl SupportMgrLikeCpp {
         };
         match kind {
             SupportTicketKindLikeCpp::Bug => g.bugs.values().filter(|t| !t.is_closed()).count(),
-            SupportTicketKindLikeCpp::Complaint => {
-                g.complaints.values().filter(|c| !c.base.is_closed()).count()
-            }
+            SupportTicketKindLikeCpp::Complaint => g
+                .complaints
+                .values()
+                .filter(|c| !c.base.is_closed())
+                .count(),
             SupportTicketKindLikeCpp::Suggestion => {
                 g.suggestions.values().filter(|t| !t.is_closed()).count()
             }
@@ -428,8 +430,8 @@ impl SupportMgrLikeCpp {
             .inner
             .lock()
             .map_err(|_| "SupportMgr lock poisoned.".to_string())?;
-        let mut ticket = clone_prepared(&g, kind, id)
-            .ok_or_else(|| "Ticket does not exist.".to_string())?;
+        let mut ticket =
+            clone_prepared(&g, kind, id).ok_or_else(|| "Ticket does not exist.".to_string())?;
         let base = prepared_base_mut(&mut ticket);
         if base.is_closed() {
             return Err("Ticket does not exist.".to_string());
@@ -458,8 +460,8 @@ impl SupportMgrLikeCpp {
             .inner
             .lock()
             .map_err(|_| "SupportMgr lock poisoned.".to_string())?;
-        let mut ticket = clone_prepared(&g, kind, id)
-            .ok_or_else(|| "Ticket does not exist.".to_string())?;
+        let mut ticket =
+            clone_prepared(&g, kind, id).ok_or_else(|| "Ticket does not exist.".to_string())?;
         let base = prepared_base_mut(&mut ticket);
         if base.is_closed() {
             return Err("Ticket does not exist.".to_string());
@@ -492,8 +494,8 @@ impl SupportMgrLikeCpp {
             .inner
             .lock()
             .map_err(|_| "SupportMgr lock poisoned.".to_string())?;
-        let mut ticket = clone_prepared(&g, kind, id)
-            .ok_or_else(|| "Ticket does not exist.".to_string())?;
+        let mut ticket =
+            clone_prepared(&g, kind, id).ok_or_else(|| "Ticket does not exist.".to_string())?;
         let base = prepared_base_mut(&mut ticket);
         if base.is_closed() {
             return Err("Ticket does not exist.".to_string());
@@ -516,8 +518,8 @@ impl SupportMgrLikeCpp {
             .inner
             .lock()
             .map_err(|_| "SupportMgr lock poisoned.".to_string())?;
-        let mut ticket = clone_prepared(&g, kind, id)
-            .ok_or_else(|| "Ticket does not exist.".to_string())?;
+        let mut ticket =
+            clone_prepared(&g, kind, id).ok_or_else(|| "Ticket does not exist.".to_string())?;
         let base = prepared_base_mut(&mut ticket);
         if base.is_closed() {
             return Err("Ticket does not exist.".to_string());
@@ -545,8 +547,8 @@ impl SupportMgrLikeCpp {
             .inner
             .lock()
             .map_err(|_| "SupportMgr lock poisoned.".to_string())?;
-        let ticket = clone_prepared(&g, kind, id)
-            .ok_or_else(|| "Ticket does not exist.".to_string())?;
+        let ticket =
+            clone_prepared(&g, kind, id).ok_or_else(|| "Ticket does not exist.".to_string())?;
         let base = ticket.base().clone();
         if !base.is_closed() {
             return Err("Ticket must be closed before it can be deleted.".to_string());
@@ -594,9 +596,11 @@ fn clone_prepared(
     id: u32,
 ) -> Option<PreparedSupportTicketSaveLikeCpp> {
     match kind {
-        SupportTicketKindLikeCpp::Bug => {
-            g.bugs.get(&id).cloned().map(PreparedSupportTicketSaveLikeCpp::Bug)
-        }
+        SupportTicketKindLikeCpp::Bug => g
+            .bugs
+            .get(&id)
+            .cloned()
+            .map(PreparedSupportTicketSaveLikeCpp::Bug),
         SupportTicketKindLikeCpp::Complaint => g
             .complaints
             .get(&id)
@@ -610,7 +614,9 @@ fn clone_prepared(
     }
 }
 
-fn prepared_base_mut(ticket: &mut PreparedSupportTicketSaveLikeCpp) -> &mut SupportTextTicketLikeCpp {
+fn prepared_base_mut(
+    ticket: &mut PreparedSupportTicketSaveLikeCpp,
+) -> &mut SupportTextTicketLikeCpp {
     match ticket {
         PreparedSupportTicketSaveLikeCpp::Bug(t)
         | PreparedSupportTicketSaveLikeCpp::Suggestion(t) => t,

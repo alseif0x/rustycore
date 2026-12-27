@@ -450,11 +450,10 @@ pub(super) fn remove_item_enchantment_effects_from_snapshot_like_cpp<
         else {
             continue;
         };
-        let Some(effects) = u32::try_from(enchantment.id).ok().and_then(|id| {
-            host.hub_ref()
-                .catalogs
-                .apply_enchantment_effect_refs(id)
-        }) else {
+        let Some(effects) = u32::try_from(enchantment.id)
+            .ok()
+            .and_then(|id| host.hub_ref().catalogs.apply_enchantment_effect_refs(id))
+        else {
             continue;
         };
         let actions = host

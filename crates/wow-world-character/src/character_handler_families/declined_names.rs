@@ -82,7 +82,9 @@ pub fn get_main_part_of_name_like_cpp(chars: &[char], declension: usize) -> &[ch
         &[A_END, YA_END, YERU_END, I_END],
         &[IE_END, U_END, YU_END, I_END],
         &[U_END, YU_END, O_END, IE_END, SOFT_END, YA_END, A_END],
-        &[OJ_END, IO_J_END, IE_J_END, O_M_END, IO_M_END, IE_M_END, YU_END],
+        &[
+            OJ_END, IO_J_END, IE_J_END, O_M_END, IO_M_END, IE_M_END, YU_END,
+        ],
         &[IE_END, I_END],
     ];
 
@@ -152,7 +154,11 @@ impl CharacterHandlerCxLikeCpp<'_> {
             }
         };
 
-        if !base_name.chars().next().is_some_and(is_cyrillic_char_like_cpp) {
+        if !base_name
+            .chars()
+            .next()
+            .is_some_and(is_cyrillic_char_like_cpp)
+        {
             send_error(self);
             return;
         }
@@ -177,7 +183,8 @@ impl CharacterHandlerCxLikeCpp<'_> {
         {
             CharacterAdministrationMutationOutcomeLikeCpp::Applied => {
                 if self.hub.shared().core.player_guid() == Some(request.player) {
-                    self.hub.set_player_declined_names_like_cpp(Some(normalized));
+                    self.hub
+                        .set_player_declined_names_like_cpp(Some(normalized));
                 }
                 self.publication_like_cpp()
                     .send_packet(&SetPlayerDeclinedNamesResult {

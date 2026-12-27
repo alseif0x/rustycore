@@ -66,7 +66,11 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
             combat_call(MapPlayerCombatCall::NativeDeath(death?)).await?;
         }
     }
-    outcome.melee.plan.events.append(&mut outcome.player_melee.plan.events);
+    outcome
+        .melee
+        .plan
+        .events
+        .append(&mut outcome.player_melee.plan.events);
     let mut selection = admission.objects.clone();
     {
         let mut manager = manager

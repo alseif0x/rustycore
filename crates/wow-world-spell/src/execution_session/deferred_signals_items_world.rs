@@ -209,7 +209,10 @@ pub(super) async fn consume_batch6_item_world_signal_like_cpp<H: SpellExecutionH
             };
             let is_tradeskill = host.core().spell_has_attribute_with_stores_like_cpp(
                 host.hub_ref().catalogs.spell_store().map(AsRef::as_ref),
-                host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref),
+                host.hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref),
                 spell_id,
                 0,
                 SPELL_ATTR0_IS_TRADESKILL_LIKE_CPP,
@@ -560,11 +563,13 @@ fn consume_summon_change_item_like_cpp<H: SpellExecutionHostLikeCpp>(
             ..Default::default()
         });
         if new_entry > 0 {
-            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
-                new_entry,
-                1,
-            );
+            let _ = host
+                .hub_ref()
+                .update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                    new_entry,
+                    1,
+                );
         }
     }
 }
@@ -652,10 +657,12 @@ async fn consume_summon_trans_door_like_cpp<H: SpellExecutionHostLikeCpp>(
             return;
         };
         let map = managed.map_mut();
-        let Some((caster_pos, caster_phase)) = map
-            .get_typed_player(caster_guid)
-            .map(|p| (p.unit().world().position(), p.unit().world().phase_shift().clone()))
-        else {
+        let Some((caster_pos, caster_phase)) = map.get_typed_player(caster_guid).map(|p| {
+            (
+                p.unit().world().position(),
+                p.unit().world().phase_shift().clone(),
+            )
+        }) else {
             return;
         };
         let spawn_pos = if is_ritual {
@@ -760,7 +767,12 @@ async fn consume_create_conversation_like_cpp<H: SpellExecutionHostLikeCpp>(
         let Some((base_pos, phase_shift)) = map
             .get_typed_player(owner_for_phase)
             .or_else(|| map.get_typed_player(player_guid))
-            .map(|p| (p.unit().world().position(), p.unit().world().phase_shift().clone()))
+            .map(|p| {
+                (
+                    p.unit().world().position(),
+                    p.unit().world().phase_shift().clone(),
+                )
+            })
         else {
             return;
         };
@@ -782,7 +794,11 @@ async fn consume_create_conversation_like_cpp<H: SpellExecutionHostLikeCpp>(
         if let Some(priv_guid) = private_owner {
             conv.set_private_object_owner(priv_guid);
         }
-        if conv.world_mut().set_map(key.map_id, key.instance_id).is_err() {
+        if conv
+            .world_mut()
+            .set_map(key.map_id, key.instance_id)
+            .is_err()
+        {
             return;
         }
         conv.world_mut().relocate(spawn_pos);
@@ -801,7 +817,11 @@ async fn consume_create_conversation_like_cpp<H: SpellExecutionHostLikeCpp>(
                     for c_guid in map.creature_spawn_id_store_guids_like_cpp(spawn_id) {
                         if let Some(creature) = map.get_typed_creature(c_guid) {
                             best_fit = Some(c_guid);
-                            if creature.unit().world().phase_shift().personal_guid_like_cpp()
+                            if creature
+                                .unit()
+                                .world()
+                                .phase_shift()
+                                .personal_guid_like_cpp()
                                 == owner_for_phase
                             {
                                 break;

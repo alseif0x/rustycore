@@ -97,11 +97,19 @@ impl TransportCatmullRomSplineLikeCpp {
             let mut padded = Vec::with_capacity(raw_points.len() + 2);
             let p0 = raw_points[0];
             let p1 = raw_points[1];
-            padded.push([2.0 * p0[0] - p1[0], 2.0 * p0[1] - p1[1], 2.0 * p0[2] - p1[2]]);
+            padded.push([
+                2.0 * p0[0] - p1[0],
+                2.0 * p0[1] - p1[1],
+                2.0 * p0[2] - p1[2],
+            ]);
             padded.extend_from_slice(raw_points);
             let pn = raw_points[raw_points.len() - 1];
             let pm = raw_points[raw_points.len() - 2];
-            padded.push([2.0 * pn[0] - pm[0], 2.0 * pn[1] - pm[1], 2.0 * pn[2] - pm[2]]);
+            padded.push([
+                2.0 * pn[0] - pm[0],
+                2.0 * pn[1] - pm[1],
+                2.0 * pn[2] - pm[2],
+            ]);
             (padded, true)
         };
         let lo = 1usize;
@@ -536,13 +544,16 @@ impl TransportTemplate {
         }
         let last_idx = leg.segments.len() - 1;
         for seg in &leg.segments[..last_idx] {
-            let depart = seg.segment_end_arrival_timestamp_ms.saturating_add(seg.delay_ms);
+            let depart = seg
+                .segment_end_arrival_timestamp_ms
+                .saturating_add(seg.delay_ms);
             if time_ms < depart {
                 return depart;
             }
         }
         let last = leg.segments[last_idx];
-        last.segment_end_arrival_timestamp_ms.saturating_add(last.delay_ms)
+        last.segment_end_arrival_timestamp_ms
+            .saturating_add(last.delay_ms)
     }
 
     /// C++ `TransportTemplate::CalculateDistanceMoved` (`TransportMgr.cpp:123-175`).
@@ -629,7 +640,9 @@ impl TransportTemplate {
                 break;
             }
             distance_moved = seg.distance_from_leg_start_at_end;
-            let depart = seg.segment_end_arrival_timestamp_ms.saturating_add(seg.delay_ms);
+            let depart = seg
+                .segment_end_arrival_timestamp_ms
+                .saturating_add(seg.delay_ms);
             if time < depart {
                 is_on_pause = true;
                 break;
@@ -640,7 +653,9 @@ impl TransportTemplate {
 
         if !is_on_pause {
             let seg = leg.segments[seg_idx];
-            let seg_dur = seg.segment_end_arrival_timestamp_ms.saturating_sub(prev_seg_time);
+            let seg_dur = seg
+                .segment_end_arrival_timestamp_ms
+                .saturating_sub(prev_seg_time);
             distance_moved += self.calculate_distance_moved_like_cpp(
                 f64::from(time.saturating_sub(prev_seg_time)) * 0.001,
                 f64::from(seg_dur) * 0.001,
@@ -739,7 +754,10 @@ mod tests {
         assert_eq!(tpl.events.len(), 3);
         assert_eq!(tpl.events[0].event_id, 1001);
         assert_eq!(tpl.events[1].event_id, 1002);
-        assert_eq!(tpl.events[1].timestamp_ms - tpl.events[0].timestamp_ms, 15_000);
+        assert_eq!(
+            tpl.events[1].timestamp_ms - tpl.events[0].timestamp_ms,
+            15_000
+        );
         assert_eq!(tpl.events[2].event_id, 2001);
 
         // Start of leg 0 at x ~ 0, Moving.
@@ -754,7 +772,10 @@ mod tests {
         let p_pause = tpl
             .compute_position_like_cpp(seg0.segment_end_arrival_timestamp_ms + 5_000)
             .unwrap();
-        assert_eq!(p_pause.movement_state, TransportMovementState::WaitingOnPauseWaypoint);
+        assert_eq!(
+            p_pause.movement_state,
+            TransportMovementState::WaitingOnPauseWaypoint
+        );
         assert!((p_pause.position.x - 100.0).abs() < 0.5);
 
         // After leg 0 ends -> leg 1 on Map 571 at y ~ 100, z ~ 5.
@@ -777,7 +798,9 @@ mod tests {
             ..TransportTemplate::default()
         };
         // Single segment (first && last): constant speed.
-        assert!((tpl.calculate_distance_moved_like_cpp(5.0, 20.0, true, true) - 100.0).abs() < 1e-6);
+        assert!(
+            (tpl.calculate_distance_moved_like_cpp(5.0, 20.0, true, true) - 100.0).abs() < 1e-6
+        );
         // First segment (decel at end): 10s full speed (200) + 10s decel (100) = 300 total.
         assert!(
             (tpl.calculate_distance_moved_like_cpp(20.0, 20.0, true, false) - 300.0).abs() < 1e-6

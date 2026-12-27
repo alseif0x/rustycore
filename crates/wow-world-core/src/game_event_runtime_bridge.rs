@@ -89,7 +89,9 @@ pub fn notify_global_mutated_game_event_maps_visibility_like_cpp(
         .get()
         .and_then(|cell| cell.read().ok())
         .and_then(|guard| guard.as_ref().and_then(Weak::upgrade));
-    sink.map_or(0, |s| s.notify_mutated_maps_visibility_like_cpp(mutated_maps))
+    sink.map_or(0, |s| {
+        s.notify_mutated_maps_visibility_like_cpp(mutated_maps)
+    })
 }
 
 #[derive(Clone, Default)]

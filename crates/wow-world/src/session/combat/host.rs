@@ -32,6 +32,10 @@ impl wow_world_entities::CombatSessionHostLikeCpp for WorldSession {
         attacker_guid: wow_core::ObjectGuid,
         damage_taken: u32,
     ) {
-        wow_world_application::on_player_direct_damage_taken_like_cpp(self, attacker_guid, damage_taken);
+        wow_world_application::on_player_direct_damage_taken_like_cpp(
+            self,
+            attacker_guid,
+            damage_taken,
+        );
     }
 }

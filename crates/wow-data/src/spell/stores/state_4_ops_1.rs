@@ -69,7 +69,8 @@ impl SpellStore {
 
     /// Insert a `SpellKeyboundOverride.db2` row (`override_id -> spell_id`).
     pub fn insert_keybound_override_like_cpp(&mut self, override_id: u32, spell_id: i32) {
-        self.keybound_overrides_like_cpp.insert(override_id, spell_id);
+        self.keybound_overrides_like_cpp
+            .insert(override_id, spell_id);
     }
 
     /// Look up the target spell ID for `CMSG_KEYBOUND_OVERRIDE` (`SpellHandler.cpp:564`).
@@ -95,7 +96,8 @@ impl SpellStore {
             }
             let mut cols = trimmed.split_whitespace();
             if let (Some(level_str), Some(scaler_str)) = (cols.next(), cols.next())
-                && let (Ok(level), Ok(scaler)) = (level_str.parse::<u32>(), scaler_str.parse::<f32>())
+                && let (Ok(level), Ok(scaler)) =
+                    (level_str.parse::<u32>(), scaler_str.parse::<f32>())
                 && level > 0
                 && scaler.is_finite()
             {
@@ -436,7 +438,9 @@ impl SpellStore {
         }
         if let Ok(kb) = crate::spell_db2::SpellKeyboundOverrideStore::load(data_dir, locale) {
             for entry in kb.entries_like_cpp() {
-                store.keybound_overrides_like_cpp.insert(entry.id, entry.data);
+                store
+                    .keybound_overrides_like_cpp
+                    .insert(entry.id, entry.data);
             }
         }
         let gt_path = std::path::Path::new(data_dir)

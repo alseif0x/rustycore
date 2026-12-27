@@ -517,9 +517,8 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
                         go.set_fishing_hole_use_source_like_cpp(Some(hole_src));
                     }
                     if go.fishing_hole_max_opens_like_cpp() == 0 {
-                        let _ = go.roll_fishing_hole_max_opens_like_cpp(
-                            gameobject_guid.counter() as u64,
-                        );
+                        let _ = go
+                            .roll_fishing_hole_max_opens_like_cpp(gameobject_guid.counter() as u64);
                     }
                 });
             }

@@ -282,10 +282,7 @@ impl RbacCatalogLikeCpp {
         }
         let mut default_permissions: HashMap<u8, Vec<u32>> = HashMap::new();
         for (sec_id, perm_id) in default_rows {
-            default_permissions
-                .entry(sec_id)
-                .or_default()
-                .push(perm_id);
+            default_permissions.entry(sec_id).or_default().push(perm_id);
         }
         Self {
             permissions,
@@ -592,7 +589,10 @@ impl RbacCatalogLikeCpp {
 
     /// Cycle-safe transitive expansion matching C++ `RBACData::ExpandPermissions`
     /// (`RBAC.cpp:247-281`).
-    pub fn expand_permissions_like_cpp(&self, roots: impl IntoIterator<Item = u32>) -> HashSet<u32> {
+    pub fn expand_permissions_like_cpp(
+        &self,
+        roots: impl IntoIterator<Item = u32>,
+    ) -> HashSet<u32> {
         let mut queue: VecDeque<u32> = roots.into_iter().collect();
         let mut expanded = HashSet::new();
         while let Some(permission_id) = queue.pop_front() {
@@ -687,7 +687,8 @@ impl RbacAccountPermissionsLikeCpp {
     /// honors explicit `auth.rbac_account_permissions` rows without altering
     /// `create_session` wiring.
     pub fn install_account_live_permissions_like_cpp(account_id: u32, perms: Arc<Self>) {
-        let map = LIVE_ACCOUNT_RBAC_PERMISSIONS_LIKE_CPP.get_or_init(|| RwLock::new(HashMap::new()));
+        let map =
+            LIVE_ACCOUNT_RBAC_PERMISSIONS_LIKE_CPP.get_or_init(|| RwLock::new(HashMap::new()));
         if let Ok(mut guard) = map.write() {
             guard.insert(account_id, perms);
         }

@@ -19,12 +19,12 @@ use wow_constants::{DeathState, PowerType, UnitFlags};
 use wow_core::ObjectGuid;
 use wow_packet::ServerPacket;
 use wow_packet::packets::spell::{SpellCastVisual, SpellGoPkt, SpellTargetData};
-use wow_world_core::session::directory::{
-    PlayerCreatureTextRecipientLikeCpp, PlayerRegistration,
-};
+use wow_world_core::session::directory::{PlayerCreatureTextRecipientLikeCpp, PlayerRegistration};
 use wow_world_core::session::{SessionCore, SharedCanonicalMapManager};
 
-use crate::bg_world_states::{apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp};
+use crate::bg_world_states::{
+    apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp,
+};
 use crate::wintergrasp::WG_ZONE_ID_LIKE_CPP;
 
 /// C++ `RESURRECTION_INTERVAL` (`Battleground.h:128`, 30 seconds).
@@ -68,7 +68,12 @@ struct AreaSpiritHealerRegistryLikeCpp {
 }
 
 impl AreaSpiritHealerRegistryLikeCpp {
-    fn remove_player_from_all_queues(&mut self, map_id: u16, instance_id: u32, player_guid: ObjectGuid) {
+    fn remove_player_from_all_queues(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        player_guid: ObjectGuid,
+    ) {
         for (&(m, inst, _), wave) in &mut self.shared_waves {
             if m == map_id && inst == instance_id {
                 wave.queued_players.retain(|&g| g != player_guid);
@@ -386,9 +391,10 @@ pub fn tick_area_spirit_healers_on_manager_lazy_like_cpp<'a>(
                     continue;
                 };
                 if player.unit().is_alive() {
-                    if let Some(bytes) =
-                        remove_simple_player_aura_like_cpp(player, SPELL_WAITING_FOR_RESURRECT_LIKE_CPP)
-                    {
+                    if let Some(bytes) = remove_simple_player_aura_like_cpp(
+                        player,
+                        SPELL_WAITING_FOR_RESURRECT_LIKE_CPP,
+                    ) {
                         pending_packets.push((pg, bytes));
                     }
                     continue;

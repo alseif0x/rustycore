@@ -89,7 +89,9 @@ pub fn victim_mechanic_damage_taken_multiplier_like_cpp(
             {
                 continue;
             }
-            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1);
+            let misc = aura
+                .represented_misc_value
+                .unwrap_or(eff.effect_misc_value_1);
             if !(1..64).contains(&misc) || (mechanic_mask & (1_u64 << misc)) == 0 {
                 continue;
             }
@@ -199,7 +201,9 @@ fn victim_school_mask_multiplier_including_runtime_like_cpp(
             {
                 continue;
             }
-            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+            let misc = aura
+                .represented_misc_value
+                .unwrap_or(eff.effect_misc_value_1) as u32;
             if (misc & school_mask) == 0 {
                 continue;
             }
@@ -280,7 +284,9 @@ pub fn victim_mechanic_resist_chance_like_cpp(
                     {
                         continue;
                     }
-                    let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1);
+                    let misc = aura
+                        .represented_misc_value
+                        .unwrap_or(eff.effect_misc_value_1);
                     if misc == mech {
                         let amount = aura
                             .represented_effect_amounts
@@ -648,12 +654,18 @@ pub fn spell_reflect_flags_like_cpp(
     let is_magic_non_ability = dmg_class.unwrap_or(SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP)
         == SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP
         && !has(0, wow_data::spell::attributes::SPELL_ATTR0_IS_ABILITY);
-    let allow_reflect = has(7, wow_data::spell::attributes::SPELL_ATTR7_ALLOW_SPELL_REFLECTION);
+    let allow_reflect = has(
+        7,
+        wow_data::spell::attributes::SPELL_ATTR7_ALLOW_SPELL_REFLECTION,
+    );
     let blocked = has(1, wow_data::spell::attributes::SPELL_ATTR1_NO_REFLECTION)
         || has(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES)
         || has(0, wow_data::spell::attributes::SPELL_ATTR0_PASSIVE);
     let can_reflect = (is_magic_non_ability || allow_reflect) && !blocked;
-    let only_defends = has(7, wow_data::spell::attributes::SPELL_ATTR7_REFLECTION_ONLY_DEFENDS);
+    let only_defends = has(
+        7,
+        wow_data::spell::attributes::SPELL_ATTR7_REFLECTION_ONLY_DEFENDS,
+    );
     (can_reflect, only_defends)
 }
 
@@ -704,15 +716,20 @@ fn victim_has_aura_type_including_runtime_like_cpp(
         .runtime_applications_like_cpp()
         .values()
         .any(|app| {
-            wow_data::spell::resolve_spell_effect_rows(store, app.spell_id, app.difficulty_id, difficulties)
-                .unwrap_or_default()
-                .into_iter()
-                .any(|eff| {
-                    1_u32
-                        .checked_shl(eff.effect_index)
-                        .is_some_and(|bit| app.effect_mask & bit != 0)
-                        && eff.effect_aura == aura_type
-                })
+            wow_data::spell::resolve_spell_effect_rows(
+                store,
+                app.spell_id,
+                app.difficulty_id,
+                difficulties,
+            )
+            .unwrap_or_default()
+            .into_iter()
+            .any(|eff| {
+                1_u32
+                    .checked_shl(eff.effect_index)
+                    .is_some_and(|bit| app.effect_mask & bit != 0)
+                    && eff.effect_aura == aura_type
+            })
         })
 }
 

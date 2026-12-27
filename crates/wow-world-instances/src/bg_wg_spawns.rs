@@ -135,7 +135,11 @@ impl PvpVehiclePoolLikeCpp {
         let guid = ObjectGuid::create_creature_like_cpp(1, map_id_u16, entry, self.next_counter);
         let mut creature = Creature::new(false);
         creature.unit_mut().world_mut().object_mut().create(guid);
-        creature.unit_mut().world_mut().object_mut().set_entry(entry);
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(entry);
         let _ = creature
             .unit_mut()
             .world_mut()
@@ -381,7 +385,12 @@ mod tests {
 
     #[test]
     fn wintergrasp_vehicle_caps_and_titan_relic_sync_match_cpp() {
-        let mut map = Map::new(u32::from(WG_MAP_ID_LIKE_CPP), 0, Default::default(), 300_000);
+        let mut map = Map::new(
+            u32::from(WG_MAP_ID_LIKE_CPP),
+            0,
+            Default::default(),
+            300_000,
+        );
         let mut wg = WintergraspStateLikeCpp::new(BgTeamLikeCpp::Horde);
         wg.start_battle_like_cpp();
 
@@ -418,7 +427,10 @@ mod tests {
         );
 
         // Destroying 1 frees a slot so a Catapult can spawn.
-        assert!(pool.remove_vehicle_from_map_like_cpp(&mut map, spawned[0]).is_some());
+        assert!(
+            pool.remove_vehicle_from_map_like_cpp(&mut map, spawned[0])
+                .is_some()
+        );
         let cat = pool
             .try_spawn_wintergrasp_vehicle_on_map_like_cpp(
                 &mut map,
@@ -432,14 +444,22 @@ mod tests {
         assert_eq!(pool.get(cat).unwrap().entry, NPC_WG_CATAPULT_LIKE_CPP);
 
         // Titan Relic GO opens when Vault Gate breaches.
-        let relic_guid =
-            ObjectGuid::create_gameobject_like_cpp(1, WG_MAP_ID_LIKE_CPP, GO_WG_TITANS_RELIC_LIKE_CPP, 801);
+        let relic_guid = ObjectGuid::create_gameobject_like_cpp(
+            1,
+            WG_MAP_ID_LIKE_CPP,
+            GO_WG_TITANS_RELIC_LIKE_CPP,
+            801,
+        );
         let mut go = GameObject::new();
         go.world_mut().object_mut().create(relic_guid);
-        go.world_mut().set_map(u32::from(WG_MAP_ID_LIKE_CPP), 0).unwrap();
+        go.world_mut()
+            .set_map(u32::from(WG_MAP_ID_LIKE_CPP), 0)
+            .unwrap();
         map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).unwrap())
             .unwrap();
-        assert!(sync_pvp_objective_go_state_on_map_like_cpp(&mut map, relic_guid, true));
+        assert!(sync_pvp_objective_go_state_on_map_like_cpp(
+            &mut map, relic_guid, true
+        ));
         assert_eq!(
             map.get_typed_game_object(relic_guid).unwrap().data().state,
             GoState::Active as i8

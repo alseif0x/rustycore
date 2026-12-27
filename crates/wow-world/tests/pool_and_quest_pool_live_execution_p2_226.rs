@@ -42,8 +42,8 @@ use wow_entities::{
 use wow_map::map::LoadedGridRespawnRecordsLikeCpp;
 use wow_map::{
     Cell, MapKey, MapTickBeginLikeCpp, PoolGroupLikeCpp, PoolMemberKindLikeCpp, PoolMgrLikeCpp,
-    PoolObjectLikeCpp, PoolTemplateDataLikeCpp, SpawnData, SpawnGroupFlags,
-    SpawnGroupTemplateData, SpawnObjectType, SpawnPosition, SpawnStore,
+    PoolObjectLikeCpp, PoolTemplateDataLikeCpp, SpawnData, SpawnGroupFlags, SpawnGroupTemplateData,
+    SpawnObjectType, SpawnPosition, SpawnStore,
 };
 use wow_persistence::{
     PeriodicQuestResetPersistenceOutcomeLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
@@ -399,13 +399,16 @@ async fn quest_pool_reconcile_commit_fenced_rotation_and_questgiver_filtering_p2
     let handle = {
         let mut mgr = map_manager.lock().unwrap();
         mgr.create_world_map(0, 0);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(0, 0), origin)
             .unwrap();
 
         let mut npc = make_creature(npc_guid, npc_entry, 701, origin);
         npc.set_npc_flags_runtime_like_cpp(NPCFlags1::QUEST_GIVER.bits());
-        npc.unit_mut().set_npc_flags_like_cpp(NPCFlags1::QUEST_GIVER.bits());
+        npc.unit_mut()
+            .set_npc_flags_like_cpp(NPCFlags1::QUEST_GIVER.bits());
         npc.unit_mut().set_faction(35);
         mgr.find_map_mut(0, 0)
             .unwrap()
@@ -453,12 +456,14 @@ async fn quest_pool_reconcile_commit_fenced_rotation_and_questgiver_filtering_p2
         1001,
         &quest_store
     ));
-    assert!(!represented_quest_giver_accept_source_allows_quest_like_cpp(
-        &session,
-        npc_guid,
-        1002,
-        &quest_store
-    ));
+    assert!(
+        !represented_quest_giver_accept_source_allows_quest_like_cpp(
+            &session,
+            npc_guid,
+            1002,
+            &quest_store
+        )
+    );
     let menu_ids: Vec<u32> =
         represented_creature_quest_menu_items_like_cpp(&session, &quest_store, npc_entry)
             .into_iter()
@@ -528,19 +533,23 @@ async fn quest_pool_reconcile_commit_fenced_rotation_and_questgiver_filtering_p2
         1002,
         &quest_store
     ));
-    assert!(!represented_quest_giver_accept_source_allows_quest_like_cpp(
-        &session,
-        npc_guid,
-        1001,
-        &quest_store
-    ));
+    assert!(
+        !represented_quest_giver_accept_source_allows_quest_like_cpp(
+            &session,
+            npc_guid,
+            1001,
+            &quest_store
+        )
+    );
     // ...while ender turn-in for already-accepted 1001 STILL works and appears in menu!
-    assert!(represented_quest_giver_involved_source_allows_quest_like_cpp(
-        &session,
-        npc_guid,
-        1001,
-        &quest_store
-    ));
+    assert!(
+        represented_quest_giver_involved_source_allows_quest_like_cpp(
+            &session,
+            npc_guid,
+            1001,
+            &quest_store
+        )
+    );
     let menu_after =
         represented_creature_quest_menu_items_like_cpp(&session, &quest_store, npc_entry);
     assert_eq!(
@@ -560,10 +569,14 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
     let c_spawn_b = 55002_u64;
     let go_spawn_a = 66001_u64;
     let go_spawn_b = 66002_u64;
-    let c_guid_a = ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 8100, c_spawn_a as i64);
-    let c_guid_b = ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 8100, c_spawn_b as i64);
-    let go_guid_a = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 1732, go_spawn_a as i64);
-    let go_guid_b = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 1732, go_spawn_b as i64);
+    let c_guid_a =
+        ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 8100, c_spawn_a as i64);
+    let c_guid_b =
+        ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 8100, c_spawn_b as i64);
+    let go_guid_a =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 1732, go_spawn_a as i64);
+    let go_guid_b =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 1732, go_spawn_b as i64);
     let pos_a = Position::new(10.0, 10.0, 5.0, 0.0);
     let pos_b = Position::new(20.0, 10.0, 5.0, 0.0);
 
@@ -679,8 +692,10 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
         creature_a.unit_mut().set_health(0);
         creature_a.unit_mut().set_death_state(DeathState::Corpse);
         creature_a.ai_ownership_mut().corpse_despawn_at_ms = Some(0);
-        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(creature_a).unwrap())
-            .expect("add pooled creature A");
+        map.add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_creature(creature_a).unwrap(),
+        )
+        .expect("add pooled creature A");
 
         let mut go_a = make_go(go_guid_a, go_spawn_a, 1732, pos_a, true, 30);
         go_a.set_respawn_time(100);
@@ -725,10 +740,7 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
             record_creature_module_events: false,
         };
         let outcome = run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
-            &admission,
-            &mut mgr,
-            &lease,
-            inputs,
+            &admission, &mut mgr, &lease, inputs,
         );
         let _ = mgr.abandon_tick_like_cpp(tick_plan);
         assert_eq!(outcome.lifecycle.corpses_despawned, 1);
@@ -739,7 +751,9 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
             "canonical map.respawn_store must track pooled creature respawn timer"
         );
         assert!(
-            map.creature_respawn_queue_like_cpp().respawn_queue.is_empty(),
+            map.creature_respawn_queue_like_cpp()
+                .respawn_queue
+                .is_empty(),
             "pooled creature must NOT be enqueued onto legacy CreatureRespawnQueueLikeCpp"
         );
     }
@@ -781,8 +795,14 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
         assert_eq!(respawn_summary.executed_loaded_grid_respawns, 1);
         assert!(map.get_typed_creature(c_guid_a).is_none());
         assert!(map.get_typed_creature(c_guid_b).is_some());
-        assert!(!map.pool_data_like_cpp().is_spawned_creature_like_cpp(c_spawn_a));
-        assert!(map.pool_data_like_cpp().is_spawned_creature_like_cpp(c_spawn_b));
+        assert!(
+            !map.pool_data_like_cpp()
+                .is_spawned_creature_like_cpp(c_spawn_a)
+        );
+        assert!(
+            map.pool_data_like_cpp()
+                .is_spawned_creature_like_cpp(c_spawn_b)
+        );
     }
 
     // Running creature lifecycle phase again must NOT double-spawn c_spawn_a!
@@ -820,10 +840,7 @@ fn pooled_creature_no_double_respawn_and_compat_go_update_pool_and_dynamic_save_
             record_creature_module_events: false,
         };
         let _ = run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
-            &admission,
-            &mut mgr,
-            &lease,
-            inputs,
+            &admission, &mut mgr, &lease, inputs,
         );
         let _ = mgr.abandon_tick_like_cpp(tick_plan);
         let map = mgr.find_map(0, 0).unwrap().map();

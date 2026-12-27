@@ -53,7 +53,9 @@ impl<'a> VisibilityRefreshAccessLikeCpp<'a> {
         }
         let map_key = self
             .core
-            .canonical_object_lookup_map_key_like_cpp(u32::from(self.core.player_map_id_like_cpp()))?;
+            .canonical_object_lookup_map_key_like_cpp(u32::from(
+                self.core.player_map_id_like_cpp(),
+            ))?;
         let manager = self.core.canonical_map_manager.as_ref()?;
         let Ok(manager) = manager.lock() else {
             return None;

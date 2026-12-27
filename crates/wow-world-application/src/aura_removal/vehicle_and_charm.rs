@@ -23,9 +23,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(spell_store) = self.spell_store.map(|s| s.as_ref()) else {
             return;
         };
-        let Some(effects) =
-            spell_store.effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
-        else {
+        let Some(effects) = spell_store.effects_for_difficulty_like_cpp(
+            spell_id,
+            difficulty_id,
+            self.difficulty_store,
+        ) else {
             return;
         };
         let core = self.player.session_core_like_cpp();
@@ -87,12 +89,8 @@ impl AuraRemovalCxLikeCpp<'_> {
             }
         }
         if has_control_vehicle {
-            let _ = wow_world_entities::exit_vehicle_from_core_like_cpp(
-                core,
-                player_guid,
-                false,
-                None,
-            );
+            let _ =
+                wow_world_entities::exit_vehicle_from_core_like_cpp(core, player_guid, false, None);
         }
     }
 
@@ -108,9 +106,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(spell_store) = self.spell_store.map(|s| s.as_ref()) else {
             return;
         };
-        let Some(effects) =
-            spell_store.effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
-        else {
+        let Some(effects) = spell_store.effects_for_difficulty_like_cpp(
+            spell_id,
+            difficulty_id,
+            self.difficulty_store,
+        ) else {
             return;
         };
         let affects_breath = effects.iter().any(|eff| {

@@ -581,10 +581,19 @@ fn spell_history_event_cooldown_on_hold_release_category_sibling_and_duel_restor
     duel.start_cooldown(2_000, 2004, 0, 10_000, 0, 0, false); // normal duel-only cd
     duel.restore_cooldown_state_after_duel();
     assert!(duel.has_cooldown(2001, 0, 2_000));
-    assert!(duel.cooldown(2002).is_none(), "ended pre-duel on_hold must not resurrect");
-    assert!(duel.cooldown(2003).is_some_and(|cd| cd.on_hold), "active on_hold must survive duel restore");
+    assert!(
+        duel.cooldown(2002).is_none(),
+        "ended pre-duel on_hold must not resurrect"
+    );
+    assert!(
+        duel.cooldown(2003).is_some_and(|cd| cd.on_hold),
+        "active on_hold must survive duel restore"
+    );
     assert_eq!(duel.category_cooldowns.get(&88), Some(&2003));
-    assert!(duel.cooldown(2004).is_none(), "normal duel-only cd must be cleared");
+    assert!(
+        duel.cooldown(2004).is_none(),
+        "normal duel-only cd must be cleared"
+    );
 }
 
 #[test]

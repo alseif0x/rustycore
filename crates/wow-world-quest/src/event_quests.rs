@@ -13,7 +13,12 @@ pub(crate) fn creature_starter_quests_with_active_events_like_cpp<'a>(
     store: &'a QuestStore,
     creature_entry: u32,
 ) -> Vec<&'a QuestTemplate> {
-    merge_active_event_starters_like_cpp(store, store.quests_for_starter(creature_entry), false, creature_entry)
+    merge_active_event_starters_like_cpp(
+        store,
+        store.quests_for_starter(creature_entry),
+        false,
+        creature_entry,
+    )
 }
 
 pub(crate) fn gameobject_starter_quests_with_active_events_like_cpp<'a>(

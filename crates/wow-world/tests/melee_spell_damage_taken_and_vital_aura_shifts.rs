@@ -47,9 +47,7 @@ use wow_data::{
     SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry,
     SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
-use wow_entities::{
-    AuraApplicationLikeCpp, Creature, MapObjectRecord, Player, SpellCastMetadata,
-};
+use wow_entities::{AuraApplicationLikeCpp, Creature, MapObjectRecord, Player, SpellCastMetadata};
 use wow_map::{MapKey, MapManager};
 use wow_session::SessionConnection;
 use wow_world::session::WorldSession;
@@ -255,24 +253,105 @@ async fn live_melee_and_ranged_spells_and_dots_use_melee_damage_bonus_taken_like
     let specs: &[(u32, u32, i32, i32, i32, i32)] = &[
         (SPELL_SHRED, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, 0),
         (SPELL_RANGED_SHOT, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, 0),
-        (SPELL_BLEED_DOT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_PERIODIC_DAMAGE, 100, 0, 1_000),
-        (AURA_FLAT_14, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_TAKEN, 20, 0x01, 0),
-        (AURA_MELEE_FLAT_125, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN, 30, 0, 0),
-        (AURA_RANGED_FLAT_113, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, 40, 0, 0),
-        (AURA_PCT_87, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -20, 0x01, 0),
-        (AURA_MELEE_PCT_126, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, 25, 0, 0),
-        (AURA_RANGED_PCT_114, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 50, 0, 0),
-        (AURA_BLEED_255, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT, 30, 15, 0),
-        (AURA_DOT_295, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN, 20, 0x01, 0),
-        (AURA_CHEAT_DEATH, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_DUMMY, -50, 0, 0),
+        (
+            SPELL_BLEED_DOT,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_PERIODIC_DAMAGE,
+            100,
+            0,
+            1_000,
+        ),
+        (
+            AURA_FLAT_14,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_DAMAGE_TAKEN,
+            20,
+            0x01,
+            0,
+        ),
+        (
+            AURA_MELEE_FLAT_125,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN,
+            30,
+            0,
+            0,
+        ),
+        (
+            AURA_RANGED_FLAT_113,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN,
+            40,
+            0,
+            0,
+        ),
+        (
+            AURA_PCT_87,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+            -20,
+            0x01,
+            0,
+        ),
+        (
+            AURA_MELEE_PCT_126,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT,
+            25,
+            0,
+            0,
+        ),
+        (
+            AURA_RANGED_PCT_114,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT,
+            50,
+            0,
+            0,
+        ),
+        (
+            AURA_BLEED_255,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT,
+            30,
+            15,
+            0,
+        ),
+        (
+            AURA_DOT_295,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN,
+            20,
+            0x01,
+            0,
+        ),
+        (
+            AURA_CHEAT_DEATH,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_DUMMY,
+            -50,
+            0,
+            0,
+        ),
     ];
     let mut base = wow_world_test_support::spell_catalog::canonical_spell_store(
         specs.iter().map(|&(id, ..)| (id, 0)),
     );
     let mut effects = Vec::with_capacity(specs.len());
     for (idx, &(id, eff, aura, bp, misc1, period)) in specs.iter().enumerate() {
-        base.insert(id as i32, spell_info(id as i32, eff, aura, bp, misc1, period as f32));
-        effects.push(db2_eff((idx + 1) as u32, id, eff, aura, bp, [misc1, 0], period));
+        base.insert(
+            id as i32,
+            spell_info(id as i32, eff, aura, bp, misc1, period as f32),
+        );
+        effects.push(db2_eff(
+            (idx + 1) as u32,
+            id,
+            eff,
+            aura,
+            bp,
+            [misc1, 0],
+            period,
+        ));
     }
 
     let categories = vec![
@@ -285,9 +364,25 @@ async fn live_melee_and_ranged_spells_and_dots_use_melee_damage_bonus_taken_like
     let mut shred_attrs = [0i32; 15];
     shred_attrs[4] = SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS as i32;
     let misc_entries = vec![
-        SpellMiscEntry { id: 1, spell_id: SPELL_SHRED, attributes: shred_attrs, school_mask: 0x01, ..Default::default() },
-        SpellMiscEntry { id: 2, spell_id: SPELL_RANGED_SHOT, school_mask: 0x01, ..Default::default() },
-        SpellMiscEntry { id: 3, spell_id: SPELL_BLEED_DOT, school_mask: 0x01, ..Default::default() },
+        SpellMiscEntry {
+            id: 1,
+            spell_id: SPELL_SHRED,
+            attributes: shred_attrs,
+            school_mask: 0x01,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 2,
+            spell_id: SPELL_RANGED_SHOT,
+            school_mask: 0x01,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 3,
+            spell_id: SPELL_BLEED_DOT,
+            school_mask: 0x01,
+            ..Default::default()
+        },
     ];
 
     let (spell_store, spell_misc_store) = hydrate_store(base, categories, misc_entries, effects);
@@ -326,7 +421,11 @@ async fn live_melee_and_ranged_spells_and_dots_use_melee_damage_bonus_taken_like
         let entry = mgr.create_world_map(0, 0);
         let mut c = spawn_dummy(creature_guid, 10_000, 10_000);
         let auras = &mut c.unit_mut().subsystems_mut().auras;
-        auras.insert_runtime_application_like_cpp(runtime_aura(0, AURA_FLAT_14 as i32, creature_guid));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            0,
+            AURA_FLAT_14 as i32,
+            creature_guid,
+        ));
         auras.insert_runtime_application_like_cpp(runtime_aura(
             1,
             AURA_MELEE_FLAT_125 as i32,
@@ -337,7 +436,11 @@ async fn live_melee_and_ranged_spells_and_dots_use_melee_damage_bonus_taken_like
             AURA_RANGED_FLAT_113 as i32,
             creature_guid,
         ));
-        auras.insert_runtime_application_like_cpp(runtime_aura(3, AURA_PCT_87 as i32, creature_guid));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            3,
+            AURA_PCT_87 as i32,
+            creature_guid,
+        ));
         auras.insert_runtime_application_like_cpp(runtime_aura(
             4,
             AURA_MELEE_PCT_126 as i32,
@@ -521,8 +624,18 @@ fn live_max_health_and_max_power_auras_apply_instant_vital_shifts_like_cpp() {
     let specs: &[(u32, i32, i32, i32)] = &[
         (SPELL_FLAT_HP, SPELL_AURA_MOD_INCREASE_HEALTH, 500, 0),
         (SPELL_PCT_HP, SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT, 50, 0),
-        (SPELL_PCT_MANA, SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT, 50, PowerType::Mana as i32),
-        (SPELL_FLAT_MANA, SPELL_AURA_MOD_INCREASE_ENERGY, 200, PowerType::Mana as i32),
+        (
+            SPELL_PCT_MANA,
+            SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT,
+            50,
+            PowerType::Mana as i32,
+        ),
+        (
+            SPELL_FLAT_MANA,
+            SPELL_AURA_MOD_INCREASE_ENERGY,
+            200,
+            PowerType::Mana as i32,
+        ),
         (SPELL_BASE_HP_PCT, SPELL_AURA_MOD_BASE_HEALTH_PCT, 20, 0),
     ];
     let mut base = wow_world_test_support::spell_catalog::canonical_spell_store(
@@ -530,8 +643,19 @@ fn live_max_health_and_max_power_auras_apply_instant_vital_shifts_like_cpp() {
     );
     let mut effects = Vec::with_capacity(specs.len());
     for (idx, &(id, aura, bp, misc1)) in specs.iter().enumerate() {
-        base.insert(id as i32, spell_info(id as i32, SPELL_EFFECT_APPLY_AURA, aura, bp, misc1, 0.0));
-        effects.push(db2_eff((idx + 1) as u32, id, SPELL_EFFECT_APPLY_AURA, aura, bp, [misc1, 0], 0));
+        base.insert(
+            id as i32,
+            spell_info(id as i32, SPELL_EFFECT_APPLY_AURA, aura, bp, misc1, 0.0),
+        );
+        effects.push(db2_eff(
+            (idx + 1) as u32,
+            id,
+            SPELL_EFFECT_APPLY_AURA,
+            aura,
+            bp,
+            [misc1, 0],
+            0,
+        ));
     }
     let (spell_store, _) = hydrate_store(base, vec![], vec![], effects);
 
@@ -592,15 +716,13 @@ fn live_max_health_and_max_power_auras_apply_instant_vital_shifts_like_cpp() {
             base_mana: 600,
         },
     )])));
-    catalogs.chr.classes_store = Some(Arc::new(ChrClassesStore::from_entries([
-        ChrClassesEntry {
-            id: 8,
-            attack_power_per_strength: 1,
-            attack_power_per_agility: 0,
-            ranged_attack_power_per_agility: 0,
-            ..Default::default()
-        },
-    ])));
+    catalogs.chr.classes_store = Some(Arc::new(ChrClassesStore::from_entries([ChrClassesEntry {
+        id: 8,
+        attack_power_per_strength: 1,
+        attack_power_per_agility: 0,
+        ranged_attack_power_per_agility: 0,
+        ..Default::default()
+    }])));
 
     let config = SessionWorldConfig::default();
     let mut fixtures = SessionFixtures::default();
@@ -698,7 +820,10 @@ fn live_max_health_and_max_power_auras_apply_instant_vital_shifts_like_cpp() {
     with_cx!(cx => cx.remove_aura_like_cpp(slot_34).unwrap());
     let (hp_rem, max_hp_rem, _, _) = read_vitals(&manager);
     assert_eq!(max_hp_rem, base_max_hp);
-    assert_eq!(hp_rem, 1, "removing 34 on alive player must clamp at >= 1 HP");
+    assert_eq!(
+        hp_rem, 1,
+        "removing 34 on alive player must clamp at >= 1 HP"
+    );
 
     // 2. Percent HP aura (133, +50%): preserves current HP%.
     let half_hp = base_max_hp / 2;
@@ -753,5 +878,8 @@ fn live_max_health_and_max_power_auras_apply_instant_vital_shifts_like_cpp() {
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(SPELL_FLAT_MANA as i32, guid, 30_000, 1, 1).unwrap());
     let (_, _, mana_flat, max_mana_flat) = read_vitals(&manager);
     assert_eq!(max_mana_flat, base_max_mana + 200);
-    assert_eq!(mana_flat, 300, "35 must update max mana without boosting current mana");
+    assert_eq!(
+        mana_flat, 300,
+        "35 must update max mana without boosting current mana"
+    );
 }

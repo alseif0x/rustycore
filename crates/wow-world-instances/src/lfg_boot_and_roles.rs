@@ -49,7 +49,11 @@ pub struct LfgBootSnapshotLikeCpp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LfgBootVoteOutcomeLikeCpp {
     NoActiveBoot,
-    Recorded { yes_votes: usize, no_votes: usize, passed: Option<bool> },
+    Recorded {
+        yes_votes: usize,
+        no_votes: usize,
+        passed: Option<bool>,
+    },
 }
 
 /// C++ `LFGMgr::CheckGroupRoles` (`LFGMgr.cpp:878-939`):
@@ -239,8 +243,13 @@ impl LfgQueueManagerLikeCpp {
         }
     }
 
-    pub fn update_boot(&mut self, player_guid: ObjectGuid, agree: bool) -> LfgBootVoteOutcomeLikeCpp {
-        self.update_boot_with_snapshot_like_cpp(player_guid, agree).0
+    pub fn update_boot(
+        &mut self,
+        player_guid: ObjectGuid,
+        agree: bool,
+    ) -> LfgBootVoteOutcomeLikeCpp {
+        self.update_boot_with_snapshot_like_cpp(player_guid, agree)
+            .0
     }
 
     /// C++ `LFGMgr::UpdateBoot` (`LFGMgr.cpp:1293-1348`): records one voter's choice (ignoring
@@ -275,7 +284,10 @@ impl LfgQueueManagerLikeCpp {
         let yes_votes = boot.votes.values().filter(|&&v| v).count();
         let no_votes = boot.votes.values().filter(|&&v| !v).count();
         let needed = (boot.votes_needed as usize).max(1);
-        let total_pool = boot.total_voters.max(boot.members.len()).max(boot.votes.len());
+        let total_pool = boot
+            .total_voters
+            .max(boot.members.len())
+            .max(boot.votes.len());
         let passed = if yes_votes >= needed {
             Some(true)
         } else if total_pool.saturating_sub(no_votes) < needed {
@@ -313,9 +325,7 @@ impl LfgQueueManagerLikeCpp {
 /// Query `LFGMgr::IsVoteKickActive(gguid)` on `GLOBAL_LFG_MANAGER` strictly outside other locks.
 #[must_use]
 pub fn is_global_lfg_vote_kick_active_like_cpp(group_guid: ObjectGuid) -> bool {
-    let mgr = GLOBAL_LFG_MANAGER
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
     mgr.is_vote_kick_active_like_cpp(group_guid)
 }
 
@@ -325,9 +335,7 @@ pub fn remove_kicked_player_from_global_lfg_like_cpp(
     group_guid: ObjectGuid,
     victim_guid: ObjectGuid,
 ) -> (bool, Option<u32>) {
-    let mut mgr = GLOBAL_LFG_MANAGER
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
     mgr.remove_kicked_player_from_lfg_like_cpp(group_guid, victim_guid)
 }
 
@@ -341,17 +349,20 @@ pub fn init_global_lfg_boot_at_like_cpp(
     reason: String,
     now_unix: i64,
 ) -> LfgBootSnapshotLikeCpp {
-    let mut mgr = GLOBAL_LFG_MANAGER
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    mgr.init_boot_at_like_cpp(group_guid, kicker_guid, victim_guid, members, reason, now_unix)
+    let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
+    mgr.init_boot_at_like_cpp(
+        group_guid,
+        kicker_guid,
+        victim_guid,
+        members,
+        reason,
+        now_unix,
+    )
 }
 
 /// Remove a player from `GLOBAL_LFG_MANAGER` (used by `LeaveLfg` and deterministic tests).
 pub fn leave_global_lfg_player_like_cpp(player_guid: ObjectGuid) -> Vec<ObjectGuid> {
-    let mut mgr = GLOBAL_LFG_MANAGER
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
     mgr.leave_lfg(player_guid)
 }
 
@@ -430,7 +441,11 @@ pub(crate) async fn execute_lfg_boot_kick_on_pass_like_cpp(
         run_dungeon_id.unwrap_or(0) & 0x00FF_FFFF
     };
     let dungeon_map_id = (raw_dungeon_id != 0)
-        .then(|| cx.lfg_dungeons.and_then(|s| s.get(raw_dungeon_id)).map(|d| d.map))
+        .then(|| {
+            cx.lfg_dungeons
+                .and_then(|s| s.get(raw_dungeon_id))
+                .map(|d| d.map)
+        })
         .flatten();
     let offer_slot = if outcome.dungeon_entry != 0 {
         crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(cx.lfg_dungeons, outcome.dungeon_entry)

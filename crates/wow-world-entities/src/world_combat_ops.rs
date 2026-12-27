@@ -16,20 +16,18 @@ use std::time::Instant;
 
 use tracing::{debug, warn};
 use wow_constants::SpellAuraInterruptFlags;
-use wow_core::guid::HighGuid;
 use wow_core::ObjectGuid;
+use wow_core::guid::HighGuid;
 use wow_data::spell::aura_types::{SPELL_AURA_CLONE_CASTER, SPELL_AURA_KEYBOUND_OVERRIDE};
 use wow_data::spell::spell_effect_types;
 use wow_entities::{
-    AppliedAuraRef, AuraApplicationLikeCpp, AuraSubsystem, RepresentedAuraEffectAmountLikeCpp,
-    INVENTORY_SLOT_BAG_0,
+    AppliedAuraRef, AuraApplicationLikeCpp, AuraSubsystem, INVENTORY_SLOT_BAG_0,
+    RepresentedAuraEffectAmountLikeCpp,
 };
 use wow_packet::packets::character::ChrCustomizationChoice;
 use wow_packet::packets::combat::SpellHealLog;
 use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
-use wow_packet::packets::spell::{
-    SpellCastVisual, SpellGoPkt, SpellStartPkt, SpellTargetData,
-};
+use wow_packet::packets::spell::{SpellCastVisual, SpellGoPkt, SpellStartPkt, SpellTargetData};
 use wow_packet::packets::world_services::{
     GetMirrorImageData, KeyboundOverride, MirrorImageComponentedData, MirrorImageCreatureData,
     MissileTrajectoryCollision, NotifyMissileTrajectoryCollision, SummonResponse,
@@ -159,7 +157,11 @@ fn apply_self_aura_like_cpp(
             applications: 1,
             duration_ms: (duration_ms >= 0).then_some(duration_ms),
             remaining_ms: (duration_ms >= 0).then_some(duration_ms),
-            points: if has_nonzero_points { points } else { Vec::new() },
+            points: if has_nonzero_points {
+                points
+            } else {
+                Vec::new()
+            },
         }),
     })
 }
@@ -207,7 +209,11 @@ pub async fn handle_summon_response_host_like_cpp<
             return None;
         }
         if player.gameplay_state().taxi.is_in_flight_like_cpp()
-            || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
+            || !player
+                .gameplay_state()
+                .taxi
+                .destinations_like_cpp()
+                .is_empty()
         {
             player.cleanup_after_taxi_flight_like_cpp(TAXI_UNIT_FLAGS_LIKE_CPP);
         }
@@ -218,8 +224,10 @@ pub async fn handle_summon_response_host_like_cpp<
         return;
     };
 
-    let _ = host.remove_auras_with_interrupt_flags_like_cpp(SpellAuraInterruptFlags::SUMMON.bits(), 0);
-    let _ = crate::teleport_to_with_options_checked(host, pending.map_id, pending.position, 0).await;
+    let _ =
+        host.remove_auras_with_interrupt_flags_like_cpp(SpellAuraInterruptFlags::SUMMON.bits(), 0);
+    let _ =
+        crate::teleport_to_with_options_checked(host, pending.map_id, pending.position, 0).await;
 }
 
 /// `CMSG_UPDATE_MISSILE_TRAJECTORY` (`0x3A43`, `SpellHandler.cpp:542-556`).
@@ -601,9 +609,8 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
 
                 if let Some(player) = map.get_typed_player(creator_guid) {
                     let udata = player.unit().data();
-                    let active_talent_group = usize::from(
-                        player.lifecycle_metadata().active_talent_group.unwrap_or(0),
-                    );
+                    let active_talent_group =
+                        usize::from(player.lifecycle_metadata().active_talent_group.unwrap_or(0));
                     let customizations = player
                         .gameplay_state()
                         .customizations
@@ -621,7 +628,8 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         .map(|id| ObjectGuid::create_guild(HighGuid::Guild, realm_id, id as i64))
                         .unwrap_or(ObjectGuid::EMPTY);
 
-                    let mut item_display_ids = Vec::with_capacity(MIRROR_IMAGE_ITEM_SLOTS_LIKE_CPP.len());
+                    let mut item_display_ids =
+                        Vec::with_capacity(MIRROR_IMAGE_ITEM_SLOTS_LIKE_CPP.len());
                     let inv_rt = player.inventory_runtime_like_cpp();
                     for slot in MIRROR_IMAGE_ITEM_SLOTS_LIKE_CPP {
                         let display_id = player
@@ -636,12 +644,15 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                                             return None;
                                         }
                                         let m = mod_app_store?.get(mod_app_id)?;
-                                        let app = app_store?.get(u32::try_from(m.item_appearance_id).ok()?)?;
+                                        let app = app_store?
+                                            .get(u32::try_from(m.item_appearance_id).ok()?)?;
                                         u32::try_from(app.item_display_info_id).ok()
                                     },
                                     |entry_id, app_mod_id| {
-                                        let m = mod_app_store?.get_for_item(entry_id, app_mod_id)?;
-                                        let app = app_store?.get(u32::try_from(m.item_appearance_id).ok()?)?;
+                                        let m =
+                                            mod_app_store?.get_for_item(entry_id, app_mod_id)?;
+                                        let app = app_store?
+                                            .get(u32::try_from(m.item_appearance_id).ok()?)?;
                                         u32::try_from(app.item_display_info_id).ok()
                                     },
                                 )
@@ -710,11 +721,13 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if req.target != player_guid || req.spell_id <= 0 {
             return;
         }
-        self.hub.core.send_packet(&NotifyMissileTrajectoryCollision {
-            caster: req.target,
-            cast_id: req.cast_id,
-            collision_pos: req.collision_pos,
-        });
+        self.hub
+            .core
+            .send_packet(&NotifyMissileTrajectoryCollision {
+                caster: req.target,
+                cast_id: req.cast_id,
+                collision_pos: req.collision_pos,
+            });
     }
 }
 
@@ -724,9 +737,18 @@ mod tests {
 
     #[test]
     fn world_combat_ops_wire_types_present() {
-        assert_eq!(KeyboundOverride::OPCODE, wow_constants::ClientOpcodes::KeyboundOverride);
-        assert_eq!(SummonResponse::OPCODE, wow_constants::ClientOpcodes::SummonResponse);
-        assert_eq!(GetMirrorImageData::OPCODE, wow_constants::ClientOpcodes::GetMirrorImageData);
+        assert_eq!(
+            KeyboundOverride::OPCODE,
+            wow_constants::ClientOpcodes::KeyboundOverride
+        );
+        assert_eq!(
+            SummonResponse::OPCODE,
+            wow_constants::ClientOpcodes::SummonResponse
+        );
+        assert_eq!(
+            GetMirrorImageData::OPCODE,
+            wow_constants::ClientOpcodes::GetMirrorImageData
+        );
         assert_eq!(
             MissileTrajectoryCollision::OPCODE,
             wow_constants::ClientOpcodes::MissileTrajectoryCollision

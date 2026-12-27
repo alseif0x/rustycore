@@ -193,7 +193,11 @@ pub fn active_pvp_vehicle_count_like_cpp(map_id: u16, instance_id: u32) -> usize
     GLOBAL_PVP_SPAWN_RUNTIME
         .lock()
         .ok()
-        .and_then(|s| s.pools.get(&(map_id, instance_id)).map(PvpVehiclePoolLikeCpp::total_active))
+        .and_then(|s| {
+            s.pools
+                .get(&(map_id, instance_id))
+                .map(PvpVehiclePoolLikeCpp::total_active)
+        })
         .unwrap_or(0)
 }
 
@@ -306,7 +310,11 @@ pub fn apply_pending_pvp_map_spawn_actions_like_cpp(
                     if let Some(gates) = sota_gate_gos.get(&instance_id)
                         && let Some(go_guid) = gates[gate as usize]
                         && let Some(entry) = mgr.find_map_mut(u32::from(map_id), instance_id)
-                        && sync_pvp_objective_go_state_on_map_like_cpp(entry.map_mut(), go_guid, open)
+                        && sync_pvp_objective_go_state_on_map_like_cpp(
+                            entry.map_mut(),
+                            go_guid,
+                            open,
+                        )
                     {
                         dirty_maps.push((map_id, instance_id));
                     }
@@ -333,7 +341,8 @@ pub fn apply_pending_pvp_map_spawn_actions_like_cpp(
                             })
                             .unwrap_or_default();
                         let relic = sota_relic_go.get(&instance_id).copied();
-                        if reset_sota_gate_gos_on_map_like_cpp(entry.map_mut(), &gate_pairs, relic) > 0
+                        if reset_sota_gate_gos_on_map_like_cpp(entry.map_mut(), &gate_pairs, relic)
+                            > 0
                         {
                             dirty_maps.push((map_id, instance_id));
                         }
@@ -365,11 +374,16 @@ pub fn apply_pending_pvp_map_spawn_actions_like_cpp(
                         }
                     }
                 }
-                PvpMapSpawnActionLikeCpp::SyncBgDoors { map_id, instance_id, open } => {
+                PvpMapSpawnActionLikeCpp::SyncBgDoors {
+                    map_id,
+                    instance_id,
+                    open,
+                } => {
                     if let Some(doors) = bg_prep_doors.get(&(map_id, instance_id))
                         && let Some(entry) = mgr.find_map_mut(u32::from(map_id), instance_id)
                         && doors.iter().fold(false, |acc, &g| {
-                            sync_pvp_objective_go_state_on_map_like_cpp(entry.map_mut(), g, open) || acc
+                            sync_pvp_objective_go_state_on_map_like_cpp(entry.map_mut(), g, open)
+                                || acc
                         })
                     {
                         dirty_maps.push((map_id, instance_id));

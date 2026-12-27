@@ -43,9 +43,10 @@ pub(super) async fn complete_login_online_broadcast_and_hook_like_cpp<
         state.social_persistence_port_like_cpp()
     };
     if let Some(port) = social_port {
-        let _ = hydrate_player_social_ignores_on_login_like_cpp(host.core(), port.as_ref(), guid)
-            .await;
-        if let Some(subject) = FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(host.core())
+        let _ =
+            hydrate_player_social_ignores_on_login_like_cpp(host.core(), port.as_ref(), guid).await;
+        if let Some(subject) =
+            FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(host.core())
         {
             let _ = broadcast_friend_status_like_cpp(
                 host.core(),

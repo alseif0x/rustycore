@@ -246,9 +246,7 @@ pub fn record_spell_execute_log_unsummon_object_like_cpp<H: SpellEffectHostLikeC
 ) {
     represented_spell_execute_log_effect_like_cpp(host, effect)
         .generic_victim_targets
-        .push(
-            wow_packet::packets::combat::SpellLogEffectGenericVictimParams { victim },
-        );
+        .push(wow_packet::packets::combat::SpellLogEffectGenericVictimParams { victim });
 }
 
 /// C++ `Spell::SendSpellExecuteLog` (`Spell.cpp:5048-5060`), called from

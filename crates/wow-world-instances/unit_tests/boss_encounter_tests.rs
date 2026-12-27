@@ -75,7 +75,10 @@ fn patchwerk_hateful_frenzy_berserk_and_live_naxxramas_door_open_match_cpp() {
     let applied = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &death);
     assert_eq!(applied.len(), 1);
     assert_eq!(applied[0].1, 1);
-    assert_eq!(map.get_typed_game_object(door_guid).unwrap().data().state, 0);
+    assert_eq!(
+        map.get_typed_game_object(door_guid).unwrap().data().state,
+        0
+    );
 
     instance_script_clear_like_cpp(INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, inst_id);
 }
@@ -396,7 +399,10 @@ fn toc_jaraxxus_anubarak_and_ruby_sanctum_halion_live_door_match_cpp() {
     let engage = halion.on_engage_like_cpp();
     let applied_eng = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &engage);
     assert_eq!(applied_eng[0].1, 1);
-    assert_eq!(map.get_typed_game_object(ring_guid).unwrap().data().state, 1); // Ready (closed)
+    assert_eq!(
+        map.get_typed_game_object(ring_guid).unwrap().data().state,
+        1
+    ); // Ready (closed)
 
     let h_p2 = halion.tick_like_cpp(1_000, 74);
     assert_eq!(halion.phase, 2);
@@ -416,7 +422,10 @@ fn toc_jaraxxus_anubarak_and_ruby_sanctum_halion_live_door_match_cpp() {
     let death = halion.on_death_like_cpp();
     let applied_death = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &death);
     assert_eq!(applied_death[0].1, 1);
-    assert_eq!(map.get_typed_game_object(ring_guid).unwrap().data().state, 0); // Active (open)
+    assert_eq!(
+        map.get_typed_game_object(ring_guid).unwrap().data().state,
+        0
+    ); // Active (open)
 
     instance_script_clear_like_cpp(INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP, inst_id);
 }
@@ -459,7 +468,8 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
         Some(false) // closed until Ingvar Done
     );
 
-    let mut ingvar = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_INGVAR_LIKE_CPP, true).unwrap();
+    let mut ingvar =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_INGVAR_LIKE_CPP, true).unwrap();
     let _ = apply_boss_encounter_actions_to_map_like_cpp(&mut uk_map, &ingvar.on_engage_like_cpp());
     let human_tick = ingvar.tick_like_cpp(2_000);
     assert!(human_tick.contains(&BossEncounterActionLikeCpp::CastSpell {
@@ -482,18 +492,26 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
         triggered: true,
     }));
     let undead_tick = ingvar.tick_like_cpp(5_000);
-    assert!(undead_tick.contains(&BossEncounterActionLikeCpp::CastSpell {
-        spell_id: SPELL_INGVAR_DARK_SMASH_LIKE_CPP,
-        target: BossSpellTargetLikeCpp::CurrentVictim,
-        triggered: false,
-    }));
-    let uk_done = apply_boss_encounter_actions_to_map_like_cpp(&mut uk_map, &ingvar.on_death_like_cpp());
+    assert!(
+        undead_tick.contains(&BossEncounterActionLikeCpp::CastSpell {
+            spell_id: SPELL_INGVAR_DARK_SMASH_LIKE_CPP,
+            target: BossSpellTargetLikeCpp::CurrentVictim,
+            triggered: false,
+        })
+    );
+    let uk_done =
+        apply_boss_encounter_actions_to_map_like_cpp(&mut uk_map, &ingvar.on_death_like_cpp());
     assert_eq!(uk_done[0].1, 1);
-    assert_eq!(uk_map.get_typed_game_object(uk_door).unwrap().data().state, 0); // Open!
+    assert_eq!(
+        uk_map.get_typed_game_object(uk_door).unwrap().data().state,
+        0
+    ); // Open!
     instance_script_clear_like_cpp(INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP, uk_inst);
 
     // 2. King Ymiron (Heroic): 4 boat transitions (80/60/40/20) cast Bjorn -> Torgyn spells.
-    let mut ymiron = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_KING_YMIRON_LIKE_CPP, true).unwrap();
+    let mut ymiron =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_KING_YMIRON_LIKE_CPP, true)
+            .unwrap();
     let _ = ymiron.on_engage_like_cpp();
     let _ = ymiron.on_health_pct_like_cpp(80);
     assert_eq!(ymiron.stage_counter, 1);
@@ -507,7 +525,9 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
     assert_eq!(ymiron.stage_counter, 4);
 
     // 3. Keristrasza (Heroic): requires 3 Containment Spheres before engage, casts Crystallize & Enrage <= 25%.
-    let mut keri = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_KERISTRASZA_LIKE_CPP, true).unwrap();
+    let mut keri =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_KERISTRASZA_LIKE_CPP, true)
+            .unwrap();
     assert!(keri.on_engage_like_cpp().is_empty());
     assert!(!keri.activate_containment_sphere_like_cpp());
     assert!(!keri.activate_containment_sphere_like_cpp());
@@ -532,7 +552,9 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
     }));
 
     // 4. Anub'arak (Azjol-Nerub): Submerges at 75% -> Impale + Guardian -> Emerges after 40s.
-    let mut anub = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_ANUBARAK_AZJOL_LIKE_CPP, false).unwrap();
+    let mut anub =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_ANUBARAK_AZJOL_LIKE_CPP, false)
+            .unwrap();
     let _ = anub.on_engage_like_cpp();
     let sub = anub.on_health_pct_like_cpp(74);
     assert_eq!(anub.phase, 2);
@@ -562,7 +584,9 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
         cos_inst
     ));
     let mut cos_map = Map::new(595, cos_inst, Default::default(), 300_000);
-    let mut mal = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_MALGANIS_LIKE_CPP, true).unwrap();
+    let mut mal =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_MALGANIS_LIKE_CPP, true)
+            .unwrap();
     let _ = apply_boss_encounter_actions_to_map_like_cpp(&mut cos_map, &mal.on_engage_like_cpp());
     let m_tick = mal.tick_like_cpp(6_000);
     assert!(m_tick.contains(&BossEncounterActionLikeCpp::CastSpell {
@@ -576,13 +600,15 @@ fn wotlk_five_man_dungeon_bosses_drive_phases_heroic_spells_and_live_doors() {
     instance_script_clear_like_cpp(INSTANCE_MAP_CULLING_OF_STRATHOLME_LIKE_CPP, cos_inst);
 
     // 6 & 7. Halls of Reflection: Falric Hopelessness 1/2/3 + Marwyn Shared Suffering.
-    let mut falric = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_FALRIC_LIKE_CPP, true).unwrap();
+    let mut falric =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_FALRIC_LIKE_CPP, true).unwrap();
     let _ = falric.on_engage_like_cpp();
     let hope = falric.on_health_pct_like_cpp(10);
     assert_eq!(hope.len(), 3);
     assert_eq!(falric.stage_counter, 3);
 
-    let mut marwyn = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_MARWYN_LIKE_CPP, true).unwrap();
+    let mut marwyn =
+        WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(NPC_MARWYN_LIKE_CPP, true).unwrap();
     let _ = marwyn.on_engage_like_cpp();
     let mw = marwyn.tick_like_cpp(15_000);
     assert!(mw.contains(&BossEncounterActionLikeCpp::CastSpell {

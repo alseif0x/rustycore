@@ -20,8 +20,7 @@ use wow_packet::packets::misc::LfgRideTicket;
 
 pub use crate::lfg_boot_and_roles::{
     LfgBootSnapshotLikeCpp, LfgBootVoteOutcomeLikeCpp, LfgBootVoteState,
-    check_group_roles_like_cpp, init_global_lfg_boot_at_like_cpp,
-    leave_global_lfg_player_like_cpp,
+    check_group_roles_like_cpp, init_global_lfg_boot_at_like_cpp, leave_global_lfg_player_like_cpp,
 };
 
 pub const LFG_ROLE_LEADER_LIKE_CPP: u8 = 0x01;
@@ -275,7 +274,11 @@ impl LfgQueueManagerLikeCpp {
     #[must_use]
     pub fn get_selected_dungeons_like_cpp(&self, guid: ObjectGuid) -> Vec<u32> {
         self.players.get(&guid).map_or_else(Vec::new, |st| {
-            if st.selected_dungeons.is_empty() { st.slots.clone() } else { st.selected_dungeons.clone() }
+            if st.selected_dungeons.is_empty() {
+                st.slots.clone()
+            } else {
+                st.selected_dungeons.clone()
+            }
         })
     }
 
@@ -286,15 +289,30 @@ impl LfgQueueManagerLikeCpp {
         guid: ObjectGuid,
         lfg_dungeons: &LfgDungeonStoreLikeCpp,
     ) -> Option<u32> {
-        let st = self.players.get(&guid).filter(|s| s.state != LfgStateLikeCpp::None)?;
-        let id = st.selected_dungeons.first().or_else(|| st.slots.first()).copied()? & 0x00FF_FFFF;
+        let st = self
+            .players
+            .get(&guid)
+            .filter(|s| s.state != LfgStateLikeCpp::None)?;
+        let id = st
+            .selected_dungeons
+            .first()
+            .or_else(|| st.slots.first())
+            .copied()?
+            & 0x00FF_FFFF;
         (lfg_dungeons.get(id)?.type_id == LFG_TYPE_RANDOM_LIKE_CPP).then_some(id)
     }
 
-    fn resolve_selected_for_join(&self, guid: ObjectGuid, fallback: &[u32], is_continue: bool) -> Vec<u32> {
+    fn resolve_selected_for_join(
+        &self,
+        guid: ObjectGuid,
+        fallback: &[u32],
+        is_continue: bool,
+    ) -> Vec<u32> {
         if is_continue {
             let prev = self.get_selected_dungeons_like_cpp(guid);
-            if !prev.is_empty() { return prev; }
+            if !prev.is_empty() {
+                return prev;
+            }
         }
         fallback.to_vec()
     }
@@ -310,7 +328,14 @@ impl LfgQueueManagerLikeCpp {
     ) -> LfgJoinOutcomeLikeCpp {
         let selected = slots.clone();
         self.join_lfg_with_selected_dungeons_like_cpp(
-            player_guid, group_guid, group_members, roles, slots, selected, false, now_unix,
+            player_guid,
+            group_guid,
+            group_members,
+            roles,
+            slots,
+            selected,
+            false,
+            now_unix,
         )
     }
 
@@ -349,61 +374,116 @@ impl LfgQueueManagerLikeCpp {
         now_unix: i64,
     ) -> LfgJoinOutcomeLikeCpp {
         if queue_slots.is_empty() {
-            return LfgJoinOutcomeLikeCpp::Rejected { result: LFG_JOIN_NO_SLOTS_LIKE_CPP };
+            return LfgJoinOutcomeLikeCpp::Rejected {
+                result: LFG_JOIN_NO_SLOTS_LIKE_CPP,
+            };
         }
         if (roles & LFG_ROLE_ANY_COMBAT_LIKE_CPP) == 0 {
-            return LfgJoinOutcomeLikeCpp::Rejected { result: LFG_JOIN_NO_ROLES_LIKE_CPP };
+            return LfgJoinOutcomeLikeCpp::Rejected {
+                result: LFG_JOIN_NO_ROLES_LIKE_CPP,
+            };
         }
-        let reported_slots = if selected_dungeons.is_empty() { queue_slots.clone() } else { selected_dungeons };
-        let old_state = if is_continue { LfgStateLikeCpp::Dungeon } else { LfgStateLikeCpp::None };
+        let reported_slots = if selected_dungeons.is_empty() {
+            queue_slots.clone()
+        } else {
+            selected_dungeons
+        };
+        let old_state = if is_continue {
+            LfgStateLikeCpp::Dungeon
+        } else {
+            LfgStateLikeCpp::None
+        };
 
-        if let Some(gguid) = group_guid && group_members.len() > 1 {
+        if let Some(gguid) = group_guid
+            && group_members.len() > 1
+        {
             let ticket = self.alloc_ticket(gguid, now_unix);
             let mut role_map = HashMap::new();
             role_map.insert(player_guid, roles);
             let members: Vec<ObjectGuid> = group_members.to_vec();
             for &m in &members {
-                let member_selected = self.resolve_selected_for_join(m, &reported_slots, is_continue);
+                let member_selected =
+                    self.resolve_selected_for_join(m, &reported_slots, is_continue);
                 let preserved_party_size = if is_continue {
-                    self.players.get(&m).map_or(members.len().min(5) as u8, |p| p.party_size_at_join)
+                    self.players
+                        .get(&m)
+                        .map_or(members.len().min(5) as u8, |p| p.party_size_at_join)
                 } else {
                     members.len().min(5) as u8
                 };
-                self.players.insert(m, LfgPlayerQueueState {
-                    ticket, state: LfgStateLikeCpp::Rolecheck, old_state,
-                    roles: if m == player_guid { roles } else { 0 },
-                    slots: queue_slots.clone(), selected_dungeons: member_selected,
-                    group_guid: Some(gguid), proposal_id: None, party_size_at_join: preserved_party_size,
-                });
+                self.players.insert(
+                    m,
+                    LfgPlayerQueueState {
+                        ticket,
+                        state: LfgStateLikeCpp::Rolecheck,
+                        old_state,
+                        roles: if m == player_guid { roles } else { 0 },
+                        slots: queue_slots.clone(),
+                        selected_dungeons: member_selected,
+                        group_guid: Some(gguid),
+                        proposal_id: None,
+                        party_size_at_join: preserved_party_size,
+                    },
+                );
             }
-            let snapshot = members.iter().map(|&m| (m, role_map.get(&m).copied().unwrap_or(0), m == player_guid)).collect();
-            self.role_checks.insert(gguid, LfgRoleCheckState {
-                group_guid: gguid, leader_guid: player_guid, slots: queue_slots,
-                selected_dungeons: reported_slots.clone(), members, roles: role_map,
-                is_continue,
-                cancel_time_secs: now_unix.saturating_add(LFG_TIME_ROLECHECK_SECS_LIKE_CPP),
-            });
+            let snapshot = members
+                .iter()
+                .map(|&m| (m, role_map.get(&m).copied().unwrap_or(0), m == player_guid))
+                .collect();
+            self.role_checks.insert(
+                gguid,
+                LfgRoleCheckState {
+                    group_guid: gguid,
+                    leader_guid: player_guid,
+                    slots: queue_slots,
+                    selected_dungeons: reported_slots.clone(),
+                    members,
+                    roles: role_map,
+                    is_continue,
+                    cancel_time_secs: now_unix.saturating_add(LFG_TIME_ROLECHECK_SECS_LIKE_CPP),
+                },
+            );
             return LfgJoinOutcomeLikeCpp::RoleCheckStarted {
-                ticket, group_guid: gguid, slots: reported_slots, members: snapshot,
+                ticket,
+                group_guid: gguid,
+                slots: reported_slots,
+                members: snapshot,
             };
         }
 
         // Single-player join or 1-member LFG group `is_continue` backfill (`LFGMgr.cpp:553-590`).
         let continue_gguid = is_continue.then_some(group_guid).flatten();
         let ticket = self.alloc_ticket(continue_gguid.unwrap_or(player_guid), now_unix);
-        let player_selected = self.resolve_selected_for_join(player_guid, &reported_slots, is_continue);
+        let player_selected =
+            self.resolve_selected_for_join(player_guid, &reported_slots, is_continue);
         let preserved_party_size = if is_continue {
-            self.players.get(&player_guid).map_or(0, |p| p.party_size_at_join)
+            self.players
+                .get(&player_guid)
+                .map_or(0, |p| p.party_size_at_join)
         } else {
             0
         };
-        self.players.insert(player_guid, LfgPlayerQueueState {
-            ticket, state: LfgStateLikeCpp::Queued, old_state, roles, slots: queue_slots,
-            selected_dungeons: player_selected.clone(), group_guid: continue_gguid,
-            proposal_id: None, party_size_at_join: preserved_party_size,
-        });
+        self.players.insert(
+            player_guid,
+            LfgPlayerQueueState {
+                ticket,
+                state: LfgStateLikeCpp::Queued,
+                old_state,
+                roles,
+                slots: queue_slots,
+                selected_dungeons: player_selected.clone(),
+                group_guid: continue_gguid,
+                proposal_id: None,
+                party_size_at_join: preserved_party_size,
+            },
+        );
         let matched_proposal_id = self.try_form_proposal(now_unix);
-        LfgJoinOutcomeLikeCpp::Queued { ticket, slots: player_selected, roles, matched_proposal_id }
+        LfgJoinOutcomeLikeCpp::Queued {
+            ticket,
+            slots: player_selected,
+            roles,
+            matched_proposal_id,
+        }
     }
 
     pub fn leave_lfg(&mut self, requester_guid: ObjectGuid) -> Vec<ObjectGuid> {
@@ -430,7 +510,10 @@ impl LfgQueueManagerLikeCpp {
             self.restore_or_remove_player_like_cpp(requester_guid);
             if let Some(gguid) = removed.group_guid {
                 self.role_checks.remove(&gguid);
-                if matches!(removed.state, LfgStateLikeCpp::Queued | LfgStateLikeCpp::Rolecheck) {
+                if matches!(
+                    removed.state,
+                    LfgStateLikeCpp::Queued | LfgStateLikeCpp::Rolecheck
+                ) {
                     let mut all = vec![requester_guid];
                     let peers: Vec<ObjectGuid> = self
                         .players
@@ -487,13 +570,23 @@ impl LfgQueueManagerLikeCpp {
             let members = rc
                 .members
                 .iter()
-                .map(|&m| (m, rc.roles.get(&m).copied().unwrap_or(0), rc.roles.contains_key(&m)))
+                .map(|&m| {
+                    (
+                        m,
+                        rc.roles.get(&m).copied().unwrap_or(0),
+                        rc.roles.contains_key(&m),
+                    )
+                })
                 .collect();
             return LfgRoleCheckOutcomeLikeCpp::Failed {
                 status: LFG_ROLECHECK_NO_ROLE_LIKE_CPP,
                 group_guid,
                 leader_guid: rc.leader_guid,
-                slots: if rc.selected_dungeons.is_empty() { rc.slots } else { rc.selected_dungeons },
+                slots: if rc.selected_dungeons.is_empty() {
+                    rc.slots
+                } else {
+                    rc.selected_dungeons
+                },
                 members,
             };
         }
@@ -505,9 +598,19 @@ impl LfgQueueManagerLikeCpp {
         let members: Vec<(ObjectGuid, u8, bool)> = rc
             .members
             .iter()
-            .map(|&m| (m, rc.roles.get(&m).copied().unwrap_or(0), rc.roles.contains_key(&m)))
+            .map(|&m| {
+                (
+                    m,
+                    rc.roles.get(&m).copied().unwrap_or(0),
+                    rc.roles.contains_key(&m),
+                )
+            })
             .collect();
-        let slots = if rc.selected_dungeons.is_empty() { rc.slots.clone() } else { rc.selected_dungeons.clone() };
+        let slots = if rc.selected_dungeons.is_empty() {
+            rc.slots.clone()
+        } else {
+            rc.selected_dungeons.clone()
+        };
         if all_responded {
             let mut role_vec: Vec<u8> = members.iter().map(|&(_, r, _)| r).collect();
             if !check_group_roles_like_cpp(&mut role_vec) {
@@ -620,16 +723,24 @@ impl LfgQueueManagerLikeCpp {
     /// `is_continue` LFG group may join a backfill proposal (`is_new = false`, `group_guid = Some(gg)`),
     /// and its existing members auto-accept (`Some(true)`).
     pub(crate) fn try_form_proposal(&mut self, now_unix: i64) -> Option<u32> {
-        let mut by_slot: HashMap<u32, Vec<(ObjectGuid, u8, Option<ObjectGuid>, bool)>> = HashMap::new();
+        let mut by_slot: HashMap<u32, Vec<(ObjectGuid, u8, Option<ObjectGuid>, bool)>> =
+            HashMap::new();
         for (&guid, st) in &self.players {
             if st.state == LfgStateLikeCpp::Queued && st.proposal_id.is_none() {
-                let is_backfill = st.group_guid.is_some() && st.old_state == LfgStateLikeCpp::Dungeon;
+                let is_backfill =
+                    st.group_guid.is_some() && st.old_state == LfgStateLikeCpp::Dungeon;
                 for &slot in &st.slots {
-                    by_slot.entry(slot).or_default().push((guid, st.roles, st.group_guid, is_backfill));
+                    by_slot.entry(slot).or_default().push((
+                        guid,
+                        st.roles,
+                        st.group_guid,
+                        is_backfill,
+                    ));
                 }
             }
         }
-        let mut slot_entries: Vec<(u32, Vec<(ObjectGuid, u8, Option<ObjectGuid>, bool)>)> = by_slot.into_iter().collect();
+        let mut slot_entries: Vec<(u32, Vec<(ObjectGuid, u8, Option<ObjectGuid>, bool)>)> =
+            by_slot.into_iter().collect();
         slot_entries.sort_unstable_by_key(|(slot, _)| *slot);
         for (slot, candidates) in slot_entries {
             if candidates.len() < 5 {
@@ -644,7 +755,8 @@ impl LfgQueueManagerLikeCpp {
             backfill_groups.dedup();
 
             // Try each backfill group first (paired only with non-backfill candidates), then pure new match.
-            let mut attempts: Vec<Option<ObjectGuid>> = backfill_groups.into_iter().map(Some).collect();
+            let mut attempts: Vec<Option<ObjectGuid>> =
+                backfill_groups.into_iter().map(Some).collect();
             attempts.push(None);
             for target_bf_group in attempts {
                 let mut pool: Vec<(ObjectGuid, u8, bool)> = Vec::new();
@@ -661,7 +773,8 @@ impl LfgQueueManagerLikeCpp {
                         pool.push((g, r, false));
                     }
                 }
-                if pool.len() < 5 || (target_bf_group.is_some() && (bf_count == 0 || bf_count >= 5)) {
+                if pool.len() < 5 || (target_bf_group.is_some() && (bf_count == 0 || bf_count >= 5))
+                {
                     continue;
                 }
                 // Place backfill members first so all members of the active LFG group are included
@@ -775,9 +888,9 @@ impl LfgQueueManagerLikeCpp {
         } else {
             match first_group {
                 Some(gg)
-                    if players
-                        .iter()
-                        .all(|(g, _, _)| self.players.get(g).and_then(|p| p.group_guid) == Some(gg)) =>
+                    if players.iter().all(|(g, _, _)| {
+                        self.players.get(g).and_then(|p| p.group_guid) == Some(gg)
+                    }) =>
                 {
                     gg
                 }
@@ -813,7 +926,8 @@ impl LfgQueueManagerLikeCpp {
             }
         } else {
             let participants = new_selected.iter().map(|&(g, s, _)| (g, s)).collect();
-            let participant_selected_dungeons = new_selected.iter().map(|&(g, _, sel)| (g, sel)).collect();
+            let participant_selected_dungeons =
+                new_selected.iter().map(|&(g, _, sel)| (g, sel)).collect();
             self.active_runs.insert(
                 group_guid,
                 LfgActiveDungeonRunLikeCpp {

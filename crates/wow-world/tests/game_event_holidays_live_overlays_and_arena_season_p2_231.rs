@@ -355,7 +355,11 @@ fn spawn_creature(
 ) {
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(MAP_ID, 0).unwrap();
     creature.unit_mut().world_mut().relocate(pos);
     creature.unit_mut().set_death_state(DeathState::Alive);
@@ -442,7 +446,11 @@ async fn live_event_vendor_questgiver_and_active_event_condition_overlays_p2_231
     let registry = Arc::new(PlayerRegistry::new());
     let handle = {
         let mut player = Player::new(Some(9001), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_name("OverlayTester");
         player.unit_mut().world_mut().set_map(MAP_ID, 0).unwrap();
         player.unit_mut().world_mut().relocate(origin);
@@ -462,11 +470,19 @@ async fn live_event_vendor_questgiver_and_active_event_condition_overlays_p2_231
 
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(MAP_ID, 0);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(MAP_ID, 0), origin)
             .unwrap();
         let map = mgr.find_map_mut(MAP_ID, 0).unwrap().map_mut();
-        spawn_creature(map, vendor_guid, VENDOR_ENTRY, NPCFlags1::VENDOR.bits(), origin);
+        spawn_creature(
+            map,
+            vendor_guid,
+            VENDOR_ENTRY,
+            NPCFlags1::VENDOR.bits(),
+            origin,
+        );
         spawn_creature(
             map,
             quest_npc_guid,
@@ -510,7 +526,8 @@ async fn live_event_vendor_questgiver_and_active_event_condition_overlays_p2_231
     }
     session.set_state(SessionState::LoggedIn);
 
-    let item_store = ItemStore::from_records([item_record(STATIC_ITEM_ID), item_record(EVENT_ITEM_ID)]);
+    let item_store =
+        ItemStore::from_records([item_record(STATIC_ITEM_ID), item_record(EVENT_ITEM_ID)]);
     let item_stats = ItemStatsStore::from_sparse_templates([
         (STATIC_ITEM_ID, sparse_template(500)),
         (EVENT_ITEM_ID, sparse_template(1_200)),
@@ -559,7 +576,7 @@ async fn live_event_vendor_questgiver_and_active_event_condition_overlays_p2_231
             vendor_guid,
             container_guid: ObjectGuid::EMPTY,
             quantity: 1,
-            muid: 2, // matches muid=2 from SMSG_VENDOR_INVENTORY
+            muid: 2,   // matches muid=2 from SMSG_VENDOR_INVENTORY
             slot: 255, // NULL_SLOT -> auto-place in backpack
             item_type: ItemVendorType::Item as i32,
             item_id: EVENT_ITEM_ID as i32,
@@ -736,18 +753,22 @@ async fn live_event_vendor_questgiver_and_active_event_condition_overlays_p2_231
         ),
         quest_giver_status::NONE
     );
-    assert!(!represented_quest_giver_accept_source_allows_quest_like_cpp(
-        &session,
-        quest_npc_guid,
-        EVENT_CREATURE_QUEST_ID,
-        &quest_store,
-    ));
-    assert!(!represented_quest_giver_accept_source_allows_quest_like_cpp(
-        &session,
-        quest_go_guid,
-        EVENT_GO_QUEST_ID,
-        &quest_store,
-    ));
+    assert!(
+        !represented_quest_giver_accept_source_allows_quest_like_cpp(
+            &session,
+            quest_npc_guid,
+            EVENT_CREATURE_QUEST_ID,
+            &quest_store,
+        )
+    );
+    assert!(
+        !represented_quest_giver_accept_source_allows_quest_like_cpp(
+            &session,
+            quest_go_guid,
+            EVENT_GO_QUEST_ID,
+            &quest_store,
+        )
+    );
     {
         let mgr = manager.lock().unwrap();
         let met = mgr

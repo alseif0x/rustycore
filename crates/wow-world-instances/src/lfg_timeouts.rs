@@ -59,7 +59,10 @@ struct DrainedLfgTimeoutsLikeCpp {
     role_checks: Vec<ExpiredRoleCheckLikeCpp>,
     proposals: Vec<ExpiredProposalLikeCpp>,
     boots: Vec<LfgBootSnapshotLikeCpp>,
-    new_proposals: Vec<(LfgProposalState, HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>)>,
+    new_proposals: Vec<(
+        LfgProposalState,
+        HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>,
+    )>,
 }
 
 impl DrainedLfgTimeoutsLikeCpp {
@@ -244,12 +247,14 @@ fn encode_drained_lfg_timeouts_like_cpp(
             members: rc
                 .members
                 .iter()
-                .map(|&(guid, roles_desired, complete)| LfgRoleCheckUpdateMember {
-                    guid,
-                    roles_desired,
-                    level: 80,
-                    role_check_complete: complete,
-                })
+                .map(
+                    |&(guid, roles_desired, complete)| LfgRoleCheckUpdateMember {
+                        guid,
+                        roles_desired,
+                        level: 80,
+                        role_check_complete: complete,
+                    },
+                )
                 .collect(),
         }
         .to_bytes();
@@ -259,11 +264,7 @@ fn encode_drained_lfg_timeouts_like_cpp(
                 packet_bytes: rc_bytes.clone(),
             });
             if guid == rc.leader_guid {
-                let ticket = rc
-                    .contexts
-                    .get(&guid)
-                    .map(|c| c.ticket)
-                    .unwrap_or_default();
+                let ticket = rc.contexts.get(&guid).map(|c| c.ticket).unwrap_or_default();
                 let join_bytes = LfgJoinResult {
                     ticket,
                     result: LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP,
@@ -305,8 +306,7 @@ fn encode_drained_lfg_timeouts_like_cpp(
             let ticket = ctx.map(|c| c.ticket).unwrap_or_default();
             let group_guid = ctx.and_then(|c| c.group_guid);
             let is_party = group_guid.is_some();
-            let in_removed_party =
-                group_guid.is_some_and(|gg| prop.removed_groups.contains(&gg));
+            let in_removed_party = group_guid.is_some_and(|gg| prop.removed_groups.contains(&gg));
             let (reason, slots, next_state) = if resp == Some(false) {
                 (
                     LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP,
@@ -428,9 +428,7 @@ pub fn tick_global_lfg_timeouts_like_cpp(
     lfg_dungeons: Option<&LfgDungeonStoreLikeCpp>,
 ) -> Vec<LfgTimeoutDeliveryLikeCpp> {
     let drained = {
-        let mut mgr = GLOBAL_LFG_MANAGER
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
         drain_expired_lfg_timeouts_locked_like_cpp(&mut mgr, now_secs)
     };
     if drained.is_empty() {

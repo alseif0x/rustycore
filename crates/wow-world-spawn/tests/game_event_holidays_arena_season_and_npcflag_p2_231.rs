@@ -43,8 +43,7 @@ use wow_persistence::{
     GameEventWorldCatalogLoadOutcomeLikeCpp, GameEventWorldCatalogPersistencePortLikeCpp,
     GameEventWorldCatalogPrefixLikeCpp, GameEventWorldCatalogSuffixLikeCpp,
     PersistenceFutureLikeCpp, PoolAutospawnCandidatePersistenceRowLikeCpp,
-    PoolMemberKindPersistenceLikeCpp, PoolMemberPersistenceRowLikeCpp,
-    WaypointPathCatalogLikeCpp,
+    PoolMemberKindPersistenceLikeCpp, PoolMemberPersistenceRowLikeCpp, WaypointPathCatalogLikeCpp,
 };
 use wow_world_spawn::creature_loaded_grid::{
     LoadedGridCreatureRandomSourceLikeCpp, build_loaded_grid_creature_inputs_from_db_like_cpp,
@@ -412,7 +411,9 @@ async fn holiday_db2_timing_arena_season_startup_and_spawn_npc_flags_p2_231() {
         "StartArenaSeason must merge newly started event 55 into start_outcomes"
     );
     assert!(
-        metadata.start_arena_season_like_cpp(32, boot_now + 10).is_none(),
+        metadata
+            .start_arena_season_like_cpp(32, boot_now + 10)
+            .is_none(),
         "already-active arena season event must not emit duplicate side-effect outcome"
     );
 
@@ -564,13 +565,14 @@ async fn holiday_db2_timing_arena_season_startup_and_spawn_npc_flags_p2_231() {
             base_damage: [1.0; 3],
         },
     )]);
-    let model_info_store = CreatureModelInfoStoreLikeCpp::from_entries([CreatureModelInfoLikeCpp {
-        display_id: 100,
-        bounding_radius: 0.5,
-        combat_reach: 1.5,
-        display_id_other_gender: 0,
-        is_trigger: false,
-    }]);
+    let model_info_store =
+        CreatureModelInfoStoreLikeCpp::from_entries([CreatureModelInfoLikeCpp {
+            display_id: 100,
+            bounding_radius: 0.5,
+            combat_reach: 1.5,
+            display_id_other_gender: 0,
+            is_trigger: false,
+        }]);
     let display_store = CreatureDisplayInfoStore::from_entries([]);
     let model_store = CreatureModelDataStore::from_entries([]);
     let mut rng = ZeroRandom;

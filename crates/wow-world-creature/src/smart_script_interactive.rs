@@ -20,10 +20,10 @@ use wow_core::ObjectGuid;
 use wow_entities::PhaseShift;
 use wow_packet::ServerPacket;
 use wow_packet::packets::gossip::GossipComplete;
+use wow_world_core::session::directory::PlayerRegistry;
 use wow_world_core::session::{
     SessionCore, SharedCanonicalMapManager, SmartGossipHookOutcomeLikeCpp,
 };
-use wow_world_core::session::directory::PlayerRegistry;
 
 use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
 use crate::creature_text_lifecycle::deliver_creature_text_packets_like_cpp;
@@ -58,7 +58,10 @@ enum InteractiveSmartEventKindLikeCpp {
 
 impl InteractiveSmartEventKindLikeCpp {
     fn allows_gameobject(self) -> bool {
-        !matches!(self, Self::ReceiveEmote { .. } | Self::PassengerBoarded { .. })
+        !matches!(
+            self,
+            Self::ReceiveEmote { .. } | Self::PassengerBoarded { .. }
+        )
     }
 
     fn var0(self) -> u32 {
@@ -189,59 +192,59 @@ fn dispatch_interactive_smart_ai_like_cpp(
                                 &cond_ctx,
                             )
                         });
-                    let _ = managed_map.map_mut().with_creature_mut_like_cpp(
-                        source_guid,
-                        |creature| {
-                            let entry = creature.entry();
-                            let spawn_id = creature.spawn_id();
-                            if let Some((rt, newly_created)) = state.ensure_runtime(
-                                (map_id, instance_id, source_guid),
-                                entry,
-                                spawn_id,
-                                store,
-                            ) {
-                                let mut ctx = build_event_context(
-                                    creature,
-                                    Some(player_guid),
-                                    kind.var0(),
-                                    kind.var1(),
-                                    diff_id,
-                                );
-                                ctx.condition_filter = cond_filter.clone();
-                                let mut actions = if newly_created {
-                                    rt.on_initialize(Some(store), &ctx)
-                                } else {
-                                    Vec::new()
-                                };
-                                let event_actions = kind.dispatch(rt, player_guid, &ctx, store);
-                                if !event_actions.is_empty() {
-                                    out.events_processed += 1;
-                                }
-                                actions.extend(event_actions);
-                                for action in actions {
-                                    if capture_gossip_action_like_cpp(
-                                        &action,
-                                        &mut out.gossip_outcome,
-                                        &mut summary,
-                                    ) {
-                                        continue;
-                                    }
-                                    apply_smart_action_to_creature(
+                    let _ =
+                        managed_map
+                            .map_mut()
+                            .with_creature_mut_like_cpp(source_guid, |creature| {
+                                let entry = creature.entry();
+                                let spawn_id = creature.spawn_id();
+                                if let Some((rt, newly_created)) = state.ensure_runtime(
+                                    (map_id, instance_id, source_guid),
+                                    entry,
+                                    spawn_id,
+                                    store,
+                                ) {
+                                    let mut ctx = build_event_context(
                                         creature,
-                                        map_id,
-                                        instance_id,
-                                        source_guid,
-                                        action,
-                                        catalogs,
-                                        &recipients,
-                                        None,
-                                        &mut deliveries,
-                                        &mut summary,
+                                        Some(player_guid),
+                                        kind.var0(),
+                                        kind.var1(),
+                                        diff_id,
                                     );
+                                    ctx.condition_filter = cond_filter.clone();
+                                    let mut actions = if newly_created {
+                                        rt.on_initialize(Some(store), &ctx)
+                                    } else {
+                                        Vec::new()
+                                    };
+                                    let event_actions = kind.dispatch(rt, player_guid, &ctx, store);
+                                    if !event_actions.is_empty() {
+                                        out.events_processed += 1;
+                                    }
+                                    actions.extend(event_actions);
+                                    for action in actions {
+                                        if capture_gossip_action_like_cpp(
+                                            &action,
+                                            &mut out.gossip_outcome,
+                                            &mut summary,
+                                        ) {
+                                            continue;
+                                        }
+                                        apply_smart_action_to_creature(
+                                            creature,
+                                            map_id,
+                                            instance_id,
+                                            source_guid,
+                                            action,
+                                            catalogs,
+                                            &recipients,
+                                            None,
+                                            &mut deliveries,
+                                            &mut summary,
+                                        );
+                                    }
                                 }
-                            }
-                        },
-                    );
+                            });
                 } else if source_guid.is_game_object()
                     && let Some((entry, spawn_id)) = managed_map
                         .map()
@@ -363,7 +366,9 @@ fn dispatch_interactive_smart_ai_like_cpp(
     // `SMART_ACTION_CLOSE_GOSSIP` directly to the invoking player outside locks.
     if matches!(kind, InteractiveSmartEventKindLikeCpp::ReceiveEmote { .. })
         && out.gossip_outcome.close_gossip
-        && let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world)
+        && let Some(r) = recipients
+            .iter()
+            .find(|r| r.guid == player_guid && r.is_in_world)
     {
         deliveries.push(CreatureTextDeliveryLikeCpp {
             registration: r.registration,

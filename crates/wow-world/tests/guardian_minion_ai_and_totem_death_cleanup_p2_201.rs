@@ -27,7 +27,7 @@ use wow_data::spell::{aura_types, spell_effect_types};
 use wow_data::{
     CreatureTemplateLifecycleRecordLikeCpp, CreatureTemplateLifecycleStoreLikeCpp,
     EffectiveCoreSpellDb2StoresLikeCpp, ServersideSpellStoreLikeCpp, SpellCastTimesStore,
-    SpellCategoriesStore, SpellCastingRequirementsStore, SpellCooldownsStore, SpellDurationEntry,
+    SpellCastingRequirementsStore, SpellCategoriesStore, SpellCooldownsStore, SpellDurationEntry,
     SpellDurationStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellInterruptsStore,
     SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
     SpellShapeshiftStore, SummonPropertiesEntry, SummonPropertiesStore,
@@ -50,9 +50,7 @@ use wow_world_core::session::directory::{
     PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
 };
 use wow_world_core::session::mailbox::DurableCreatureRuntimeCommandsLikeCpp;
-use wow_world_creature::{
-    CreatureTextCatalogsLikeCpp, tick_live_guardians_on_maps_like_cpp,
-};
+use wow_world_creature::{CreatureTextCatalogsLikeCpp, tick_live_guardians_on_maps_like_cpp};
 use wow_world_entities::{
     CreatureSpawnCatalogsLikeCpp, PlayerMovementHostLikeCpp,
     cleanup_creature_totems_and_controlled_from_core_like_cpp,
@@ -192,16 +190,106 @@ impl P2201Harness {
             db2_misc(10, SPELL_THRESHOLD_POWER, 1),
         ];
         let db2_effects = vec![
-            db2_eff(1, SPELL_SUMMON_WATER_ELEM, et::SPELL_EFFECT_SUMMON, 0, 1, NPC_WATER_ELEM as i32, SUMMON_PROP_PET_GUARDIAN as i32, 1),
-            db2_eff(2, SPELL_SUMMON_MIRROR_IMAGE, et::SPELL_EFFECT_SUMMON, 0, 3, NPC_MIRROR_IMAGE as i32, SUMMON_PROP_MULTI_GUARDIAN as i32, 1),
-            db2_eff(3, SPELL_SUMMON_SHADOWFIEND, et::SPELL_EFFECT_SUMMON, 0, 1, NPC_SHADOWFIEND as i32, SUMMON_PROP_GUARDIAN as i32, 1),
-            db2_eff(4, SPELL_SUMMON_FERAL_SPIRIT, et::SPELL_EFFECT_SUMMON, 0, 1, NPC_FERAL_SPIRIT as i32, SUMMON_PROP_PET_GUARDIAN as i32, 1),
-            db2_eff(5, SPELL_SUMMON_PUPPET, et::SPELL_EFFECT_SUMMON, 0, 1, NPC_PUPPET_EYE as i32, SUMMON_PROP_PUPPET as i32, 1),
-            db2_eff(6, SPELL_SUMMON_TOTEM, et::SPELL_EFFECT_SUMMON, 0, 1, NPC_TOTEM_STR as i32, SUMMON_PROP_TOTEM_EARTH as i32, 1),
-            db2_eff(7, SPELL_WATERBOLT, et::SPELL_EFFECT_SCHOOL_DAMAGE, 0, 500, 0, 0, 6),
-            db2_eff(8, SPELL_TOTEM_BUFF, et::SPELL_EFFECT_APPLY_AREA_AURA_PARTY, at::SPELL_AURA_DUMMY as i16, 155, 0, 0, 1),
-            db2_eff(9, SPELL_THRESHOLD_HEALTH, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_TRIGGER_SPELL_ON_HEALTH_PCT as i16, 35, 0, 0, 1),
-            db2_eff(10, SPELL_THRESHOLD_POWER, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT as i16, 50, 0, 0, 1),
+            db2_eff(
+                1,
+                SPELL_SUMMON_WATER_ELEM,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                1,
+                NPC_WATER_ELEM as i32,
+                SUMMON_PROP_PET_GUARDIAN as i32,
+                1,
+            ),
+            db2_eff(
+                2,
+                SPELL_SUMMON_MIRROR_IMAGE,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                3,
+                NPC_MIRROR_IMAGE as i32,
+                SUMMON_PROP_MULTI_GUARDIAN as i32,
+                1,
+            ),
+            db2_eff(
+                3,
+                SPELL_SUMMON_SHADOWFIEND,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                1,
+                NPC_SHADOWFIEND as i32,
+                SUMMON_PROP_GUARDIAN as i32,
+                1,
+            ),
+            db2_eff(
+                4,
+                SPELL_SUMMON_FERAL_SPIRIT,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                1,
+                NPC_FERAL_SPIRIT as i32,
+                SUMMON_PROP_PET_GUARDIAN as i32,
+                1,
+            ),
+            db2_eff(
+                5,
+                SPELL_SUMMON_PUPPET,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                1,
+                NPC_PUPPET_EYE as i32,
+                SUMMON_PROP_PUPPET as i32,
+                1,
+            ),
+            db2_eff(
+                6,
+                SPELL_SUMMON_TOTEM,
+                et::SPELL_EFFECT_SUMMON,
+                0,
+                1,
+                NPC_TOTEM_STR as i32,
+                SUMMON_PROP_TOTEM_EARTH as i32,
+                1,
+            ),
+            db2_eff(
+                7,
+                SPELL_WATERBOLT,
+                et::SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                500,
+                0,
+                0,
+                6,
+            ),
+            db2_eff(
+                8,
+                SPELL_TOTEM_BUFF,
+                et::SPELL_EFFECT_APPLY_AREA_AURA_PARTY,
+                at::SPELL_AURA_DUMMY as i16,
+                155,
+                0,
+                0,
+                1,
+            ),
+            db2_eff(
+                9,
+                SPELL_THRESHOLD_HEALTH,
+                et::SPELL_EFFECT_APPLY_AURA,
+                at::SPELL_AURA_TRIGGER_SPELL_ON_HEALTH_PCT as i16,
+                35,
+                0,
+                0,
+                1,
+            ),
+            db2_eff(
+                10,
+                SPELL_THRESHOLD_POWER,
+                et::SPELL_EFFECT_APPLY_AURA,
+                at::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT as i16,
+                50,
+                0,
+                0,
+                1,
+            ),
         ];
 
         let mut base = wow_world_test_support::spell_catalog::canonical_spell_store(
@@ -247,11 +335,46 @@ impl P2201Harness {
             max_duration: 45_000,
         }]));
         let summon_props = Arc::new(SummonPropertiesStore::from_entries([
-            SummonPropertiesEntry { id: SUMMON_PROP_PET_GUARDIAN, control: 2, faction: 0, title: 1, slot: 0, flags: [0, 0] },
-            SummonPropertiesEntry { id: SUMMON_PROP_MULTI_GUARDIAN, control: 1, faction: 0, title: 2, slot: 0, flags: [0, 0] },
-            SummonPropertiesEntry { id: SUMMON_PROP_GUARDIAN, control: 1, faction: 0, title: 2, slot: 0, flags: [0, 0] },
-            SummonPropertiesEntry { id: SUMMON_PROP_PUPPET, control: 3, faction: 0, title: 0, slot: 0, flags: [0, 0] },
-            SummonPropertiesEntry { id: SUMMON_PROP_TOTEM_EARTH, control: 1, faction: 0, title: 4, slot: 1, flags: [0, 0] },
+            SummonPropertiesEntry {
+                id: SUMMON_PROP_PET_GUARDIAN,
+                control: 2,
+                faction: 0,
+                title: 1,
+                slot: 0,
+                flags: [0, 0],
+            },
+            SummonPropertiesEntry {
+                id: SUMMON_PROP_MULTI_GUARDIAN,
+                control: 1,
+                faction: 0,
+                title: 2,
+                slot: 0,
+                flags: [0, 0],
+            },
+            SummonPropertiesEntry {
+                id: SUMMON_PROP_GUARDIAN,
+                control: 1,
+                faction: 0,
+                title: 2,
+                slot: 0,
+                flags: [0, 0],
+            },
+            SummonPropertiesEntry {
+                id: SUMMON_PROP_PUPPET,
+                control: 3,
+                faction: 0,
+                title: 0,
+                slot: 0,
+                flags: [0, 0],
+            },
+            SummonPropertiesEntry {
+                id: SUMMON_PROP_TOTEM_EARTH,
+                control: 1,
+                faction: 0,
+                title: 4,
+                slot: 1,
+                flags: [0, 0],
+            },
         ]));
 
         let make_tpl = |entry: u32, spell0: u32| {
@@ -306,8 +429,12 @@ impl P2201Harness {
 
         let handle = {
             let mut guard = canonical.lock().unwrap();
-            let handle = guard.install_detached_player_like_cpp(Box::new(player)).unwrap();
-            guard.attach_player_like_cpp(handle, MapKey::new(0, 0), pos).unwrap();
+            let handle = guard
+                .install_detached_player_like_cpp(Box::new(player))
+                .unwrap();
+            guard
+                .attach_player_like_cpp(handle, MapKey::new(0, 0), pos)
+                .unwrap();
             handle
         };
 
@@ -530,18 +657,37 @@ async fn guardian_scaling_combat_ai_class_hooks_sibling_promotion_and_puppet_pos
         let g = h.canonical.lock().unwrap();
         let map = g.find_map(0, 0).unwrap().map();
         let we = map.get_typed_creature(we_guid).unwrap();
-        assert!(we.has_unit_type_mask_like_cpp(UNIT_MASK_GUARDIAN | UNIT_MASK_CONTROLABLE_GUARDIAN));
+        assert!(
+            we.has_unit_type_mask_like_cpp(UNIT_MASK_GUARDIAN | UNIT_MASK_CONTROLABLE_GUARDIAN)
+        );
         assert_eq!(we.react_state(), ReactState::Aggressive);
-        assert_eq!(we.runtime_like_cpp().guardian_runtime_like_cpp.unwrap().bonus_spell_damage, 990);
+        assert_eq!(
+            we.runtime_like_cpp()
+                .guardian_runtime_like_cpp
+                .unwrap()
+                .bonus_spell_damage,
+            990
+        );
         let p = map.get_typed_player(h.player_guid).unwrap();
-        assert!(p.unit().subsystems().control.controlled_guids.contains(&we_guid));
+        assert!(
+            p.unit()
+                .subsystems()
+                .control
+                .controlled_guids
+                .contains(&we_guid)
+        );
         assert_eq!(p.unit().minion_guid_like_cpp(), Some(we_guid));
     }
     let delivered = h.tick_guardians(500);
     assert!(delivered > 0);
     let enemy_hp_after_bolt = {
         let g = h.canonical.lock().unwrap();
-        g.find_map(0, 0).unwrap().map().get_typed_creature(enemy_ranged).unwrap().current_health()
+        g.find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(enemy_ranged)
+            .unwrap()
+            .current_health()
     };
     assert_eq!(
         10_000 - enemy_hp_after_bolt,
@@ -587,9 +733,23 @@ async fn guardian_scaling_combat_ai_class_hooks_sibling_promotion_and_puppet_pos
     let _ = h.tick_guardians(200);
     {
         let g = h.canonical.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(h.player_guid).unwrap();
-        assert!(!p.unit().subsystems().control.controlled_guids.contains(&active_img));
-        let promoted = p.unit().minion_guid_like_cpp().expect("alive sibling promoted");
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(h.player_guid)
+            .unwrap();
+        assert!(
+            !p.unit()
+                .subsystems()
+                .control
+                .controlled_guids
+                .contains(&active_img)
+        );
+        let promoted = p
+            .unit()
+            .minion_guid_like_cpp()
+            .expect("alive sibling promoted");
         assert_ne!(promoted, active_img);
         assert!(images.contains(&promoted));
     }
@@ -660,7 +820,12 @@ async fn guardian_scaling_combat_ai_class_hooks_sibling_promotion_and_puppet_pos
         assert!(pup.has_unit_type_mask_like_cpp(UNIT_MASK_PUPPET));
         assert_eq!(pup.react_state(), ReactState::Passive);
         assert_eq!(
-            map.get_typed_player(h.player_guid).unwrap().unit().subsystems().control.charmed_guid,
+            map.get_typed_player(h.player_guid)
+                .unwrap()
+                .unit()
+                .subsystems()
+                .control
+                .charmed_guid,
             Some(puppet_guid)
         );
         // Kill the puppet; Puppet::Update must release possess and unsummon it.
@@ -671,10 +836,18 @@ async fn guardian_scaling_combat_ai_class_hooks_sibling_promotion_and_puppet_pos
     }
     let _ = P2201Harness::drain_opcodes(&h.rx_realm);
     let _ = h.tick_guardians(200);
-    assert!(h.creatures_by_entry(NPC_PUPPET_EYE).is_empty(), "dead puppet must be unsummoned");
+    assert!(
+        h.creatures_by_entry(NPC_PUPPET_EYE).is_empty(),
+        "dead puppet must be unsummoned"
+    );
     {
         let g = h.canonical.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(h.player_guid).unwrap();
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(h.player_guid)
+            .unwrap();
         assert_eq!(p.unit().subsystems().control.charmed_guid, None);
     }
     let pup_realm_ops = P2201Harness::drain_opcodes(&h.rx_realm);
@@ -682,7 +855,8 @@ async fn guardian_scaling_combat_ai_class_hooks_sibling_promotion_and_puppet_pos
 }
 
 #[tokio::test]
-async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_totems_and_controlled() {
+async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_totems_and_controlled()
+ {
     let mut h = P2201Harness::new(20_102);
 
     // 1. Native player death with active Shaman totem + controlled Shadowfiend + [328, 468] threshold auras!
@@ -695,7 +869,8 @@ async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_t
     SessionHubHostLikeCpp::core(&h.session)
         .with_owned_player_mut_like_cpp(|p| {
             let flags = p.unit().unit_flags_like_cpp();
-            p.unit_mut().set_unit_flags_like_cpp(flags | UnitFlags::PET_IN_COMBAT);
+            p.unit_mut()
+                .set_unit_flags_like_cpp(flags | UnitFlags::PET_IN_COMBAT);
             let auras = &mut p.unit_mut().subsystems_mut().auras;
             for (slot, (sid, aura_kind)) in [
                 (40u8, (SPELL_THRESHOLD_HEALTH, 468i32)),
@@ -740,17 +915,30 @@ async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_t
     .await
     .expect("native death must succeed with live totems, controlled guardians, and 328/468 auras");
     assert!(result.killed);
-    assert!(h.creatures_by_entry(NPC_TOTEM_STR).is_empty(), "totem must be unsummoned on native death");
-    assert!(h.creatures_by_entry(NPC_SHADOWFIEND).is_empty(), "guardian must be unsummoned on native death");
+    assert!(
+        h.creatures_by_entry(NPC_TOTEM_STR).is_empty(),
+        "totem must be unsummoned on native death"
+    );
+    assert!(
+        h.creatures_by_entry(NPC_SHADOWFIEND).is_empty(),
+        "guardian must be unsummoned on native death"
+    );
     {
         let g = h.canonical.lock().unwrap();
         let map = g.find_map(0, 0).unwrap().map();
         let p = map.get_typed_player(h.player_guid).unwrap();
         assert_eq!(p.unit().death_state(), DeathState::JustDied);
-        assert_eq!(p.unit().subsystems().control.summon_slots[UNIT_SUMMON_SLOT_TOTEM], ObjectGuid::EMPTY);
+        assert_eq!(
+            p.unit().subsystems().control.summon_slots[UNIT_SUMMON_SLOT_TOTEM],
+            ObjectGuid::EMPTY
+        );
         assert!(p.unit().subsystems().control.controlled_guids.is_empty());
         assert_eq!(p.unit().minion_guid_like_cpp(), None);
-        assert!(!p.unit().unit_flags_like_cpp().contains(UnitFlags::PET_IN_COMBAT));
+        assert!(
+            !p.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::PET_IN_COMBAT)
+        );
         assert!(
             !p.unit()
                 .subsystems()
@@ -770,8 +958,14 @@ async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_t
     assert_eq!(h2.creatures_by_entry(NPC_TOTEM_STR).len(), 1);
     assert_eq!(h2.creatures_by_entry(NPC_SHADOWFIEND).len(), 1);
     let _ = cleanup_shared_runtime_state(&mut h2.session);
-    assert!(h2.creatures_by_entry(NPC_TOTEM_STR).is_empty(), "totem must be unsummoned on logout");
-    assert!(h2.creatures_by_entry(NPC_SHADOWFIEND).is_empty(), "guardian must be unsummoned on logout");
+    assert!(
+        h2.creatures_by_entry(NPC_TOTEM_STR).is_empty(),
+        "totem must be unsummoned on logout"
+    );
+    assert!(
+        h2.creatures_by_entry(NPC_SHADOWFIEND).is_empty(),
+        "guardian must be unsummoned on logout"
+    );
 
     // 3. Creature death cleanup (`cleanup_creature_totems_and_controlled_from_core_like_cpp`) removes creature's totems & minions!
     let h3 = P2201Harness::new(20_104);
@@ -788,14 +982,25 @@ async fn native_player_death_logout_and_creature_death_retire_guards_and_clean_t
             c.unit_mut().world_mut().set_map(0, 0).unwrap();
             c.unit_mut().set_max_health(500);
             c.unit_mut().set_health(500);
-            c.unit_mut().subsystems_mut().control.set_owner_guid(Some(boss_guid));
+            c.unit_mut()
+                .subsystems_mut()
+                .control
+                .set_owner_guid(Some(boss_guid));
             c.set_summon_like_cpp(true);
             c.unit_mut().world_mut().object_mut().add_to_world();
-            map.insert_map_object_record(MapObjectRecord::new_creature(c).unwrap()).unwrap();
+            map.insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
+                .unwrap();
         }
         let boss = map.get_typed_creature_mut(boss_guid).unwrap();
-        boss.unit_mut().subsystems_mut().control.set_summon_slot(UNIT_SUMMON_SLOT_TOTEM, boss_totem);
-        boss.unit_mut().subsystems_mut().control.controlled_guids.insert(boss_add);
+        boss.unit_mut()
+            .subsystems_mut()
+            .control
+            .set_summon_slot(UNIT_SUMMON_SLOT_TOTEM, boss_totem);
+        boss.unit_mut()
+            .subsystems_mut()
+            .control
+            .controlled_guids
+            .insert(boss_add);
     }
     let removed = cleanup_creature_totems_and_controlled_from_core_like_cpp(
         SessionHubHostLikeCpp::core(&h3.session),

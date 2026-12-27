@@ -201,11 +201,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             };
             if bank_slot == NULL_SLOT {
                 let Some(s) = reg.find_free_or_stackable_bank_slot_like_cpp(
-                    guild_id,
-                    bank_tab,
-                    item_entry,
-                    move_count,
-                    max_stack,
+                    guild_id, bank_tab, item_entry, move_count, max_stack,
                 ) else {
                     return false;
                 };
@@ -430,34 +426,32 @@ impl GuildBankHandlerCxLikeCpp<'_> {
 
         // Check for true 2-way backpack <-> vault swap (`CMSG_SWAP_ITEM_WITH_GUILD_BANK_ITEM`)
         // when target backpack slot holds a different non-soulbound item and full stack is swapped.
-        let swap_incoming = if !auto_store_to_char_slot
-            && stack_count == 0
-            && player_bag == INVENTORY_SLOT_BAG_0
-        {
-            self.hub
-                .shared()
-                .core
-                .with_owned_player_like_cpp(|player| {
-                    let inv = player.inventory_runtime_like_cpp();
-                    let rec = inv.inventory_items().get(&player_slot)?;
-                    let obj = inv.item_objects().get(&rec.guid)?;
-                    if rec.entry_id == existing.item_entry
-                        && obj.count().saturating_add(take_count) <= existing.max_stack.max(1)
-                    {
-                        return None;
-                    }
-                    Some((
-                        obj.object().guid(),
-                        obj.object().entry(),
-                        obj.count(),
-                        obj.has_item_flag(ItemFieldFlags::SOULBOUND),
-                        extract_item_metadata_like_cpp(obj),
-                    ))
-                })
-                .flatten()
-        } else {
-            None
-        };
+        let swap_incoming =
+            if !auto_store_to_char_slot && stack_count == 0 && player_bag == INVENTORY_SLOT_BAG_0 {
+                self.hub
+                    .shared()
+                    .core
+                    .with_owned_player_like_cpp(|player| {
+                        let inv = player.inventory_runtime_like_cpp();
+                        let rec = inv.inventory_items().get(&player_slot)?;
+                        let obj = inv.item_objects().get(&rec.guid)?;
+                        if rec.entry_id == existing.item_entry
+                            && obj.count().saturating_add(take_count) <= existing.max_stack.max(1)
+                        {
+                            return None;
+                        }
+                        Some((
+                            obj.object().guid(),
+                            obj.object().entry(),
+                            obj.count(),
+                            obj.has_item_flag(ItemFieldFlags::SOULBOUND),
+                            extract_item_metadata_like_cpp(obj),
+                        ))
+                    })
+                    .flatten()
+            } else {
+                None
+            };
 
         if let Some((in_guid, in_entry, in_count, in_soulbound, in_meta)) = swap_incoming {
             if in_soulbound {
@@ -618,12 +612,14 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                                 .find(|s| !inv.inventory_items().contains_key(s))
                         })
                 } else if player_bag == INVENTORY_SLOT_BAG_0 {
-                    let occupied_compat = inv.inventory_items().get(&player_slot).is_none_or(|rec| {
-                        rec.entry_id == existing.item_entry
-                            && inv.item_objects().get(&rec.guid).is_some_and(|obj| {
-                                obj.count().saturating_add(take_count) <= existing.max_stack.max(1)
-                            })
-                    });
+                    let occupied_compat =
+                        inv.inventory_items().get(&player_slot).is_none_or(|rec| {
+                            rec.entry_id == existing.item_entry
+                                && inv.item_objects().get(&rec.guid).is_some_and(|obj| {
+                                    obj.count().saturating_add(take_count)
+                                        <= existing.max_stack.max(1)
+                                })
+                        });
                     occupied_compat.then_some(player_slot)
                 } else {
                     None
@@ -631,13 +627,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             })
             .flatten();
         let Some(dest_slot) = dest_backpack_slot else {
-            self.hub.shared().core.send_equip_error(
-                InventoryResult::InvFull,
-                None,
-                None,
-                0,
-                0,
-            );
+            self.hub
+                .shared()
+                .core
+                .send_equip_error(InventoryResult::InvFull, None, None, 0, 0);
             return false;
         };
 

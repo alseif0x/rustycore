@@ -23,8 +23,7 @@ use crate::{MovementGeneratorMode, MovementGeneratorPriority, MovementGeneratorR
 use wow_movement::{
     ChaseMovementGenerator, ConfusedMovementGenerator, FleeingMovementGenerator,
     FormationMovementGenerator, HomeMovementGenerator, IdleMovementGenerator, MotionMaster,
-    MoveSpline,
-    MovementGenerator as RuntimeMovementGenerator,
+    MoveSpline, MovementGenerator as RuntimeMovementGenerator,
     MovementGeneratorFlags as RuntimeMovementGeneratorFlags,
     MovementGeneratorMode as RuntimeMovementGeneratorMode,
     MovementGeneratorPriority as RuntimeMovementGeneratorPriority,

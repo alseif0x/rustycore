@@ -217,7 +217,11 @@ impl GameObjectModel {
         data: &GameObjectModelData,
         model: Arc<WorldModel>,
     ) -> Self {
-        let pos = Vec3::new(snapshot.position.x, snapshot.position.y, snapshot.position.z);
+        let pos = Vec3::new(
+            snapshot.position.x,
+            snapshot.position.y,
+            snapshot.position.z,
+        );
         let scale = if snapshot.scale.is_finite() && snapshot.scale > 0.0 {
             snapshot.scale
         } else {
@@ -334,9 +338,9 @@ impl GameObjectModel {
         let p = self.inv_rot.mul_vec(ray.origin - self.pos) * self.inv_scale;
         let mod_ray = Ray::new(p, self.inv_rot.mul_vec(ray.direction));
         let mut distance = *max_dist * self.inv_scale;
-        let hit = self
-            .model
-            .intersect_ray(&mod_ray, &mut distance, stop_at_first_hit, ignore_flags);
+        let hit =
+            self.model
+                .intersect_ray(&mod_ray, &mut distance, stop_at_first_hit, ignore_flags);
         if hit {
             *max_dist = distance * self.scale;
         }
@@ -668,7 +672,13 @@ impl DynamicMapTree {
         phase_shift: &PhaseShift,
     ) -> bool {
         let mut distance = *max_dist;
-        if self.traverse_ray(ray, &mut distance, false, phase_shift, ModelIgnoreFlags::Nothing) {
+        if self.traverse_ray(
+            ray,
+            &mut distance,
+            false,
+            phase_shift,
+            ModelIgnoreFlags::Nothing,
+        ) {
             *max_dist = distance;
             true
         } else {
@@ -748,7 +758,13 @@ impl DynamicMapTree {
         let origin = Vec3::new(x, y, z);
         let ray = Ray::new(origin, Vec3::new(0.0, 0.0, -1.0));
         let mut dist = max_search_dist;
-        if self.traverse_ray(&ray, &mut dist, false, phase_shift, ModelIgnoreFlags::Nothing) {
+        if self.traverse_ray(
+            &ray,
+            &mut dist,
+            false,
+            phase_shift,
+            ModelIgnoreFlags::Nothing,
+        ) {
             z - dist
         } else {
             VMAP_INVALID_HEIGHT_VALUE
@@ -785,9 +801,7 @@ impl DynamicMapTree {
         let mut data = VMapAreaAndLiquidData::default();
         if let Some((hit_go, root_id, hit_model, world_z)) = best {
             data.floor_z = world_z;
-            if !disable_liquid
-                && let Some(level) = hit_go.get_liquid_level(probe, hit_model)
-            {
+            if !disable_liquid && let Some(level) = hit_go.get_liquid_level(probe, hit_model) {
                 data.liquid_info = Some(VMapLiquidInfo {
                     liquid_type: hit_model.get_liquid_type(),
                     level,
@@ -867,7 +881,8 @@ mod tests {
 
     #[test]
     fn real_gameobject_models_dtree_parses_when_present_on_host() {
-        let path = PathBuf::from("/home/server/woltk-server-core/Data/vmaps/GameObjectModels.dtree");
+        let path =
+            PathBuf::from("/home/server/woltk-server-core/Data/vmaps/GameObjectModels.dtree");
         if !path.exists() {
             return;
         }

@@ -544,7 +544,8 @@ mod tests {
         impl PeriodicQuestResetPersistencePortLikeCpp for RecordingPort {
             fn reset_daily_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("daily");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -552,7 +553,8 @@ mod tests {
             }
             fn reset_weekly_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("weekly");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -560,7 +562,8 @@ mod tests {
             }
             fn reset_monthly_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("monthly");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -607,7 +610,11 @@ mod tests {
         let group_guid = ObjectGuid::create_group(901);
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(574, 42).unwrap();
         player.unit_mut().set_level(80);
         player

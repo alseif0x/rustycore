@@ -837,8 +837,10 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
                     victim_position,
                     victim_combat_reach,
                     victim_data.bounding_radius,
-                ) && !is_unit_facing_target_for_melee_like_cpp(attacker_position, victim_position)
-                {
+                ) && !is_unit_facing_target_for_melee_like_cpp(
+                    attacker_position,
+                    victim_position,
+                ) {
                     return Err(CreatureMeleeApplyResultLikeCpp::BadFacing);
                 }
             }

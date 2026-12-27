@@ -160,7 +160,13 @@ fn run_creature_melee_tick(
         record_identity: 0,
     }];
     let mut outcome = CreatureMeleeTickOutcomeLikeCpp::default();
-    run_creature_melee_phase_on_manager_like_cpp(&mut guard, &maps, &selection, config, &mut outcome);
+    run_creature_melee_phase_on_manager_like_cpp(
+        &mut guard,
+        &maps,
+        &selection,
+        config,
+        &mut outcome,
+    );
     outcome
 }
 
@@ -183,7 +189,13 @@ fn run_creature_spell_tick(
         record_identity: 0,
     }];
     let mut outcome = CreatureSpellTickOutcomeLikeCpp::default();
-    run_creature_spell_phase_on_manager_like_cpp(&mut guard, &maps, &selection, config, &mut outcome);
+    run_creature_spell_phase_on_manager_like_cpp(
+        &mut guard,
+        &maps,
+        &selection,
+        config,
+        &mut outcome,
+    );
     outcome
 }
 
@@ -194,10 +206,24 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
     let mage = ObjectGuid::create_player(1, 232_102);
     let warrior = ObjectGuid::create_player(1, 232_103);
 
-    add_canonical_test_creature_on_map(&canonical, mob, 1, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, 0);
+    add_canonical_test_creature_on_map(
+        &canonical,
+        mob,
+        1,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+        0,
+    );
     add_canonical_test_player_on_map(&canonical, mage, Position::new(1.5, 0.0, 0.0, 0.0), 0, 0);
     // Warrior stands 8 yards behind the mob (outside 5y melee range, inside LOS & Intervene range).
-    add_canonical_test_player_on_map(&canonical, warrior, Position::new(-8.0, 0.0, 0.0, 0.0), 0, 0);
+    add_canonical_test_player_on_map(
+        &canonical,
+        warrior,
+        Position::new(-8.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+    );
 
     let mut store = SpellStore::new();
     let thorns = creature_ai_test_spell_info_like_cpp(467, 6, 0);
@@ -229,7 +255,12 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
             pl.unit_mut().set_health(hp);
             pl.unit_mut().set_faction(1);
         }
-        let mage_auras = &mut map.get_typed_player_mut(mage).unwrap().unit_mut().subsystems_mut().auras;
+        let mage_auras = &mut map
+            .get_typed_player_mut(mage)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras;
         mage_auras.register_applied_aura_effect_like_cpp(
             AppliedAuraRef::new(3411, warrior, 1, 1),
             aura_types::SPELL_AURA_INTERCEPT_MELEE_RANGED_ATTACKS,
@@ -248,14 +279,19 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
         cr.unit_mut().set_faction(14);
         cr.unit_mut().set_max_health(20);
         cr.unit_mut().set_health(20);
-        cr.unit_mut().set_weapon_damage(WeaponAttackType::BaseAttack, 40.0, 40.0);
-        cr.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        cr.unit_mut()
+            .set_weapon_damage(WeaponAttackType::BaseAttack, 40.0, 40.0);
+        cr.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 0);
         cr.enter_combat(mage);
     }
 
     // Swing 1: Intervene (111) redirects creature swing from mage onto warrior (at -8y) and drops charge.
     let tick1 = run_creature_melee_tick(&canonical, mob, &config);
-    assert_eq!(tick1.canonical_hits, 1, "expected redirected hit to land on warrior: {tick1:?}");
+    assert_eq!(
+        tick1.canonical_hits, 1,
+        "expected redirected hit to land on warrior: {tick1:?}"
+    );
     assert_eq!(tick1.commands.len(), 1);
     assert_eq!(tick1.commands[0].victim_guid, warrior);
     assert!(
@@ -269,7 +305,10 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
-        assert_eq!(map.get_typed_player(mage).unwrap().unit().data().health, 1_000);
+        assert_eq!(
+            map.get_typed_player(mage).unwrap().unit().data().health,
+            1_000
+        );
         assert!(map.get_typed_player(warrior).unwrap().unit().data().health < 1_000);
         assert!(
             !map.get_typed_player(mage)
@@ -283,7 +322,8 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
         // Reset mob swing timer for swing 2.
         let cr = map.get_typed_creature_mut(mob).unwrap();
         cr.ai_ownership_mut().swing_timer_ms = 0;
-        cr.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        cr.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 0);
     }
 
     // Swing 2: Mob now hits mage directly; Thorns (15) reflects 25 Nature damage, killing 20 HP mob
@@ -317,8 +357,16 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
     assert_eq!(decoded_absorbed, 0);
 
     let guard = canonical.lock().unwrap();
-    let mob_after = guard.find_map(0, 0).unwrap().map().get_typed_creature(mob).unwrap();
-    assert!(!mob_after.is_alive(), "Thorns reflection should kill 20 HP mob");
+    let mob_after = guard
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(mob)
+        .unwrap();
+    assert!(
+        !mob_after.is_alive(),
+        "Thorns reflection should kill 20 HP mob"
+    );
     assert_eq!(mob_after.unit().data().health, 0);
 }
 
@@ -332,9 +380,23 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
     let flame_mob = test_creature_guid(232_204);
 
     add_canonical_test_player_on_map(&canonical, rogue, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0);
-    add_canonical_test_creature_on_map(&canonical, flame_mob, 1, Position::new(1.5, 0.0, 0.0, 0.0), 0, 0, 0);
+    add_canonical_test_creature_on_map(
+        &canonical,
+        flame_mob,
+        1,
+        Position::new(1.5, 0.0, 0.0, 0.0),
+        0,
+        0,
+        0,
+    );
     add_canonical_test_player_on_map(&canonical, mage, Position::new(1.5, 0.5, 0.0, 0.0), 0, 0);
-    add_canonical_test_player_on_map(&canonical, warrior, Position::new(-7.0, 0.0, 0.0, 0.0), 0, 0);
+    add_canonical_test_player_on_map(
+        &canonical,
+        warrior,
+        Position::new(-7.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+    );
 
     let mut store = SpellStore::new();
     let flame_shield = creature_ai_test_spell_info_like_cpp(14916, 6, 0);
@@ -364,27 +426,41 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
             pl.unit_mut().set_level(80);
             pl.unit_mut().set_max_health(500);
             pl.unit_mut().set_health(500);
-            pl.unit_mut().set_weapon_damage(WeaponAttackType::BaseAttack, 30.0, 30.0);
+            pl.unit_mut()
+                .set_weapon_damage(WeaponAttackType::BaseAttack, 30.0, 30.0);
         }
-        map.get_typed_player_mut(rogue).unwrap().unit_mut().set_faction(1);
-        map.get_typed_player_mut(mage).unwrap().unit_mut().set_faction(2);
-        map.get_typed_player_mut(warrior).unwrap().unit_mut().set_faction(2);
+        map.get_typed_player_mut(rogue)
+            .unwrap()
+            .unit_mut()
+            .set_faction(1);
+        map.get_typed_player_mut(mage)
+            .unwrap()
+            .unit_mut()
+            .set_faction(2);
+        map.get_typed_player_mut(warrior)
+            .unwrap()
+            .unit_mut()
+            .set_faction(2);
         {
             let r = map.get_typed_player_mut(rogue).unwrap();
             let _ = r.unit_mut().attack_like_cpp(flame_mob, true, true, true);
-            r.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            r.unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
         }
         let mob = map.get_typed_creature_mut(flame_mob).unwrap();
         mob.unit_mut().set_level(80);
         mob.unit_mut().set_faction(14);
         mob.unit_mut().set_max_health(1_000);
         mob.unit_mut().set_health(1_000);
-        mob.unit_mut().subsystems_mut().auras.register_applied_aura_effect_like_cpp(
-            AppliedAuraRef::new(14916, flame_mob, 0, 1),
-            aura_types::SPELL_AURA_DAMAGE_SHIELD,
-            30,
-            0x04,
-        );
+        mob.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(14916, flame_mob, 0, 1),
+                aura_types::SPELL_AURA_DAMAGE_SHIELD,
+                30,
+                0x04,
+            );
     }
 
     let attacker_snap = vec![PlayerMeleeAttackerSnapshotLikeCpp {
@@ -401,7 +477,14 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
     let mut out1 = PlayerMeleeTickOutcomeLikeCpp::default();
     {
         let mut guard = canonical.lock().unwrap();
-        run_player_melee_phase_on_manager_like_cpp(&mut guard, &attacker_snap, 100, &mut phase_state, &config, &mut out1);
+        run_player_melee_phase_on_manager_like_cpp(
+            &mut guard,
+            &attacker_snap,
+            100,
+            &mut phase_state,
+            &config,
+            &mut out1,
+        );
     }
     assert_eq!(out1.creature_hits, 1);
     assert!(
@@ -429,18 +512,29 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
         let r = map.get_typed_player_mut(rogue).unwrap();
-        r.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
-        r.unit_mut().subsystems_mut().auras.register_applied_aura_effect_like_cpp(
-            AppliedAuraRef::new(45438, rogue, 5, 1),
-            aura_types::SPELL_AURA_SCHOOL_IMMUNITY,
-            0,
-            0x04,
-        );
+        r.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        r.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(45438, rogue, 5, 1),
+                aura_types::SPELL_AURA_SCHOOL_IMMUNITY,
+                0,
+                0x04,
+            );
     }
     let mut out2 = PlayerMeleeTickOutcomeLikeCpp::default();
     {
         let mut guard = canonical.lock().unwrap();
-        run_player_melee_phase_on_manager_like_cpp(&mut guard, &attacker_snap, 100, &mut phase_state, &config, &mut out2);
+        run_player_melee_phase_on_manager_like_cpp(
+            &mut guard,
+            &attacker_snap,
+            100,
+            &mut phase_state,
+            &config,
+            &mut out2,
+        );
     }
     assert_eq!(out2.creature_hits, 1);
     assert!(
@@ -451,7 +545,8 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
         "expected SMSG_SPELL_OR_DAMAGE_IMMUNE when attacker is Fire-immune"
     );
     assert!(
-        !out2.plan
+        !out2
+            .plan
             .events
             .iter()
             .any(|ev| opcode_of(&ev.packet_bytes) == ServerOpcodes::SpellDamageShield as u16)
@@ -474,18 +569,29 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
             );
         let r = map.get_typed_player_mut(rogue).unwrap();
         let _ = r.unit_mut().attack_like_cpp(mage, true, true, true);
-        r.unit_mut().set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        r.unit_mut()
+            .set_attack_timer(WeaponAttackType::BaseAttack, 0);
     }
     let mut out3 = PlayerMeleeTickOutcomeLikeCpp::default();
     {
         let mut guard = canonical.lock().unwrap();
-        run_player_melee_phase_on_manager_like_cpp(&mut guard, &attacker_snap, 100, &mut phase_state, &config, &mut out3);
+        run_player_melee_phase_on_manager_like_cpp(
+            &mut guard,
+            &attacker_snap,
+            100,
+            &mut phase_state,
+            &config,
+            &mut out3,
+        );
     }
     assert_eq!(out3.player_hits, 1);
     assert_eq!(out3.commands[0].victim_guid, Some(warrior));
     let guard = canonical.lock().unwrap();
     let map = guard.find_map(0, 0).unwrap().map();
-    assert_eq!(map.get_typed_player(mage).unwrap().unit().data().health, 500);
+    assert_eq!(
+        map.get_typed_player(mage).unwrap().unit().data().health,
+        500
+    );
     assert!(map.get_typed_player(warrior).unwrap().unit().data().health < 500);
 }
 
@@ -497,10 +603,32 @@ fn creature_spell_redirects_to_grounding_totem_respects_no_redirection_and_inter
     let totem = test_creature_guid(232_303);
     let warrior = ObjectGuid::create_player(1, 232_304);
 
-    add_canonical_test_creature_on_map(&canonical, mob, 1, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, 0);
+    add_canonical_test_creature_on_map(
+        &canonical,
+        mob,
+        1,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+        0,
+    );
     add_canonical_test_player_on_map(&canonical, shaman, Position::new(10.0, 0.0, 0.0, 0.0), 0, 0);
-    add_canonical_test_creature_on_map(&canonical, totem, 5925, Position::new(9.0, 1.0, 0.0, 0.0), 0, 0, 0);
-    add_canonical_test_player_on_map(&canonical, warrior, Position::new(8.0, -1.0, 0.0, 0.0), 0, 0);
+    add_canonical_test_creature_on_map(
+        &canonical,
+        totem,
+        5925,
+        Position::new(9.0, 1.0, 0.0, 0.0),
+        0,
+        0,
+        0,
+    );
+    add_canonical_test_player_on_map(
+        &canonical,
+        warrior,
+        Position::new(8.0, -1.0, 0.0, 0.0),
+        0,
+        0,
+    );
 
     let bolt_id = 77_232_i32;
     let mut bolt = creature_ai_test_spell_info_like_cpp(bolt_id, 6, 0);
@@ -553,8 +681,14 @@ fn creature_spell_redirects_to_grounding_totem_respects_no_redirection_and_inter
         cr.set_spell(0, bolt_id as u32);
         cr.unit_mut().set_level(80);
         cr.unit_mut().set_faction(14);
-        cr.unit_mut().subsystems_mut().auras.set_spell_hit_aura_authority_inert_like_cpp(true);
-        cr.unit_mut().subsystems_mut().auras.set_spell_cast_log_aura_authority_inert_like_cpp(true);
+        cr.unit_mut()
+            .subsystems_mut()
+            .auras
+            .set_spell_hit_aura_authority_inert_like_cpp(true);
+        cr.unit_mut()
+            .subsystems_mut()
+            .auras
+            .set_spell_cast_log_aura_authority_inert_like_cpp(true);
         cr.enter_combat(shaman);
     }
 
@@ -564,7 +698,10 @@ fn creature_spell_redirects_to_grounding_totem_respects_no_redirection_and_inter
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
-        assert_eq!(map.get_typed_player(shaman).unwrap().unit().data().health, 500);
+        assert_eq!(
+            map.get_typed_player(shaman).unwrap().unit().data().health,
+            500
+        );
         assert!(map.get_typed_creature(totem).unwrap().unit().data().health < 200);
         // Re-apply Grounding Totem aura and test SPELL_ATTR1_NO_REDIRECTION bypass.
         map.get_typed_player_mut(shaman)
@@ -580,7 +717,12 @@ fn creature_spell_redirects_to_grounding_totem_respects_no_redirection_and_inter
             );
         let mob_mut = map.get_typed_creature_mut(mob).unwrap();
         mob_mut.reset_creature_spell_schedule_like_cpp();
-        mob_mut.unit_mut().subsystems_mut().spells.history.reset_all_cooldowns();
+        mob_mut
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .reset_all_cooldowns();
     }
 
     let mut no_redir_attrs = attrs;
@@ -609,7 +751,12 @@ fn creature_spell_redirects_to_grounding_totem_respects_no_redirection_and_inter
             );
         let mob_mut = map.get_typed_creature_mut(mob).unwrap();
         mob_mut.reset_creature_spell_schedule_like_cpp();
-        mob_mut.unit_mut().subsystems_mut().spells.history.reset_all_cooldowns();
+        mob_mut
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .reset_all_cooldowns();
     }
 
     let config_melee_spell = build_spell_config(bolt, 0x01, 2, attrs);
@@ -633,20 +780,45 @@ fn spell_redirect_engine_and_damage_shield_packet_metadata_parity_like_cpp() {
 
     add_canonical_test_player_on_map(&canonical, caster, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0);
     add_canonical_test_player_on_map(&canonical, shaman, Position::new(10.0, 0.0, 0.0, 0.0), 0, 0);
-    add_canonical_test_player_on_map(&canonical, party_ally, Position::new(11.0, 0.0, 0.0, 0.0), 0, 0);
-    add_canonical_test_creature_on_map(&canonical, totem, 5925, Position::new(9.0, 0.0, 0.0, 0.0), 0, 0, 0);
+    add_canonical_test_player_on_map(
+        &canonical,
+        party_ally,
+        Position::new(11.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+    );
+    add_canonical_test_creature_on_map(
+        &canonical,
+        totem,
+        5925,
+        Position::new(9.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+        0,
+    );
 
     let mut guard = canonical.lock().unwrap();
     let map = guard.find_map_mut(0, 0).unwrap().map_mut();
-    map.get_typed_player_mut(caster).unwrap().unit_mut().set_faction(1);
-    map.get_typed_player_mut(shaman).unwrap().unit_mut().set_faction(2);
-    map.get_typed_player_mut(party_ally).unwrap().unit_mut().set_faction(2);
+    map.get_typed_player_mut(caster)
+        .unwrap()
+        .unit_mut()
+        .set_faction(1);
+    map.get_typed_player_mut(shaman)
+        .unwrap()
+        .unit_mut()
+        .set_faction(2);
+    map.get_typed_player_mut(party_ally)
+        .unwrap()
+        .unit_mut()
+        .set_faction(2);
     {
         let tot = map.get_typed_creature_mut(totem).unwrap();
         tot.unit_mut().set_faction(2);
         tot.unit_mut().set_summoned_by_like_cpp(shaman);
-        tot.unit_mut().subsystems_mut().auras.register_owned_unit_area_aura_like_cpp(
-            OwnedUnitAreaAuraLikeCpp {
+        tot.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_owned_unit_area_aura_like_cpp(OwnedUnitAreaAuraLikeCpp {
                 spell_id: 8178,
                 difficulty_id: 0,
                 caster_guid: totem,
@@ -659,8 +831,7 @@ fn spell_redirect_engine_and_damage_shield_packet_metadata_parity_like_cpp() {
                 death_persistent: false,
                 effects: Vec::new(),
                 applied_targets: vec![(shaman, 1), (party_ally, 1)],
-            },
-        );
+            });
     }
     for g in [shaman, party_ally] {
         map.get_typed_player_mut(g)
@@ -690,7 +861,11 @@ fn spell_redirect_engine_and_damage_shield_packet_metadata_parity_like_cpp() {
     assert_eq!(outcome.kind, SpellRedirectKindLikeCpp::MagicSpellMagnet);
     assert_eq!(outcome.redirected_target_guid, totem);
     assert!(outcome.aura_removed);
-    assert_eq!(outcome.aura_updates.len(), 2, "must strip Grounding Totem aura from both shaman and party ally");
+    assert_eq!(
+        outcome.aura_updates.len(),
+        2,
+        "must strip Grounding Totem aura from both shaman and party ally"
+    );
 
     assert_eq!(SpellDamageShield::OPCODE, ServerOpcodes::SpellDamageShield);
 }

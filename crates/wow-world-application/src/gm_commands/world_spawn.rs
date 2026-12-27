@@ -126,7 +126,10 @@ pub(super) fn handle_npc_add<H: SessionHubHostLikeCpp>(
     let Ok(record) = MapObjectRecord::new_creature(creature) else {
         return format!("Failed to construct creature record for {entry}.");
     };
-    if let Err(err) = managed.map_mut().add_map_object_record_to_map_like_cpp(record) {
+    if let Err(err) = managed
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(record)
+    {
         return format!("Failed to spawn creature {entry}: {err:?}");
     }
     let kind_label = if temporary { "temporary " } else { "" };
@@ -173,10 +176,20 @@ pub(super) fn handle_npc_delete<H: SessionHubHostLikeCpp>(host: &H, args: &str) 
     let Some(target_guid) = target_guid else {
         return "You must select a creature or specify its GUID counter.".to_string();
     };
-    if managed.map_mut().remove_from_map_like_cpp(target_guid, true).is_ok() {
-        format!("Creature (GUID: {}) deleted from map.", target_guid.counter())
+    if managed
+        .map_mut()
+        .remove_from_map_like_cpp(target_guid, true)
+        .is_ok()
+    {
+        format!(
+            "Creature (GUID: {}) deleted from map.",
+            target_guid.counter()
+        )
     } else {
-        format!("Creature (GUID: {}) not found on current map.", target_guid.counter())
+        format!(
+            "Creature (GUID: {}) not found on current map.",
+            target_guid.counter()
+        )
     }
 }
 
@@ -252,7 +265,10 @@ pub(super) fn handle_gobject_add<H: SessionHubHostLikeCpp>(
         return "Player location unavailable.".to_string();
     };
     let locale = host.core().session_locale_name_like_cpp();
-    let query_tpl = catalogs.object_mgr.gameobject.resolve_like_cpp(entry, locale);
+    let query_tpl = catalogs
+        .object_mgr
+        .gameobject
+        .resolve_like_cpp(entry, locale);
     let name = query_tpl
         .as_ref()
         .map(|t| t.name.clone())
@@ -282,7 +298,12 @@ pub(super) fn handle_gobject_add<H: SessionHubHostLikeCpp>(
         map_id,
         instance_id,
         position: pos,
-        rotation: [0.0, 0.0, (pos.orientation * 0.5).sin(), (pos.orientation * 0.5).cos()],
+        rotation: [
+            0.0,
+            0.0,
+            (pos.orientation * 0.5).sin(),
+            (pos.orientation * 0.5).cos(),
+        ],
         anim_progress: 255,
         go_state: GoState::Ready,
         art_kit: 0,
@@ -389,10 +410,17 @@ pub(super) fn handle_gobject_delete<H: SessionHubHostLikeCpp>(host: &H, args: &s
     let Some((guid, _)) = find_target_gameobject(managed.map(), pos, filter) else {
         return "No matching GameObject found on current map.".to_string();
     };
-    if managed.map_mut().remove_from_map_like_cpp(guid, true).is_ok() {
+    if managed
+        .map_mut()
+        .remove_from_map_like_cpp(guid, true)
+        .is_ok()
+    {
         format!("GameObject (GUID: {}) deleted from map.", guid.counter())
     } else {
-        format!("GameObject (GUID: {}) could not be removed.", guid.counter())
+        format!(
+            "GameObject (GUID: {}) could not be removed.",
+            guid.counter()
+        )
     }
 }
 
@@ -510,6 +538,9 @@ pub(super) fn handle_gobject_activate<H: SessionHubHostLikeCpp>(host: &H, args: 
     if activated {
         format!("Activated GameObject (GUID: {}).", guid.counter())
     } else {
-        format!("GameObject (GUID: {}) could not be activated.", guid.counter())
+        format!(
+            "GameObject (GUID: {}) could not be activated.",
+            guid.counter()
+        )
     }
 }

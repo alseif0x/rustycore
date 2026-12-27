@@ -48,8 +48,8 @@ use wow_world_core::session::directory::{
 };
 use wow_world_core::session::mailbox::{DurableCreatureRuntimeCommandsLikeCpp, SessionCommand};
 use wow_world_instances::{
-    ArenaTeamBracketLikeCpp, ArenaTeamEntryLikeCpp, ArenaTeamMemberLikeCpp,
-    ArenaTeamRecordLikeCpp, ArenaTeamRegistryLikeCpp,
+    ArenaTeamBracketLikeCpp, ArenaTeamEntryLikeCpp, ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp,
+    ArenaTeamRegistryLikeCpp,
 };
 use wow_world_test_support::map_objects::shared_map_manager;
 
@@ -57,7 +57,12 @@ use wow_world_test_support::map_objects::shared_map_manager;
 struct RecordingResetPort {
     random_bg_resets: AtomicUsize,
     currency_resets: AtomicUsize,
-    saved_arena_teams: Mutex<Vec<(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)>>,
+    saved_arena_teams: Mutex<
+        Vec<(
+            ArenaTeamPersistRowLikeCpp,
+            Vec<ArenaTeamMemberPersistRowLikeCpp>,
+        )>,
+    >,
 }
 
 impl PeriodicQuestResetPersistencePortLikeCpp for RecordingResetPort {
@@ -138,10 +143,13 @@ impl AccountModerationPersistencePortLikeCpp for RecordingModerationPort {
         muted_by: String,
         reason: String,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
-        self.mutes
-            .lock()
-            .unwrap()
-            .push((account_id, mute_time, duration_minutes, muted_by, reason));
+        self.mutes.lock().unwrap().push((
+            account_id,
+            mute_time,
+            duration_minutes,
+            muted_by,
+            reason,
+        ));
         Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
     }
 
@@ -209,14 +217,19 @@ fn spawn_player(
         u.set_health(5_000);
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(1519);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(1519);
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
         if g.find_map(0, 0).is_none() {
             g.create_world_map(0, 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -333,7 +346,8 @@ async fn run_gm_cmd(
     (entry.handler)(session, catalogs, chat_say_packet(cmd_text)).await;
     let mut lines = Vec::new();
     while let Ok(bytes) = rx_inst.try_recv() {
-        if bytes.len() >= 2 && u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::Chat as u16
+        if bytes.len() >= 2
+            && u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::Chat as u16
         {
             if let Ok(text) = String::from_utf8(bytes[2..].to_vec()) {
                 lines.push(text);
@@ -341,7 +355,13 @@ async fn run_gm_cmd(
                 // Extract printable ASCII suffix from ChatPkt wire bytes.
                 let s: String = bytes[2..]
                     .iter()
-                    .map(|&b| if b.is_ascii_graphic() || b == b' ' { b as char } else { '\n' })
+                    .map(|&b| {
+                        if b.is_ascii_graphic() || b == b' ' {
+                            b as char
+                        } else {
+                            '\n'
+                        }
+                    })
                     .collect();
                 lines.push(s);
             }
@@ -436,7 +456,12 @@ async fn weekly_currency_arena_and_daily_random_bg_resets_deliver_realm_packets_
     assert_eq!(reset_port.random_bg_resets.load(Ordering::SeqCst), 1);
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(guid).unwrap();
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(guid)
+            .unwrap();
         assert!(!p.gameplay_state().is_random_bg_winner_like_cpp);
     }
 
@@ -486,7 +511,12 @@ async fn weekly_currency_arena_and_daily_random_bg_resets_deliver_realm_packets_
     // Confirm canonical currency & arena weekly stats are zeroed while season/total stats survive.
     {
         let guard = canonical.lock().unwrap();
-        let p = guard.find_map(0, 0).unwrap().map().get_typed_player(guid).unwrap();
+        let p = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(guid)
+            .unwrap();
         let cur = p.gameplay_state().currencies.get(&390).unwrap();
         assert_eq!(cur.weekly_quantity, 0);
         assert_eq!(cur.quantity, 1000);
@@ -503,7 +533,8 @@ async fn weekly_currency_arena_and_daily_random_bg_resets_deliver_realm_packets_
 }
 
 #[tokio::test]
-async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_send_guild_and_instance() {
+async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_send_guild_and_instance()
+ {
     let mod_port = Arc::new(RecordingModerationPort::default());
     install_global_account_moderation_port_like_cpp(Some(
         Arc::clone(&mod_port) as Arc<dyn AccountModerationPersistencePortLikeCpp>
@@ -763,7 +794,10 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     ));
 
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".unban character TargetOne").await;
-    assert!(out.contains("Unbanned account 924101"), "unban reply: {out}");
+    assert!(
+        out.contains("Unbanned account 924101"),
+        "unban reply: {out}"
+    );
     assert_eq!(mod_port.unbans.lock().unwrap().len(), 1);
 
     // 3. World spawning: .npc add / near / delete & .gobject add / near / target / activate / delete.
@@ -773,7 +807,10 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     assert!(out.contains("Entry=1234"), "npc near reply: {out}");
     let spawned_npc_guid = {
         let g = canonical.lock().unwrap();
-        g.find_map(0, 0).unwrap().map().admitted_creature_guids_like_cpp()[0]
+        g.find_map(0, 0)
+            .unwrap()
+            .map()
+            .admitted_creature_guids_like_cpp()[0]
     };
     let out = run_gm_cmd(
         &mut gm,
@@ -791,29 +828,71 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject target 5555").await;
     assert!(out.contains("Iron Gate"), "gobject target reply: {out}");
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject activate 5555").await;
-    assert!(out.contains("Activated GameObject"), "gobject activate reply: {out}");
+    assert!(
+        out.contains("Activated GameObject"),
+        "gobject activate reply: {out}"
+    );
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject delete 5555").await;
-    assert!(out.contains("deleted from map"), "gobject delete reply: {out}");
+    assert!(
+        out.contains("deleted from map"),
+        "gobject delete reply: {out}"
+    );
 
     // 4. Lookups: creature, item, object, quest, spell, tele.
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup creature stormwind").await.contains("1234"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup item hearth").await.contains("6948"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup object gate").await.contains("5555"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup quest defend").await.contains("9001"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup spell fire").await.contains("133"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup tele stormwind").await.contains("77"));
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup creature stormwind")
+            .await
+            .contains("1234")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup item hearth")
+            .await
+            .contains("6948")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup object gate")
+            .await
+            .contains("5555")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup quest defend")
+            .await
+            .contains("9001")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup spell fire")
+            .await
+            .contains("133")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup tele stormwind")
+            .await
+            .contains("77")
+    );
 
     // 5. Send message, mail, money, items.
     while victim_inst.try_recv().is_ok() {}
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".send message TargetOne Warning!").await;
-    assert!(out.contains("Message sent to TargetOne"), "send message reply: {out}");
+    let out = run_gm_cmd(
+        &mut gm,
+        &catalogs,
+        &gm_inst,
+        ".send message TargetOne Warning!",
+    )
+    .await;
+    assert!(
+        out.contains("Message sent to TargetOne"),
+        "send message reply: {out}"
+    );
     let mut saw_notification = false;
     while let Ok(bytes) = victim_inst.try_recv() {
         if u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::PrintNotification as u16 {
             saw_notification = true;
         }
     }
-    assert!(saw_notification, "TargetOne should receive SMSG_PRINT_NOTIFICATION");
+    assert!(
+        saw_notification,
+        "TargetOne should receive SMSG_PRINT_NOTIFICATION"
+    );
 
     let out = run_gm_cmd(
         &mut gm,
@@ -830,10 +909,18 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         ".send items TargetOne \"Gear\" \"Attached\" 6948:2",
     )
     .await;
-    assert!(out.contains("online_delivered=true"), "send items reply: {out}");
+    assert!(
+        out.contains("online_delivered=true"),
+        "send items reply: {out}"
+    );
     {
         let g = canonical.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(victim_guid).unwrap();
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(victim_guid)
+            .unwrap();
         // Player::AddMail prepends newest mail at index 0.
         assert_eq!(p.mails_like_cpp().len(), 2);
         assert_eq!(p.mails_like_cpp()[0].items[0].item_entry, 6948);
@@ -841,19 +928,61 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     }
 
     // 6. Guild admin: create, invite, rank, rename, uninvite, delete.
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild create TargetOne \"Order\"").await.contains("created"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild invite AllyTwo \"Order\"").await.contains("Added AllyTwo"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild rank AllyTwo 1").await.contains("rank order to 1"));
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild rename \"Order\" \"Vanguard\"").await.contains("Vanguard"));
+    assert!(
+        run_gm_cmd(
+            &mut gm,
+            &catalogs,
+            &gm_inst,
+            ".guild create TargetOne \"Order\""
+        )
+        .await
+        .contains("created")
+    );
+    assert!(
+        run_gm_cmd(
+            &mut gm,
+            &catalogs,
+            &gm_inst,
+            ".guild invite AllyTwo \"Order\""
+        )
+        .await
+        .contains("Added AllyTwo")
+    );
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild rank AllyTwo 1")
+            .await
+            .contains("rank order to 1")
+    );
+    assert!(
+        run_gm_cmd(
+            &mut gm,
+            &catalogs,
+            &gm_inst,
+            ".guild rename \"Order\" \"Vanguard\""
+        )
+        .await
+        .contains("Vanguard")
+    );
     assert!(guilds.guild_id_by_name_like_cpp("Vanguard").is_some());
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild uninvite AllyTwo").await.contains("Removed AllyTwo"));
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild uninvite AllyTwo")
+            .await
+            .contains("Removed AllyTwo")
+    );
     assert!(guilds.guild_id_for_player(&ally_guid).is_none());
-    assert!(run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild delete \"Vanguard\"").await.contains("disbanded"));
+    assert!(
+        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild delete \"Vanguard\"")
+            .await
+            .contains("disbanded")
+    );
     assert!(guilds.guild_id_for_player(&victim_guid).is_none());
 
     // 7. Instance admin: stats, listbinds, unbind.
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".instance stats").await;
-    assert!(out.contains("total active maps:"), "instance stats reply: {out}");
+    assert!(
+        out.contains("total active maps:"),
+        "instance stats reply: {out}"
+    );
     {
         let mut lm = lock_mgr.write().unwrap();
         let now = wow_world_core::session::connection_identity::unix_now().max(0) as u64;

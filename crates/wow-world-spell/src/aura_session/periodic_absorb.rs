@@ -50,12 +50,18 @@ pub(super) fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp
             .spell_script_names_store_like_cpp()
             .cloned();
         let (absorb, script_actions) = if let Some(store) = script_store.as_deref() {
-            let owner_snap = crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
-                host.core(),
-                target_guid,
-            );
+            let owner_snap =
+                crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
+                    host.core(),
+                    target_guid,
+                );
             crate::melee_rules::represented_melee_absorb_with_scripts_like_cpp(
-                &shields, raw_damage, 0.0, Some(store), &owner_snap, None,
+                &shields,
+                raw_damage,
+                0.0,
+                Some(store),
+                &owner_snap,
+                None,
             )
         } else {
             (
@@ -106,12 +112,18 @@ pub(super) fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp
             .spell_script_names_store_like_cpp()
             .cloned();
         let (absorb, script_actions) = if let Some(store) = script_store.as_deref() {
-            let owner_snap = crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
-                host.core(),
-                target_guid,
-            );
+            let owner_snap =
+                crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
+                    host.core(),
+                    target_guid,
+                );
             crate::melee_rules::represented_melee_absorb_with_scripts_like_cpp(
-                &shields, raw_damage, 0.0, Some(store), &owner_snap, None,
+                &shields,
+                raw_damage,
+                0.0,
+                Some(store),
+                &owner_snap,
+                None,
             )
         } else {
             (

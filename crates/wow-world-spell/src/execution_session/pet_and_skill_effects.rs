@@ -51,10 +51,7 @@ pub(super) const fn is_pet_or_skill_effect_like_cpp(effect: u32) -> bool {
 /// C++ `Spell::EffectFeedPet` food level-difference happiness/heal percentage
 /// (`SpellEffects.cpp:3506-3514`). Returns `None` if food is >= 30 levels below pet.
 #[must_use]
-pub const fn feed_pet_benefit_pct_like_cpp(
-    pet_level: i32,
-    food_item_level: i32,
-) -> Option<i32> {
+pub const fn feed_pet_benefit_pct_like_cpp(pet_level: i32, food_item_level: i32) -> Option<i32> {
     let level_diff = pet_level - food_item_level;
     if level_diff >= 30 {
         None
@@ -311,12 +308,14 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
             if caster_guid != player_guid || !target_guid.is_creature() {
                 return;
             }
-            let skin_outcome = host.core_mut().mutate_world_creature(target_guid, |creature| {
-                let level = creature.unit().data().level;
-                let entry = creature.unit().world().object().entry();
-                let skinned = skin_creature_entity_like_cpp(creature);
-                (skinned, entry, level)
-            });
+            let skin_outcome = host
+                .core_mut()
+                .mutate_world_creature(target_guid, |creature| {
+                    let level = creature.unit().data().level;
+                    let entry = creature.unit().world().object().entry();
+                    let skinned = skin_creature_entity_like_cpp(creature);
+                    (skinned, entry, level)
+                });
             if let Some((true, creature_entry, creature_level)) = skin_outcome {
                 let is_elite = host
                     .hub_ref()

@@ -147,18 +147,22 @@ fn apply_spell_initial_threat_with_attributes<H: SpellEffectHostLikeCpp>(
             )
             .is_none()
             {
-                let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
-                    creature
-                        .unit_mut()
-                        .subsystems_mut()
-                        .combat
-                        .add_threat(caster_guid, base_amount);
-                });
+                let _ = host
+                    .core_mut()
+                    .mutate_world_creature(target_guid, |creature| {
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .combat
+                            .add_threat(caster_guid, base_amount);
+                    });
             }
             if newly_engaged {
-                let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
-                    creature.enter_combat(caster_guid);
-                });
+                let _ = host
+                    .core_mut()
+                    .mutate_world_creature(target_guid, |creature| {
+                        creature.enter_combat(caster_guid);
+                    });
                 host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);
             }
         }
@@ -247,13 +251,15 @@ fn apply_spell_initial_threat_with_attributes<H: SpellEffectHostLikeCpp>(
             )
             .is_none()
         {
-            let _ = host.core_mut().mutate_world_creature(owner_guid, |creature| {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .combat
-                    .add_threat(caster_guid, amount);
-            });
+            let _ = host
+                .core_mut()
+                .mutate_world_creature(owner_guid, |creature| {
+                    creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .combat
+                        .add_threat(caster_guid, amount);
+                });
         }
     }
 }

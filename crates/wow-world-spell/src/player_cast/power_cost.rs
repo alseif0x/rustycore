@@ -65,16 +65,26 @@ fn aura_effect_affects_spell_like_cpp(
 ) -> bool {
     let aura_family = class_options
         .and_then(|co| {
-            wow_data::spell::resolve_spell_family(co, aura_spell_id, aura_difficulty_id, difficulties)
-                .ok()
+            wow_data::spell::resolve_spell_family(
+                co,
+                aura_spell_id,
+                aura_difficulty_id,
+                difficulties,
+            )
+            .ok()
         })
         .map_or(0, |(fam, _)| fam);
     if aura_family == 0 {
         return true;
     }
     let Some((target_family, target_flags)) = class_options.and_then(|co| {
-        wow_data::spell::resolve_spell_family(co, target_spell_id, target_difficulty_id, difficulties)
-            .ok()
+        wow_data::spell::resolve_spell_family(
+            co,
+            target_spell_id,
+            target_difficulty_id,
+            difficulties,
+        )
+        .ok()
     }) else {
         return false;
     };
@@ -191,8 +201,12 @@ fn collect_player_school_power_cost_auras_like_cpp(
     flat.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
     pct.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
     (
-        flat.into_iter().map(|(_, _, mask, amt)| (mask, amt)).collect(),
-        pct.into_iter().map(|(_, _, mask, amt)| (mask, amt)).collect(),
+        flat.into_iter()
+            .map(|(_, _, mask, amt)| (mask, amt))
+            .collect(),
+        pct.into_iter()
+            .map(|(_, _, mask, amt)| (mask, amt))
+            .collect(),
     )
 }
 
@@ -314,9 +328,12 @@ fn player_power_cost_spell_mod_values_like_cpp(
     let Some(co) = class_options else {
         return (0, 1.0);
     };
-    let Ok((target_family, target_flags)) =
-        wow_data::spell::resolve_spell_family(co, target_spell_id, target_difficulty_id, difficulties)
-    else {
+    let Ok((target_family, target_flags)) = wow_data::spell::resolve_spell_family(
+        co,
+        target_spell_id,
+        target_difficulty_id,
+        difficulties,
+    ) else {
         return (0, 1.0);
     };
     if target_flags == [0; 4] {
@@ -331,9 +348,12 @@ fn player_power_cost_spell_mod_values_like_cpp(
     let mut seen_pct = HashSet::<(u8, u32)>::new();
 
     for (&slot, aura) in auras.runtime_applications_like_cpp() {
-        let Ok((aura_family, _)) =
-            wow_data::spell::resolve_spell_family(co, aura.spell_id, aura.difficulty_id, difficulties)
-        else {
+        let Ok((aura_family, _)) = wow_data::spell::resolve_spell_family(
+            co,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
             continue;
         };
         if aura_family != target_family {
@@ -535,7 +555,8 @@ fn calc_single_player_power_cost_like_cpp(
         if power.power_cost_pct != 0.0 {
             if power.power_type == PowerType::Health as i8 {
                 let max_hp = player.unit().data().max_health.min(i32::MAX as u64) as i32;
-                base = base.saturating_add(calculate_pct_i32_like_cpp(max_hp, power.power_cost_pct));
+                base =
+                    base.saturating_add(calculate_pct_i32_like_cpp(max_hp, power.power_cost_pct));
             } else if power.power_type == PowerType::Mana as i8 {
                 let create_mana = player.unit().get_create_mana_like_cpp().max(0);
                 base = base.saturating_add(calculate_pct_i32_like_cpp(

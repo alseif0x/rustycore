@@ -161,14 +161,12 @@ async fn seed_world_rows(pool: &MySqlPool) -> Result<()> {
         .bind(count)
         .execute(pool)
         .await?;
-        sqlx::query(
-            "INSERT INTO character_inventory (guid, bag, slot, item) VALUES (?, 0, ?, ?)",
-        )
-        .bind(owner)
-        .bind(slot)
-        .bind(item_guid)
-        .execute(pool)
-        .await?;
+        sqlx::query("INSERT INTO character_inventory (guid, bag, slot, item) VALUES (?, 0, ?, ?)")
+            .bind(owner)
+            .bind(slot)
+            .bind(item_guid)
+            .execute(pool)
+            .await?;
     }
     Ok(())
 }
@@ -342,12 +340,32 @@ async fn write_epoch(
     );
 
     // --- 3. Mail expiry sweeper (ObjectMgr::ReturnOrDeleteOldMails) ---
-    let exp_ret_id = mail_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
-    let exp_skip_id = mail_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
-    let exp_ah_id = mail_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
-    let exp_empty_id = mail_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let exp_ret_id = mail_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
+    let exp_skip_id = mail_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
+    let exp_ah_id = mail_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
+    let exp_empty_id = mail_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     for (id, mtype, sender, receiver, item_guid, body, has_items) in [
-        (exp_ret_id, 0u8, 101u64, 103u64, Some(9003u64), "old player", true),
+        (
+            exp_ret_id,
+            0u8,
+            101u64,
+            103u64,
+            Some(9003u64),
+            "old player",
+            true,
+        ),
         (exp_skip_id, 0, 101, 102, Some(9004), "old online", true),
         (exp_ah_id, 2, 2, 102, Some(9005), "old ah", true),
         (exp_empty_id, 0, 101, 103, None, "", false),
@@ -471,8 +489,14 @@ async fn write_epoch(
             .await
             == AuctionPersistenceOutcomeLikeCpp::Committed
     );
-    let won_b_mail = auction_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
-    let sold_b_mail = auction_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let won_b_mail = auction_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
+    let sold_b_mail = auction_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     ensure!(
         auction_port
             .persist_auction_buyout_like_cpp(AuctionBuyoutPersistenceRequestLikeCpp {
@@ -540,7 +564,10 @@ async fn write_epoch(
             .await
             == AuctionPersistenceOutcomeLikeCpp::Committed
     );
-    let cancel_mail = auction_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let cancel_mail = auction_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     ensure!(
         auction_port
             .persist_auction_cancel_like_cpp(AuctionCancelPersistenceRequestLikeCpp {
@@ -583,7 +610,11 @@ async fn restart_verify_epoch(
         .load_auctions_like_cpp()
         .await
         .map_err(anyhow::Error::msg)?;
-    ensure!(loaded.len() == 1, "expected 1 surviving auction, got {}", loaded.len());
+    ensure!(
+        loaded.len() == 1,
+        "expected 1 surviving auction, got {}",
+        loaded.len()
+    );
     let a = &loaded[0];
     ensure!(
         a.auction_house_id == 2
@@ -598,9 +629,15 @@ async fn restart_verify_epoch(
     );
 
     // 2. Fresh-process ID allocators seed strictly above persisted maxima
-    let next_ah_id = auction_port.next_auction_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let next_ah_id = auction_port
+        .next_auction_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     ensure!(next_ah_id > a.id);
-    let next_mail_id = mail_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let next_mail_id = mail_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     ensure!(next_mail_id > 10);
 
     // 3. Verify mail durability & expiry side effects across restart
@@ -618,19 +655,24 @@ async fn restart_verify_epoch(
 
     // Returned expired player mails transferred items 9003 and 9004 back to sender 101
     for returned_item in [9003u64, 9004u64] {
-        let owner: u64 =
-            sqlx::query_scalar("SELECT owner_guid FROM item_instance WHERE guid = ?")
-                .bind(returned_item)
-                .fetch_one(db.pool())
-                .await?;
-        ensure!(owner == 101, "expired item {returned_item} should return to sender 101");
+        let owner: u64 = sqlx::query_scalar("SELECT owner_guid FROM item_instance WHERE guid = ?")
+            .bind(returned_item)
+            .fetch_one(db.pool())
+            .await?;
+        ensure!(
+            owner == 101,
+            "expired item {returned_item} should return to sender 101"
+        );
     }
     // Expired auction mail item 9005 was deleted from item_instance & mail_items
     let item_9005_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM item_instance WHERE guid = 9005")
             .fetch_one(db.pool())
             .await?;
-    ensure!(item_9005_count == 0, "expired auction item 9005 must be deleted");
+    ensure!(
+        item_9005_count == 0,
+        "expired auction item 9005 must be deleted"
+    );
 
     // Buyout item 9102 is owned by buyer 103 in mail_items
     let item_9102_mail_receiver: u64 =
@@ -647,8 +689,14 @@ async fn restart_verify_epoch(
     ensure!(item_9103_mail_receiver == 101);
 
     // 4. Expire surviving Auction A after restart and confirm tables drain to 0
-    let exp_won = auction_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
-    let exp_sold = auction_port.next_mail_id_like_cpp().await.map_err(anyhow::Error::msg)?;
+    let exp_won = auction_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
+    let exp_sold = auction_port
+        .next_mail_id_like_cpp()
+        .await
+        .map_err(anyhow::Error::msg)?;
     ensure!(
         auction_port
             .persist_auction_expire_like_cpp(AuctionExpirePersistenceRequestLikeCpp {
@@ -728,7 +776,9 @@ async fn mail_and_auction_lifecycle_survives_process_restart() -> Result<()> {
             false,
         );
         let db = Arc::new(CharacterDatabase::open(&url).await?);
-        let mail_port = Arc::new(MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&db)));
+        let mail_port = Arc::new(MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db,
+        )));
         let auction_port = Arc::new(
             MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(
                 Arc::clone(&db),

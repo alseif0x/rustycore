@@ -59,7 +59,8 @@ pub fn represented_spell_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some(school_mask) = represented_spell_school_mask_like_cpp(host, spell_id) else {
         return base_damage;
     };
-    let Some(mut benefit) = represented_spell_base_damage_bonus_done_like_cpp(host, school_mask) else {
+    let Some(mut benefit) = represented_spell_base_damage_bonus_done_like_cpp(host, school_mask)
+    else {
         return base_damage;
     };
     // C++ `Unit::SpellDamageBonusDone` (`Unit.cpp:6625`):
@@ -125,7 +126,11 @@ fn represented_target_aura_modifier_like_cpp<H: SpellEffectHostLikeCpp>(
     required_school_mask: Option<u32>,
 ) -> i32 {
     let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
-    let difficulties = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    let difficulties = host
+        .hub_ref()
+        .catalogs
+        .difficulty_store()
+        .map(AsRef::as_ref);
     if Some(target_guid) == host.player_guid() {
         return host
             .core()
@@ -170,24 +175,20 @@ fn represented_spell_bonus_coefficient_from_ap_like_cpp<H: SpellEffectHostLikeCp
     if !(coefficient_from_ap > 0.0) {
         return 0;
     }
-    let is_ranged = host
-        .hub_ref()
-        .catalogs
-        .spell_store()
-        .and_then(|store| {
-            store.spell_dmg_class_for_difficulty_like_cpp(
-                spell_id,
-                host.core().current_map_difficulty_id_like_cpp(),
-                host.hub_ref()
-                    .catalogs
-                    .difficulty_store()
-                    .map(AsRef::as_ref),
-            )
-        })
-        == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+    let is_ranged = host.hub_ref().catalogs.spell_store().and_then(|store| {
+        store.spell_dmg_class_for_difficulty_like_cpp(
+            spell_id,
+            host.core().current_map_difficulty_id_like_cpp(),
+            host.hub_ref()
+                .catalogs
+                .difficulty_store()
+                .map(AsRef::as_ref),
+        )
+    }) == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
     let Some(attack_power) = (if is_ranged {
-        host.core()
-            .canonical_player_snapshot_like_cpp(|player| player.total_ranged_attack_power_like_cpp())
+        host.core().canonical_player_snapshot_like_cpp(|player| {
+            player.total_ranged_attack_power_like_cpp()
+        })
     } else {
         host.core().canonical_player_total_attack_power_like_cpp()
     }) else {
@@ -620,39 +621,38 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     // family/flag gate and the `SPELLFAMILY_POTION` early-out are not
     // represented, so both terms apply to any represented heal the aura
     // owner casts.
-    let done_total_mod =
-        if represented_healing_pct_done_gated_like_cpp(host, spell_id) {
-            1.0
-        } else {
-            let mut modifier = snapshot.mod_healing_done_percent;
-            let aura_state_mask = represented_target_aura_state_mask_like_cpp(host, target_guid);
-            if aura_state_mask != 0 {
-                for (misc_value, amount) in host
-                    .hub_ref()
-                    .resolved_aura_effects_by_spell_aura_type_like_cpp(
-                        wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE,
-                    )
-                    .unwrap_or_default()
-                {
-                    if represented_aura_state_bit_like_cpp(misc_value)
-                        .is_some_and(|bit| aura_state_mask & bit != 0)
-                    {
-                        modifier *= 1.0 + amount as f32 / 100.0;
-                    }
-                }
-            }
-            let amounts =
-                damage::player_healing_done_pct_vs_target_health_amounts_like_cpp(host, spell_id);
-            if !amounts.is_empty()
-                && let Some(health_pct) = represented_target_health_pct_like_cpp(host, target_guid)
+    let done_total_mod = if represented_healing_pct_done_gated_like_cpp(host, spell_id) {
+        1.0
+    } else {
+        let mut modifier = snapshot.mod_healing_done_percent;
+        let aura_state_mask = represented_target_aura_state_mask_like_cpp(host, target_guid);
+        if aura_state_mask != 0 {
+            for (misc_value, amount) in host
+                .hub_ref()
+                .resolved_aura_effects_by_spell_aura_type_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE,
+                )
+                .unwrap_or_default()
             {
-                let health_pct_diff = (100.0 - health_pct).max(0.0);
-                for amount in amounts {
-                    modifier *= 1.0 + (amount as f32 * health_pct_diff / 100.0) / 100.0;
+                if represented_aura_state_bit_like_cpp(misc_value)
+                    .is_some_and(|bit| aura_state_mask & bit != 0)
+                {
+                    modifier *= 1.0 + amount as f32 / 100.0;
                 }
             }
-            modifier
-        };
+        }
+        let amounts =
+            damage::player_healing_done_pct_vs_target_health_amounts_like_cpp(host, spell_id);
+        if !amounts.is_empty()
+            && let Some(health_pct) = represented_target_health_pct_like_cpp(host, target_guid)
+        {
+            let health_pct_diff = (100.0 - health_pct).max(0.0);
+            for amount in amounts {
+                modifier *= 1.0 + (amount as f32 * health_pct_diff / 100.0) / 100.0;
+            }
+        }
+        modifier
+    };
     let heal = damage::apply_player_spell_mod_like_cpp(
         host,
         spell_id,
@@ -760,22 +760,28 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
         .spell_catalogs
         .spell_class_options_store()
         .map(AsRef::as_ref);
-    let is_nourish = spell_id.is_some_and(|sid| is_druid_nourish_spell_like_cpp(sid, class_options));
+    let is_nourish =
+        spell_id.is_some_and(|sid| is_druid_nourish_spell_like_cpp(sid, class_options));
 
     if Some(target_guid) != host.player_guid() {
         if target_guid.is_creature()
-            && let Some(mut mult) = host
-                .core()
-                .with_represented_creature_like_cpp(target_guid, |creature| {
-                    let auras = &creature.unit().subsystems().auras;
-                    let mut m = auras.healing_taken_multiplier_for_type_like_cpp(false, caster_guid);
-                    if is_nourish
-                        && unit_has_druid_nourish_hot_like_cpp(auras, spell_store, class_options)
-                    {
-                        m *= 1.2_f32;
-                    }
-                    m
-                })
+            && let Some(mut mult) =
+                host.core()
+                    .with_represented_creature_like_cpp(target_guid, |creature| {
+                        let auras = &creature.unit().subsystems().auras;
+                        let mut m =
+                            auras.healing_taken_multiplier_for_type_like_cpp(false, caster_guid);
+                        if is_nourish
+                            && unit_has_druid_nourish_hot_like_cpp(
+                                auras,
+                                spell_store,
+                                class_options,
+                            )
+                        {
+                            m *= 1.2_f32;
+                        }
+                        m
+                    })
             && (mult - 1.0).abs() > 1e-5
         {
             mult = mult.max(0.0);
@@ -784,12 +790,11 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
         }
         return heal_amount;
     }
-    let mut taken_total_mod =
-        crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
-            host.hub_ref(),
-            false,
-            caster_guid,
-        );
+    let mut taken_total_mod = crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
+        host.hub_ref(),
+        false,
+        caster_guid,
+    );
     if is_nourish
         && host
             .core()

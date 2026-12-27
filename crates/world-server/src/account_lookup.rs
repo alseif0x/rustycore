@@ -119,7 +119,10 @@ impl AccountLookup for DbAccountLookup {
                     security,
                     &account_permissions,
                 );
-            let can_join_dungeon_finder = wow_world_core::session::effective_join_dungeon_finder_permission_like_cpp(&account_permissions);
+            let can_join_dungeon_finder =
+                wow_world_core::session::effective_join_dungeon_finder_permission_like_cpp(
+                    &account_permissions,
+                );
 
             let mut achievement_permission = self
                 .login_db
@@ -137,7 +140,9 @@ impl AccountLookup for DbAccountLookup {
                 }
             };
             if mutetime >= 0 {
-                wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(account_id, mutetime);
+                wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(
+                    account_id, mutetime,
+                );
             }
             Some(AccountInfo {
                 id: account_id,
@@ -172,8 +177,16 @@ impl AccountLookup for DbAccountLookup {
         activated_mute_time: i64,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(async move {
-            wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(account_id, activated_mute_time);
-            wow_database::persist_activated_mute_time_best_effort_like_cpp(&self.login_db, account_id, activated_mute_time).await;
+            wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(
+                account_id,
+                activated_mute_time,
+            );
+            wow_database::persist_activated_mute_time_best_effort_like_cpp(
+                &self.login_db,
+                account_id,
+                activated_mute_time,
+            )
+            .await;
         })
     }
 }

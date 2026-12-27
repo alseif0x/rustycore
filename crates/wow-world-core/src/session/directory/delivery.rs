@@ -128,7 +128,8 @@ impl PlayerRegistry {
     /// Install a weak handle to this live `PlayerRegistry` as the process-wide game-event sink.
     pub fn install_as_global_live_game_event_registry_like_cpp(self: &Arc<Self>) {
         let sink: Arc<dyn crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp> =
-            Arc::clone(self) as Arc<dyn crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp>;
+            Arc::clone(self)
+                as Arc<dyn crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp>;
         crate::game_event_runtime_bridge::install_global_game_event_delivery_sink_like_cpp(Some(
             &sink,
         ));
@@ -193,30 +194,32 @@ impl PlayerRegistry {
             } else {
                 locale
             };
-            let packets = encoded_by_locale.entry(locale_key).or_insert_with_key(|loc| {
-                crate::game_event_runtime_bridge::format_localized_event_message_lines_like_cpp(
-                    trinity_strings,
-                    loc,
-                    description,
-                )
-                .into_iter()
-                .map(|text| {
-                    ChatPkt {
-                        msg_type: ChatMsg::System,
-                        language: 0,
-                        sender_guid: ObjectGuid::EMPTY,
-                        sender_name: String::new(),
-                        target_guid: ObjectGuid::EMPTY,
-                        target_name: String::new(),
-                        prefix: String::new(),
-                        channel: String::new(),
-                        text,
-                        virtual_realm,
-                    }
-                    .to_bytes()
-                })
-                .collect()
-            });
+            let packets = encoded_by_locale
+                .entry(locale_key)
+                .or_insert_with_key(|loc| {
+                    crate::game_event_runtime_bridge::format_localized_event_message_lines_like_cpp(
+                        trinity_strings,
+                        loc,
+                        description,
+                    )
+                    .into_iter()
+                    .map(|text| {
+                        ChatPkt {
+                            msg_type: ChatMsg::System,
+                            language: 0,
+                            sender_guid: ObjectGuid::EMPTY,
+                            sender_name: String::new(),
+                            target_guid: ObjectGuid::EMPTY,
+                            target_name: String::new(),
+                            prefix: String::new(),
+                            channel: String::new(),
+                            text,
+                            virtual_realm,
+                        }
+                        .to_bytes()
+                    })
+                    .collect()
+                });
             for bytes in packets {
                 summary.send_attempted += 1;
                 match self.try_send_current_realm_packet(registration, bytes.clone()) {
@@ -283,20 +286,21 @@ impl crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp for Play
         self.fanout_game_event_world_state_updates_like_cpp(updates, target_player)
     }
 
-    fn notify_mutated_maps_visibility_like_cpp(
-        &self,
-        mutated_maps: &HashSet<(u16, u32)>,
-    ) -> usize {
+    fn notify_mutated_maps_visibility_like_cpp(&self, mutated_maps: &HashSet<(u16, u32)>) -> usize {
         self.request_visibility_refresh_for_maps_like_cpp(mutated_maps)
     }
 }
 
 impl PlayerRegistry {
-
     /// Broadcast raw instance-connection packet bytes to every in-world player currently on
     /// `(map_id, instance_id)` including the caller, with no visibility-radius cap
     /// (`Map::SendToPlayers`, `InstanceScript.cpp:933`).
-    pub fn send_packet_to_map_instance_like_cpp(&self, map_id: u16, instance_id: u32, bytes: &[u8]) {
+    pub fn send_packet_to_map_instance_like_cpp(
+        &self,
+        map_id: u16,
+        instance_id: u32,
+        bytes: &[u8],
+    ) {
         let targets: Vec<PlayerRegistration> = self
             .entries
             .iter()

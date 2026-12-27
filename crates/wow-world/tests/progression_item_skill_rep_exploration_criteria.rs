@@ -51,9 +51,7 @@ use wow_data::{
     SpellClassOptionsStore, SpellEffectInfo, SpellInfo, SpellXSpellVisualStore,
     WorldMapOverlayEntry, WorldMapOverlayStore,
 };
-use wow_entities::{
-    Player, SpellCastMetadata, TRIGGERED_IGNORE_CAST_ITEM_LIKE_CPP,
-};
+use wow_entities::{Player, SpellCastMetadata, TRIGGERED_IGNORE_CAST_ITEM_LIKE_CPP};
 use wow_map::{MapKey, MapManager};
 use wow_packet::packets::spell::SpellTargetData;
 use wow_spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp;
@@ -256,7 +254,8 @@ fn build_session(
         player.unit_mut().set_health(1_000);
         player.unit_mut().set_death_state(DeathState::Alive);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
     let (_ptx, prx) = flume::bounded(8);
@@ -396,18 +395,56 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<u16> {
 async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
     // Skill 164 (Blacksmithing): SkillRaised requires 1, AchieveSkillStep requires step 2 (= 2*75 = 150 max!).
-    add_criterion(&mut cat, 5501, CriteriaTypeLikeCpp::SkillRaised, 164, 55_001, 1, Some(8501));
-    add_criterion(&mut cat, 5502, CriteriaTypeLikeCpp::AchieveSkillStep, 164, 55_002, 2, Some(8502));
-    add_criterion(&mut cat, 5503, CriteriaTypeLikeCpp::LearnOrKnowSpell, 55_900, 55_003, 1, Some(8503));
-    add_criterion(&mut cat, 5504, CriteriaTypeLikeCpp::LearnOrKnowSpell, 0, 55_004, 1, Some(8504));
+    add_criterion(
+        &mut cat,
+        5501,
+        CriteriaTypeLikeCpp::SkillRaised,
+        164,
+        55_001,
+        1,
+        Some(8501),
+    );
+    add_criterion(
+        &mut cat,
+        5502,
+        CriteriaTypeLikeCpp::AchieveSkillStep,
+        164,
+        55_002,
+        2,
+        Some(8502),
+    );
+    add_criterion(
+        &mut cat,
+        5503,
+        CriteriaTypeLikeCpp::LearnOrKnowSpell,
+        55_900,
+        55_003,
+        1,
+        Some(8503),
+    );
+    add_criterion(
+        &mut cat,
+        5504,
+        CriteriaTypeLikeCpp::LearnOrKnowSpell,
+        0,
+        55_004,
+        1,
+        Some(8504),
+    );
     cat.recompute_criteria_flags_cu_like_cpp();
     let catalog = Arc::new(cat);
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
         // Step 1 skill spell -> max 75 (not enough for step 2 = 150!)
-        (55_101, vec![db2_effect(1, 55_101, SPELL_EFFECT_SKILL_STEP, 1, 164, 0)]),
+        (
+            55_101,
+            vec![db2_effect(1, 55_101, SPELL_EFFECT_SKILL_STEP, 1, 164, 0)],
+        ),
         // Step 2 skill spell -> max 150 (satisfies step 2 * 75 = 150!)
-        (55_102, vec![db2_effect(2, 55_102, SPELL_EFFECT_SKILL_STEP, 2, 164, 0)]),
+        (
+            55_102,
+            vec![db2_effect(2, 55_102, SPELL_EFFECT_SKILL_STEP, 2, 164, 0)],
+        ),
     ]);
 
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 50)));
@@ -415,8 +452,13 @@ async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
     let registry = Arc::new(PlayerRegistry::new());
     let guid = ObjectGuid::create_player(0, 55_001);
     let (mut session, srx) = build_session(
-        Arc::clone(&canonical), guid, "Crafter", Arc::clone(&registry),
-        spell_store, spell_misc_store, catalog,
+        Arc::clone(&canonical),
+        guid,
+        "Crafter",
+        Arc::clone(&registry),
+        spell_store,
+        spell_misc_store,
+        catalog,
     );
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
@@ -455,7 +497,11 @@ async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
     }
     assert_eq!(criteria_counter(&session, 5503), 1);
     assert!(has_achievement(&session, 8503));
-    assert_eq!(criteria_counter(&session, 5504), 0, "LearnOrKnowSpell must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&session, 5504),
+        0,
+        "LearnOrKnowSpell must NOT wildcard asset=0"
+    );
 
     // 2. Step 1 skill spell -> SkillRaised=1 (earns 8501), AchieveSkillStep=75 (< 2*75=150, does NOT earn 8502!).
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -474,7 +520,10 @@ async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
     assert_eq!(criteria_counter(&session, 5501), 1);
     assert!(has_achievement(&session, 8501));
     assert_eq!(criteria_counter(&session, 5502), 75);
-    assert!(!has_achievement(&session, 8502), "AchieveSkillStep(amount=2) requires counter >= 150");
+    assert!(
+        !has_achievement(&session, 8502),
+        "AchieveSkillStep(amount=2) requires counter >= 150"
+    );
 
     // 3. Step 2 skill spell -> AchieveSkillStep=150 (>= 2*75 -> earns 8502!).
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -495,7 +544,12 @@ async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
 
     // 4. Verify `publish_spell_acquisition_action_like_cpp` updates SkillRaised via PROGRESS_SET.
     let _ = SessionHubHostLikeCpp::core(&session).with_owned_player_mut_like_cpp(|p| {
-        if let Some(sk) = p.gameplay_state_mut().skills.iter_mut().find(|s| s.skill_line_id == 164) {
+        if let Some(sk) = p
+            .gameplay_state_mut()
+            .skills
+            .iter_mut()
+            .find(|s| s.skill_line_id == 164)
+        {
             sk.current_value = 125;
         }
     });
@@ -518,19 +572,88 @@ async fn skill_raised_achieve_skill_step_and_learn_or_know_spell_criteria() {
 #[tokio::test]
 async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
-    add_criterion(&mut cat, 5511, CriteriaTypeLikeCpp::UseItem, 55_200, 55_011, 1, Some(8511));
-    add_criterion(&mut cat, 5512, CriteriaTypeLikeCpp::AcquireItem, 55_300, 55_012, 3, Some(8512));
-    add_criterion(&mut cat, 5513, CriteriaTypeLikeCpp::AcquireItem, 0, 55_013, 1, Some(8513));
-    add_criterion(&mut cat, 5514, CriteriaTypeLikeCpp::LootItem, 55_400, 55_014, 2, Some(8514));
-    add_criterion(&mut cat, 5515, CriteriaTypeLikeCpp::LootItem, 0, 55_015, 1, Some(8515));
-    add_criterion(&mut cat, 5516, CriteriaTypeLikeCpp::CurrencyGained, 241, 55_016, 10, Some(8516));
-    add_criterion(&mut cat, 5517, CriteriaTypeLikeCpp::CurrencyGained, 0, 55_017, 1, Some(8517));
+    add_criterion(
+        &mut cat,
+        5511,
+        CriteriaTypeLikeCpp::UseItem,
+        55_200,
+        55_011,
+        1,
+        Some(8511),
+    );
+    add_criterion(
+        &mut cat,
+        5512,
+        CriteriaTypeLikeCpp::AcquireItem,
+        55_300,
+        55_012,
+        3,
+        Some(8512),
+    );
+    add_criterion(
+        &mut cat,
+        5513,
+        CriteriaTypeLikeCpp::AcquireItem,
+        0,
+        55_013,
+        1,
+        Some(8513),
+    );
+    add_criterion(
+        &mut cat,
+        5514,
+        CriteriaTypeLikeCpp::LootItem,
+        55_400,
+        55_014,
+        2,
+        Some(8514),
+    );
+    add_criterion(
+        &mut cat,
+        5515,
+        CriteriaTypeLikeCpp::LootItem,
+        0,
+        55_015,
+        1,
+        Some(8515),
+    );
+    add_criterion(
+        &mut cat,
+        5516,
+        CriteriaTypeLikeCpp::CurrencyGained,
+        241,
+        55_016,
+        10,
+        Some(8516),
+    );
+    add_criterion(
+        &mut cat,
+        5517,
+        CriteriaTypeLikeCpp::CurrencyGained,
+        0,
+        55_017,
+        1,
+        Some(8517),
+    );
     cat.recompute_criteria_flags_cu_like_cpp();
     let catalog = Arc::new(cat);
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (55_201, vec![db2_effect(1, 55_201, SPELL_EFFECT_HEAL, 10, 0, 0)]),
-        (55_202, vec![db2_effect(2, 55_202, SPELL_EFFECT_CREATE_ITEM, 2, 0, 55_300)]),
+        (
+            55_201,
+            vec![db2_effect(1, 55_201, SPELL_EFFECT_HEAL, 10, 0, 0)],
+        ),
+        (
+            55_202,
+            vec![db2_effect(
+                2,
+                55_202,
+                SPELL_EFFECT_CREATE_ITEM,
+                2,
+                0,
+                55_300,
+            )],
+        ),
     ]);
 
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 50)));
@@ -538,8 +661,13 @@ async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
     let registry = Arc::new(PlayerRegistry::new());
     let guid = ObjectGuid::create_player(0, 55_002);
     let (mut session, _srx) = build_session(
-        Arc::clone(&canonical), guid, "Collector", Arc::clone(&registry),
-        spell_store, spell_misc_store, catalog,
+        Arc::clone(&canonical),
+        guid,
+        "Collector",
+        Arc::clone(&registry),
+        spell_store,
+        spell_misc_store,
+        catalog,
     );
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 100);
     let spawn_cats = wow_world_entities::CreatureSpawnCatalogsLikeCpp::default();
@@ -562,7 +690,11 @@ async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
     )
     .await
     .unwrap();
-    assert_eq!(criteria_counter(&session, 5511), 0, "TRIGGERED_IGNORE_CAST_ITEM must skip UseItem");
+    assert_eq!(
+        criteria_counter(&session, 5511),
+        0,
+        "TRIGGERED_IGNORE_CAST_ITEM must skip UseItem"
+    );
 
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         &mut session,
@@ -598,7 +730,11 @@ async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
     .await
     .unwrap();
     assert_eq!(criteria_counter(&session, 5512), 2);
-    assert_eq!(criteria_counter(&session, 5513), 0, "AcquireItem must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&session, 5513),
+        0,
+        "AcquireItem must NOT wildcard asset=0"
+    );
 
     // 3. PlayerChoice Stage 2 grants +1 item 55_300 (reaching 3 -> earns 8512) and +10 currency 241 (earns 8516).
     let stage = PlayerChoiceResponseMidStageLikeCpp {
@@ -642,7 +778,11 @@ async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
     assert!(has_achievement(&session, 8512));
     assert_eq!(criteria_counter(&session, 5516), 10);
     assert!(has_achievement(&session, 8516));
-    assert_eq!(criteria_counter(&session, 5517), 0, "CurrencyGained must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&session, 5517),
+        0,
+        "CurrencyGained must NOT wildcard asset=0"
+    );
 
     // 4. Negative check: LootItem enforces exact non-zero asset matching.
     let _ = session
@@ -650,19 +790,71 @@ async fn use_item_acquire_item_loot_item_and_currency_gained_criteria() {
         .update_achievement_criteria_with_asset_like_cpp(CriteriaTypeLikeCpp::LootItem, 55_400, 2);
     assert_eq!(criteria_counter(&session, 5514), 2);
     assert!(has_achievement(&session, 8514));
-    assert_eq!(criteria_counter(&session, 5515), 0, "LootItem must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&session, 5515),
+        0,
+        "LootItem must NOT wildcard asset=0"
+    );
 }
 
 #[tokio::test]
 async fn reveal_world_map_overlay_and_reputation_criteria_use_cpp_mapping_and_progress_set() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
     // Overlay 700 maps to AreaIDs [12, 34].
-    add_criterion(&mut cat, 5521, CriteriaTypeLikeCpp::RevealWorldMapOverlay, 700, 55_021, 1, Some(8521));
-    add_criterion(&mut cat, 5522, CriteriaTypeLikeCpp::ReputationGained, 72, 55_022, 9_000, Some(8522));
-    add_criterion(&mut cat, 5523, CriteriaTypeLikeCpp::ReputationGained, 0, 55_023, 1, Some(8523));
-    add_criterion(&mut cat, 5524, CriteriaTypeLikeCpp::TotalHonoredFactions, 0, 55_024, 1, Some(8524));
-    add_criterion(&mut cat, 5525, CriteriaTypeLikeCpp::TotalReveredFactions, 0, 55_025, 1, Some(8525));
-    add_criterion(&mut cat, 5526, CriteriaTypeLikeCpp::TotalExaltedFactions, 0, 55_026, 1, Some(8526));
+    add_criterion(
+        &mut cat,
+        5521,
+        CriteriaTypeLikeCpp::RevealWorldMapOverlay,
+        700,
+        55_021,
+        1,
+        Some(8521),
+    );
+    add_criterion(
+        &mut cat,
+        5522,
+        CriteriaTypeLikeCpp::ReputationGained,
+        72,
+        55_022,
+        9_000,
+        Some(8522),
+    );
+    add_criterion(
+        &mut cat,
+        5523,
+        CriteriaTypeLikeCpp::ReputationGained,
+        0,
+        55_023,
+        1,
+        Some(8523),
+    );
+    add_criterion(
+        &mut cat,
+        5524,
+        CriteriaTypeLikeCpp::TotalHonoredFactions,
+        0,
+        55_024,
+        1,
+        Some(8524),
+    );
+    add_criterion(
+        &mut cat,
+        5525,
+        CriteriaTypeLikeCpp::TotalReveredFactions,
+        0,
+        55_025,
+        1,
+        Some(8525),
+    );
+    add_criterion(
+        &mut cat,
+        5526,
+        CriteriaTypeLikeCpp::TotalExaltedFactions,
+        0,
+        55_026,
+        1,
+        Some(8526),
+    );
 
     let overlays = WorldMapOverlayStore::from_entries([WorldMapOverlayEntry {
         id: 700,
@@ -693,8 +885,13 @@ async fn reveal_world_map_overlay_and_reputation_criteria_use_cpp_mapping_and_pr
     let registry = Arc::new(PlayerRegistry::new());
     let guid = ObjectGuid::create_player(0, 55_003);
     let (mut session, _srx) = build_session(
-        Arc::clone(&canonical), guid, "Explorer", Arc::clone(&registry),
-        spell_store, spell_misc_store, catalog,
+        Arc::clone(&canonical),
+        guid,
+        "Explorer",
+        Arc::clone(&registry),
+        spell_store,
+        spell_misc_store,
+        catalog,
     );
 
     // Install AreaTableStore (areas 34 & 99) and FactionStore (Stormwind = 72, rep_index = 0).
@@ -781,34 +978,70 @@ async fn reveal_world_map_overlay_and_reputation_criteria_use_cpp_mapping_and_pr
     // 2. Reputation gains via SPELL_EFFECT_REPUTATION:
     //    Two gains of +5000 must set ReputationGained(72) to 10_000 (PROGRESS_SET, NOT 5000+10000=15000!)
     //    and update TotalHonoredFactions = 1 (Honored >= 9000), Revered = 0, Exalted = 0.
-    assert!(wow_world_social::apply_reputation_effect_like_cpp(&mut session, 5_000, 72, guid));
+    assert!(wow_world_social::apply_reputation_effect_like_cpp(
+        &mut session,
+        5_000,
+        72,
+        guid
+    ));
     assert_eq!(criteria_counter(&session, 5522), 5_000);
-    assert_eq!(criteria_counter(&session, 5523), 0, "ReputationGained must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&session, 5523),
+        0,
+        "ReputationGained must NOT wildcard asset=0"
+    );
     assert_eq!(criteria_counter(&session, 5524), 0);
 
-    assert!(wow_world_social::apply_reputation_effect_like_cpp(&mut session, 5_000, 72, guid));
+    assert!(wow_world_social::apply_reputation_effect_like_cpp(
+        &mut session,
+        5_000,
+        72,
+        guid
+    ));
     assert_eq!(
         criteria_counter(&session, 5522),
         10_000,
         "ReputationGained must use PROGRESS_SET (total standing), not Accumulate"
     );
     assert!(has_achievement(&session, 8522));
-    assert_eq!(criteria_counter(&session, 5524), 1, "TotalHonoredFactions must be 1 at Honored");
+    assert_eq!(
+        criteria_counter(&session, 5524),
+        1,
+        "TotalHonoredFactions must be 1 at Honored"
+    );
     assert_eq!(criteria_counter(&session, 5525), 0);
     assert_eq!(criteria_counter(&session, 5526), 0);
 
     // Push to Revered (+12_000 -> 22_000): Honored = 1, Revered = 1, Exalted = 0.
-    assert!(wow_world_social::apply_reputation_effect_like_cpp(&mut session, 12_000, 72, guid));
+    assert!(wow_world_social::apply_reputation_effect_like_cpp(
+        &mut session,
+        12_000,
+        72,
+        guid
+    ));
     assert_eq!(criteria_counter(&session, 5522), 22_000);
     assert_eq!(criteria_counter(&session, 5524), 1);
-    assert_eq!(criteria_counter(&session, 5525), 1, "TotalReveredFactions must be 1 at Revered");
+    assert_eq!(
+        criteria_counter(&session, 5525),
+        1,
+        "TotalReveredFactions must be 1 at Revered"
+    );
     assert_eq!(criteria_counter(&session, 5526), 0);
 
     // Push to Exalted (+20_000 -> 42_000): Honored = 1, Revered = 1, Exalted = 1.
-    assert!(wow_world_social::apply_reputation_effect_like_cpp(&mut session, 20_000, 72, guid));
+    assert!(wow_world_social::apply_reputation_effect_like_cpp(
+        &mut session,
+        20_000,
+        72,
+        guid
+    ));
     assert_eq!(criteria_counter(&session, 5522), 42_000);
     assert_eq!(criteria_counter(&session, 5524), 1);
     assert_eq!(criteria_counter(&session, 5525), 1);
-    assert_eq!(criteria_counter(&session, 5526), 1, "TotalExaltedFactions must be 1 at Exalted");
+    assert_eq!(
+        criteria_counter(&session, 5526),
+        1,
+        "TotalExaltedFactions must be 1 at Exalted"
+    );
     assert!(has_achievement(&session, 8526));
 }

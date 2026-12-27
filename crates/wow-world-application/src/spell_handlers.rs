@@ -282,12 +282,26 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
                     || matches!(
                         aura.represented_effect,
                         Some(
-                            Eff::Mounted | Eff::ModScale | Eff::ModSpeedNoControl | Eff::Speed
-                            | Eff::SpeedAlways | Eff::SpeedNotStack | Eff::SwimSpeed
-                            | Eff::MountedSpeed | Eff::MountedSpeedAlways | Eff::MountedSpeedNotStack
-                            | Eff::FlightSpeed | Eff::FlightSpeedNotStack | Eff::MountedFlightSpeed
-                            | Eff::MountedFlightSpeedAlways | Eff::Fly | Eff::FeatherFall
-                            | Eff::Hover | Eff::SafeFall | Eff::Invisibility | Eff::FeignDeath
+                            Eff::Mounted
+                                | Eff::ModScale
+                                | Eff::ModSpeedNoControl
+                                | Eff::Speed
+                                | Eff::SpeedAlways
+                                | Eff::SpeedNotStack
+                                | Eff::SwimSpeed
+                                | Eff::MountedSpeed
+                                | Eff::MountedSpeedAlways
+                                | Eff::MountedSpeedNotStack
+                                | Eff::FlightSpeed
+                                | Eff::FlightSpeedNotStack
+                                | Eff::MountedFlightSpeed
+                                | Eff::MountedFlightSpeedAlways
+                                | Eff::Fly
+                                | Eff::FeatherFall
+                                | Eff::Hover
+                                | Eff::SafeFall
+                                | Eff::Invisibility
+                                | Eff::FeignDeath
                         )
                     ))
                 .then_some(aura.slot)
@@ -408,7 +422,9 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
             let _ = self.interrupt_current_channeled_spell_like_cpp(id);
         }
         let _ = wow_world_spell::cancel_on_next_swing_melee_spell_on_hub_like_cpp(
-            &mut self.hub, self.spell_state, spell_id,
+            &mut self.hub,
+            self.spell_state,
+            spell_id,
         );
         if had_active {
             cancel_pending_spell_cast_request_like_cpp(&mut self.hub, self.spell_state);
@@ -485,7 +501,9 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
             );
         }
         let _ = wow_world_spell::cancel_auto_repeat_spell_on_hub_like_cpp(
-            &mut self.hub, self.spell_state, None,
+            &mut self.hub,
+            self.spell_state,
+            None,
         );
     }
 

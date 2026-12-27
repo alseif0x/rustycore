@@ -21,9 +21,7 @@ use std::time::Instant;
 use wow_constants::{ClientOpcodes, DeathState, ServerOpcodes, SpellModOp};
 use wow_core::{ObjectGuid, Position};
 use wow_data::map::{MAP_BATTLEGROUND, MAP_COMMON};
-use wow_data::spell::attributes::{
-    SPELL_ATTR1_NO_REFLECTION, SPELL_ATTR7_REFLECTION_ONLY_DEFENDS,
-};
+use wow_data::spell::attributes::{SPELL_ATTR1_NO_REFLECTION, SPELL_ATTR7_REFLECTION_ONLY_DEFENDS};
 use wow_data::spell::aura_types::{
     SPELL_AURA_ADD_FLAT_MODIFIER, SPELL_AURA_ADD_PCT_MODIFIER, SPELL_AURA_DEFLECT_SPELLS,
     SPELL_AURA_IGNORE_HIT_DIRECTION, SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH,
@@ -49,9 +47,7 @@ use wow_entities::{
 use wow_map::{MapKey, MapManager};
 use wow_packet::WorldPacket;
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
-use wow_world::session::{
-    CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession,
-};
+use wow_world::session::{CreatureAggroConfigLikeCpp, SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_core::session::mailbox::{
     ApplyPlayerMeleeResultLikeCppCommand, PlayerMeleeSwingLikeCpp, SessionCommand,
 };
@@ -273,7 +269,11 @@ fn make_session(
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Box::new(Player::new(Some(1), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_race(race);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(80);
@@ -357,9 +357,51 @@ fn p2_143_spell_healing_bonus_done_applies_spell_mods_potion_gate_and_405_filter
     const AURA_VS_HP: i32 = 143_012;
 
     let (spell_store, spell_misc_store) = build_store(vec![
-        (SPELL_HEAL_A, 0x02, [0; 15], db2_effect(1, SPELL_HEAL_A, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, 0, [0; 4])),
-        (SPELL_HEAL_B, 0x02, [0; 15], db2_effect(2, SPELL_HEAL_B, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, 0, [0; 4])),
-        (SPELL_POTION, 0x02, [0; 15], db2_effect(3, SPELL_POTION, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, 0, 0, [0; 4])),
+        (
+            SPELL_HEAL_A,
+            0x02,
+            [0; 15],
+            db2_effect(
+                1,
+                SPELL_HEAL_A,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                100,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_HEAL_B,
+            0x02,
+            [0; 15],
+            db2_effect(
+                2,
+                SPELL_HEAL_B,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                100,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_POTION,
+            0x02,
+            [0; 15],
+            db2_effect(
+                3,
+                SPELL_POTION,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                100,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
         (
             AURA_MOD_COEFF,
             0x02,
@@ -407,17 +449,61 @@ fn p2_143_spell_healing_bonus_done_applies_spell_mods_potion_gate_and_405_filter
         ),
     ]);
     let class_options = Arc::new(SpellClassOptionsStore::from_entries([
-        SpellClassOptionsEntry { id: 1, spell_id: SPELL_HEAL_A, modal_next_spell: 0, spell_class_set: 6, spell_class_mask: [0x1, 0, 0, 0] },
-        SpellClassOptionsEntry { id: 2, spell_id: SPELL_HEAL_B, modal_next_spell: 0, spell_class_set: 6, spell_class_mask: [0x2, 0, 0, 0] },
-        SpellClassOptionsEntry { id: 3, spell_id: SPELL_POTION, modal_next_spell: 0, spell_class_set: 13, spell_class_mask: [0x1, 0, 0, 0] },
-        SpellClassOptionsEntry { id: 4, spell_id: AURA_MOD_COEFF, modal_next_spell: 0, spell_class_set: 6, spell_class_mask: [0; 4] },
-        SpellClassOptionsEntry { id: 5, spell_id: AURA_MOD_HEAL_PCT, modal_next_spell: 0, spell_class_set: 6, spell_class_mask: [0; 4] },
-        SpellClassOptionsEntry { id: 6, spell_id: AURA_VS_HP, modal_next_spell: 0, spell_class_set: 6, spell_class_mask: [0; 4] },
+        SpellClassOptionsEntry {
+            id: 1,
+            spell_id: SPELL_HEAL_A,
+            modal_next_spell: 0,
+            spell_class_set: 6,
+            spell_class_mask: [0x1, 0, 0, 0],
+        },
+        SpellClassOptionsEntry {
+            id: 2,
+            spell_id: SPELL_HEAL_B,
+            modal_next_spell: 0,
+            spell_class_set: 6,
+            spell_class_mask: [0x2, 0, 0, 0],
+        },
+        SpellClassOptionsEntry {
+            id: 3,
+            spell_id: SPELL_POTION,
+            modal_next_spell: 0,
+            spell_class_set: 13,
+            spell_class_mask: [0x1, 0, 0, 0],
+        },
+        SpellClassOptionsEntry {
+            id: 4,
+            spell_id: AURA_MOD_COEFF,
+            modal_next_spell: 0,
+            spell_class_set: 6,
+            spell_class_mask: [0; 4],
+        },
+        SpellClassOptionsEntry {
+            id: 5,
+            spell_id: AURA_MOD_HEAL_PCT,
+            modal_next_spell: 0,
+            spell_class_set: 6,
+            spell_class_mask: [0; 4],
+        },
+        SpellClassOptionsEntry {
+            id: 6,
+            spell_id: AURA_VS_HP,
+            modal_next_spell: 0,
+            spell_class_set: 6,
+            spell_class_mask: [0; 4],
+        },
     ]));
 
     let p_guid = ObjectGuid::create_player(1, 143_001);
-    let (session, manager, handle, _srx, _rrx) =
-        make_session(143_001, p_guid, 0, 0, 1, spell_store, spell_misc_store, class_options);
+    let (session, manager, handle, _srx, _rrx) = make_session(
+        143_001,
+        p_guid,
+        0,
+        0,
+        1,
+        spell_store,
+        spell_misc_store,
+        class_options,
+    );
     manager
         .lock()
         .unwrap()
@@ -438,17 +524,41 @@ fn p2_143_spell_healing_bonus_done_applies_spell_mods_potion_gate_and_405_filter
     // 405 vs 50% missing HP -> 1 + (50 * 50 / 100) / 100 = 1.25
     // (100 + 150) * 1.25 = 312.5 -> * 1.20 (SpellModOp::HealingAndDamage) = 375
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_HEAL_A, p_guid, p_guid, 0.50, 0.0, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_HEAL_A,
+            p_guid,
+            p_guid,
+            0.50,
+            0.0,
+            100
+        ),
         375
     );
     // SPELL_HEAL_B (mask 0x2): none of the mask-0x1 mods or 405 apply -> 100 + 200 * 0.50 = 200.
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_HEAL_B, p_guid, p_guid, 0.50, 0.0, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_HEAL_B,
+            p_guid,
+            p_guid,
+            0.50,
+            0.0,
+            100
+        ),
         200
     );
     // SPELL_POTION (SPELLFAMILY_POTION = 13): skips ALL bonus healing -> raw 100.
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_POTION, p_guid, p_guid, 0.50, 0.0, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_POTION,
+            p_guid,
+            p_guid,
+            0.50,
+            0.0,
+            100
+        ),
         100
     );
 }
@@ -471,21 +581,153 @@ async fn p2_143_creature_spell_reflect_deflect_facing_and_mechanic_resist() {
     only_defends[7] = SPELL_ATTR7_REFLECTION_ONLY_DEFENDS as i32;
 
     let (spell_store, spell_misc_store) = build_store(vec![
-        (SPELL_FIRE, 0x04, [0; 15], db2_effect(1, SPELL_FIRE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 0, [0; 4])),
-        (SPELL_FROST, 0x10, [0; 15], db2_effect(2, SPELL_FROST, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 0, [0; 4])),
-        (SPELL_FIRE_NO_REFLECT, 0x04, no_reflect, db2_effect(3, SPELL_FIRE_NO_REFLECT, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 0, [0; 4])),
-        (SPELL_FIRE_ONLY_DEFENDS, 0x04, only_defends, db2_effect(4, SPELL_FIRE_ONLY_DEFENDS, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 0, [0; 4])),
-        (SPELL_SNARE_MAGIC, 0x10, [0; 15], db2_effect(5, SPELL_SNARE_MAGIC, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 11, [0; 4])),
-        (AURA_REFLECT_FIRE, 0x01, [0; 15], db2_effect(6, AURA_REFLECT_FIRE, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_REFLECT_SPELLS_SCHOOL, 100, 0x04, 0, [0; 4])),
-        (AURA_DEFLECT_100, 0x01, [0; 15], db2_effect(7, AURA_DEFLECT_100, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_DEFLECT_SPELLS, 100, 0, 0, [0; 4])),
-        (AURA_IGNORE_DIR, 0x01, [0; 15], db2_effect(8, AURA_IGNORE_DIR, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_IGNORE_HIT_DIRECTION, 0, 0, 0, [0; 4])),
-        (AURA_MECH_RESIST_SNARE, 0x01, [0; 15], db2_effect(9, AURA_MECH_RESIST_SNARE, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_MECHANIC_RESISTANCE, 100, 11, 0, [0; 4])),
+        (
+            SPELL_FIRE,
+            0x04,
+            [0; 15],
+            db2_effect(
+                1,
+                SPELL_FIRE,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_FROST,
+            0x10,
+            [0; 15],
+            db2_effect(
+                2,
+                SPELL_FROST,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_FIRE_NO_REFLECT,
+            0x04,
+            no_reflect,
+            db2_effect(
+                3,
+                SPELL_FIRE_NO_REFLECT,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_FIRE_ONLY_DEFENDS,
+            0x04,
+            only_defends,
+            db2_effect(
+                4,
+                SPELL_FIRE_ONLY_DEFENDS,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            SPELL_SNARE_MAGIC,
+            0x10,
+            [0; 15],
+            db2_effect(
+                5,
+                SPELL_SNARE_MAGIC,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                11,
+                [0; 4],
+            ),
+        ),
+        (
+            AURA_REFLECT_FIRE,
+            0x01,
+            [0; 15],
+            db2_effect(
+                6,
+                AURA_REFLECT_FIRE,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_REFLECT_SPELLS_SCHOOL,
+                100,
+                0x04,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            AURA_DEFLECT_100,
+            0x01,
+            [0; 15],
+            db2_effect(
+                7,
+                AURA_DEFLECT_100,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_DEFLECT_SPELLS,
+                100,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            AURA_IGNORE_DIR,
+            0x01,
+            [0; 15],
+            db2_effect(
+                8,
+                AURA_IGNORE_DIR,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_IGNORE_HIT_DIRECTION,
+                0,
+                0,
+                0,
+                [0; 4],
+            ),
+        ),
+        (
+            AURA_MECH_RESIST_SNARE,
+            0x01,
+            [0; 15],
+            db2_effect(
+                9,
+                AURA_MECH_RESIST_SNARE,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_MECHANIC_RESISTANCE,
+                100,
+                11,
+                0,
+                [0; 4],
+            ),
+        ),
     ]);
 
     let p_guid = ObjectGuid::create_player(1, 143_100);
     let c_guid = ObjectGuid::create_creature_like_cpp(0, 0, 94_301, 94_301);
     let (mut session, manager, handle, srx, _rrx) = make_session(
-        143_100, p_guid, 0, 0, 1, spell_store, spell_misc_store,
+        143_100,
+        p_guid,
+        0,
+        0,
+        1,
+        spell_store,
+        spell_misc_store,
         Arc::new(SpellClassOptionsStore::from_entries([])),
     );
     {
@@ -494,13 +736,22 @@ async fn p2_143_creature_spell_reflect_deflect_facing_and_mechanic_resist() {
         c.unit_mut().world_mut().object_mut().create(c_guid);
         c.unit_mut().world_mut().object_mut().set_entry(94_301);
         c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut().world_mut().relocate(Position::new(12.0, 10.0, 0.0, 0.0)); // facing AWAY from player at (10,10)
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(12.0, 10.0, 0.0, 0.0)); // facing AWAY from player at (10,10)
         c.unit_mut().set_death_state(DeathState::Alive);
         c.unit_mut().set_level(80);
         c.unit_mut().set_max_health(50_000);
         c.unit_mut().set_health(50_000);
-        c.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(aura_app(0, AURA_REFLECT_FIRE, c_guid, 100));
-        mgr.find_map_mut(0, 0).unwrap().map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap()).unwrap();
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(aura_app(0, AURA_REFLECT_FIRE, c_guid, 100));
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap())
+            .unwrap();
     }
 
     let hc = SessionHandlerCatalogsLikeCpp::default();
@@ -525,58 +776,165 @@ async fn p2_143_creature_spell_reflect_deflect_facing_and_mechanic_resist() {
     }
 
     // 1. Fire reflects via DB2 runtime aura 74 -> SpellMissLog(Reflect=11) + reflected damage to player!
-    let hp_before = manager.lock().unwrap().with_player_like_cpp(handle, |p| p.unit().data().health).unwrap();
+    let hp_before = manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| p.unit().data().health)
+        .unwrap();
     let _ = drain_opcodes(&srx);
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE).await, Ok(true));
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE).await,
+        Ok(true)
+    );
     let pkts = drain_opcodes(&srx);
-    assert_eq!(spell_miss_reasons(&pkts, SPELL_FIRE), vec![SPELL_MISS_REFLECT_LIKE_CPP]);
-    let hp_after = manager.lock().unwrap().with_player_like_cpp(handle, |p| p.unit().data().health).unwrap();
-    assert!(hp_after < hp_before, "reflected fire spell must damage caster");
+    assert_eq!(
+        spell_miss_reasons(&pkts, SPELL_FIRE),
+        vec![SPELL_MISS_REFLECT_LIKE_CPP]
+    );
+    let hp_after = manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| p.unit().data().health)
+        .unwrap();
+    assert!(
+        hp_after < hp_before,
+        "reflected fire spell must damage caster"
+    );
 
     // 2. SPELL_ATTR7_REFLECTION_ONLY_DEFENDS -> Deflect (9), NO damage to caster!
     let _ = drain_opcodes(&srx);
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE_ONLY_DEFENDS).await, Ok(true));
-    assert_eq!(spell_miss_reasons(&drain_opcodes(&srx), SPELL_FIRE_ONLY_DEFENDS), vec![SPELL_MISS_DEFLECT_LIKE_CPP]);
-    assert_eq!(manager.lock().unwrap().with_player_like_cpp(handle, |p| p.unit().data().health).unwrap(), hp_after);
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE_ONLY_DEFENDS).await,
+        Ok(true)
+    );
+    assert_eq!(
+        spell_miss_reasons(&drain_opcodes(&srx), SPELL_FIRE_ONLY_DEFENDS),
+        vec![SPELL_MISS_DEFLECT_LIKE_CPP]
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .with_player_like_cpp(handle, |p| p.unit().data().health)
+            .unwrap(),
+        hp_after
+    );
 
     // 3. SPELL_ATTR1_NO_REFLECTION bypasses 100% Fire reflect and damages creature.
-    let c_hp_0 = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(c_guid).unwrap().unit().data().health;
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE_NO_REFLECT).await, Ok(true));
-    let c_hp_1 = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(c_guid).unwrap().unit().data().health;
-    assert!(c_hp_1 < c_hp_0, "NO_REFLECTION must bypass reflect and hit creature");
+    let c_hp_0 = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(c_guid)
+        .unwrap()
+        .unit()
+        .data()
+        .health;
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_FIRE_NO_REFLECT).await,
+        Ok(true)
+    );
+    let c_hp_1 = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(c_guid)
+        .unwrap()
+        .unit()
+        .data()
+        .health;
+    assert!(
+        c_hp_1 < c_hp_0,
+        "NO_REFLECTION must bypass reflect and hit creature"
+    );
 
     // 4. Replace creature aura with DEFLECT_SPELLS (287) +100%; creature faces AWAY (0.0) -> hits!
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(c_guid).unwrap();
-        c.unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(0);
-        c.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(aura_app(0, AURA_DEFLECT_100, c_guid, 100));
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(c_guid)
+            .unwrap();
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(aura_app(0, AURA_DEFLECT_100, c_guid, 100));
     }
     let _ = drain_opcodes(&srx);
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_FROST).await, Ok(true));
-    assert!(spell_miss_reasons(&drain_opcodes(&srx), SPELL_FROST).is_empty(), "DeflectSpells must not trigger from behind without aura 288");
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_FROST).await,
+        Ok(true)
+    );
+    assert!(
+        spell_miss_reasons(&drain_opcodes(&srx), SPELL_FROST).is_empty(),
+        "DeflectSpells must not trigger from behind without aura 288"
+    );
 
     // 5. Add SPELL_AURA_IGNORE_HIT_DIRECTION (288) -> Deflect (9) even from behind!
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(c_guid).unwrap();
-        c.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(aura_app(1, AURA_IGNORE_DIR, c_guid, 0));
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(c_guid)
+            .unwrap();
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(aura_app(1, AURA_IGNORE_DIR, c_guid, 0));
     }
     let _ = drain_opcodes(&srx);
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_FROST).await, Ok(true));
-    assert_eq!(spell_miss_reasons(&drain_opcodes(&srx), SPELL_FROST), vec![SPELL_MISS_DEFLECT_LIKE_CPP]);
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_FROST).await,
+        Ok(true)
+    );
+    assert_eq!(
+        spell_miss_reasons(&drain_opcodes(&srx), SPELL_FROST),
+        vec![SPELL_MISS_DEFLECT_LIKE_CPP]
+    );
 
     // 6. Mechanic resist (117) on magic spell -> SpellMissLog(Resist=2)!
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(c_guid).unwrap();
-        c.unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(0);
-        c.unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(1);
-        c.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(aura_app(0, AURA_MECH_RESIST_SNARE, c_guid, 100));
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(c_guid)
+            .unwrap();
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(1);
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(aura_app(0, AURA_MECH_RESIST_SNARE, c_guid, 100));
     }
     let _ = drain_opcodes(&srx);
-    assert_eq!(cast_on_creature(&mut session, &hc, c_guid, SPELL_SNARE_MAGIC).await, Ok(true));
-    assert_eq!(spell_miss_reasons(&drain_opcodes(&srx), SPELL_SNARE_MAGIC), vec![SPELL_MISS_RESIST_LIKE_CPP]);
+    assert_eq!(
+        cast_on_creature(&mut session, &hc, c_guid, SPELL_SNARE_MAGIC).await,
+        Ok(true)
+    );
+    assert_eq!(
+        spell_miss_reasons(&drain_opcodes(&srx), SPELL_SNARE_MAGIC),
+        vec![SPELL_MISS_RESIST_LIKE_CPP]
+    );
 }
 
 #[tokio::test]
@@ -589,14 +947,29 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
         AURA_HONOR_50,
         0x01,
         [0; 15],
-        db2_effect(1, AURA_HONOR_50, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_HONOR_GAIN_PCT, 50, 0, 0, [0; 4]),
+        db2_effect(
+            1,
+            AURA_HONOR_50,
+            SPELL_EFFECT_APPLY_AURA,
+            SPELL_AURA_MOD_HONOR_GAIN_PCT,
+            50,
+            0,
+            0,
+            [0; 4],
+        ),
     )]);
     let ally_guid = ObjectGuid::create_player(1, 143_201);
     let horde_guid = ObjectGuid::create_player(1, 143_202);
     let ally2_guid = ObjectGuid::create_player(1, 143_203);
     let (mut session, manager, ally_h, srx, rrx) = make_session(
-        143_201, ally_guid, BG_MAP_WARSONG_GULCH_LIKE_CPP, bg_inst, 1,
-        spell_store, spell_misc_store, Arc::new(SpellClassOptionsStore::from_entries([])),
+        143_201,
+        ally_guid,
+        BG_MAP_WARSONG_GULCH_LIKE_CPP,
+        bg_inst,
+        1,
+        spell_store,
+        spell_misc_store,
+        Arc::new(SpellClassOptionsStore::from_entries([])),
     );
     {
         let mut mgr = manager.lock().unwrap();
@@ -611,7 +984,8 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
                 .entry(SPELL_AURA_MOD_HONOR_GAIN_PCT)
                 .or_default()
                 .push(AppliedAuraRef::new(AURA_HONOR_50 as u32, ally_guid, 0, 1));
-        }).unwrap();
+        })
+        .unwrap();
         for (guid, race, title) in [(horde_guid, 2u8, 10i32), (ally2_guid, 1u8, 10i32)] {
             let mut v = Box::new(Player::new(Some(2), false));
             v.unit_mut().world_mut().object_mut().create(guid);
@@ -627,7 +1001,8 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
                 vh,
                 MapKey::new(u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP), bg_inst),
                 Position::new(11.0, 10.0, 0.0, 0.0),
-            ).unwrap();
+            )
+            .unwrap();
         }
     }
 
@@ -643,7 +1018,9 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
     (swing_entry.handler)(&mut session, &hc, swing_pkt).await;
     let swing_out = drain_opcodes(&srx);
     assert!(
-        swing_out.iter().any(|(op, _)| *op == ServerOpcodes::AttackStart as u16),
+        swing_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AttackStart as u16),
         "CMSG_ATTACK_SWING on hostile alive player must emit SMSG_ATTACK_START"
     );
 
@@ -675,7 +1052,9 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
             },
         ))
         .unwrap();
-    session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+    session
+        .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+        .await;
     let realm_pkts = drain_opcodes(&rrx);
     let pvp_credit = realm_pkts
         .iter()
@@ -689,7 +1068,8 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
     assert!(orig_honor > 0 && honor == orig_honor);
     assert_eq!(target, horde_guid);
     assert_eq!(rank, 14);
-    let score = bg_match_player_score_snapshot_like_cpp(BG_MAP_WARSONG_GULCH_LIKE_CPP, bg_inst, ally_guid);
+    let score =
+        bg_match_player_score_snapshot_like_cpp(BG_MAP_WARSONG_GULCH_LIKE_CPP, bg_inst, ally_guid);
     assert_eq!(score.damage_done, 1_200);
     assert_eq!(score.killing_blows, 1);
     assert_eq!(score.honorable_kills, 1);
@@ -722,7 +1102,9 @@ async fn p2_143_pvp_melee_attack_swing_and_kill_awards_honor_pvp_credit_and_bg_s
             },
         ))
         .unwrap();
-    session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+    session
+        .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+        .await;
     assert!(
         !drain_opcodes(&rrx)
             .iter()

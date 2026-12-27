@@ -29,15 +29,15 @@ use wow_data::item::{
 };
 use wow_data::spell::{aura_types, spell_effect_types};
 use wow_data::{
-    DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellClassOptionsEntry, SpellClassOptionsStore,
-    SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellEffectInfo, SpellInfo,
-    SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
-    SpellPowerStore, SpellShapeshiftStore, SpellStore,
+    DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore,
+    SpellCastingRequirementsStore, SpellCategoriesStore, SpellClassOptionsEntry,
+    SpellClassOptionsStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
+    SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
+    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{
-    AppliedAuraRef, AuraApplicationLikeCpp, Creature, EQUIPMENT_SLOT_RANGED, Item,
-    MapObjectRecord, Player, PlayerInventoryItem, SpellCastMetadata,
+    AppliedAuraRef, AuraApplicationLikeCpp, Creature, EQUIPMENT_SLOT_RANGED, Item, MapObjectRecord,
+    Player, PlayerInventoryItem, SpellCastMetadata,
 };
 use wow_map::MapManager;
 use wow_packet::WorldPacket;
@@ -214,7 +214,11 @@ fn setup_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -504,7 +508,10 @@ fn cast_ammo_display_id_resolves_thrown_transmog_broken_and_no_ammo_aura() {
             .item_objects_mut()
             .get_mut(&thrown_guid)
             .unwrap()
-            .set_modifier(ItemModifier::TransmogAppearanceAllSpecs, MOD_APP_THROWN_TRANSMOG);
+            .set_modifier(
+                ItemModifier::TransmogAppearanceAllSpecs,
+                MOD_APP_THROWN_TRANSMOG,
+            );
     }
     let (d2, _) = sample(&session);
     assert_eq!(d2.ammo_display_id, Some(DISPLAY_THROWN_TRANSMOG as i32));
@@ -598,7 +605,14 @@ async fn druid_nourish_gains_twenty_pct_healing_with_druid_hot_on_player_and_cre
     ]);
     base.insert(
         SPELL_NOURISH as i32,
-        spell_info(SPELL_NOURISH as i32, spell_effect_types::SPELL_EFFECT_HEAL, 0, 1_000, 0, 0.0),
+        spell_info(
+            SPELL_NOURISH as i32,
+            spell_effect_types::SPELL_EFFECT_HEAL,
+            0,
+            1_000,
+            0,
+            0.0,
+        ),
     );
     base.insert(
         SPELL_HEALING_TOUCH as i32,
@@ -869,7 +883,12 @@ async fn druid_nourish_gains_twenty_pct_healing_with_druid_hot_on_player_and_cre
         .current_health();
     assert_eq!(ally_hp_1 - 2_000, 1_200);
 
-    apply_heal(&mut session, Some(SPELL_HEALING_TOUCH as i32), ally_guid, 1_000)
+    apply_heal(
+        &mut session,
+        Some(SPELL_HEALING_TOUCH as i32),
+        ally_guid,
+        1_000,
+    )
     .await
     .unwrap();
     let ally_hp_2 = manager
@@ -1033,23 +1052,32 @@ async fn creature_heal_absorb_consumes_runtime_applications_and_periodic_emits_l
             ));
     }
 
-    let parse_heal_absorb_log = |raw: &[u8]| -> (ObjectGuid, ObjectGuid, ObjectGuid, i32, i32, i32, i32) {
-        let mut p = WorldPacket::from_bytes(&raw[2..]);
-        let target = p.read_packed_guid().unwrap();
-        let caster = p.read_packed_guid().unwrap();
-        let healer = p.read_packed_guid().unwrap();
-        let absorb_sid = p.read_int32().unwrap();
-        let absorbed_sid = p.read_int32().unwrap();
-        let absorbed = p.read_int32().unwrap();
-        let orig_heal = p.read_int32().unwrap();
-        (target, caster, healer, absorb_sid, absorbed_sid, absorbed, orig_heal)
-    };
+    let parse_heal_absorb_log =
+        |raw: &[u8]| -> (ObjectGuid, ObjectGuid, ObjectGuid, i32, i32, i32, i32) {
+            let mut p = WorldPacket::from_bytes(&raw[2..]);
+            let target = p.read_packed_guid().unwrap();
+            let caster = p.read_packed_guid().unwrap();
+            let healer = p.read_packed_guid().unwrap();
+            let absorb_sid = p.read_int32().unwrap();
+            let absorbed_sid = p.read_int32().unwrap();
+            let absorbed = p.read_int32().unwrap();
+            let orig_heal = p.read_int32().unwrap();
+            (
+                target,
+                caster,
+                healer,
+                absorb_sid,
+                absorbed_sid,
+                absorbed,
+                orig_heal,
+            )
+        };
 
     // 1. Direct heal (200) against creature runtime_application heal-absorb (300) -> 200 absorbed, 100 left.
     let _ = drain_opcodes(&send_rx);
     apply_heal(&mut session, Some(SPELL_DIRECT_HEAL as i32), ally_guid, 200)
-    .await
-    .unwrap();
+        .await
+        .unwrap();
 
     let hp_after_direct = manager
         .lock()
@@ -1115,7 +1143,10 @@ async fn creature_heal_absorb_consumes_runtime_applications_and_periodic_emits_l
         )
     };
     assert_eq!(ally_hp_after_hot, 5_050);
-    assert!(!ally_slot0_present, "depleted runtime heal-absorb slot must be removed");
+    assert!(
+        !ally_slot0_present,
+        "depleted runtime heal-absorb slot must be removed"
+    );
     assert_eq!(player_hp_after_hot, 5_050);
 
     let frames2 = drain_opcodes(&send_rx);

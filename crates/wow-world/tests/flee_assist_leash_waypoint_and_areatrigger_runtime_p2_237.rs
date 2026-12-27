@@ -38,9 +38,10 @@ use wow_world_creature::{
     AREATRIGGER_ACTION_ADDAURA_LIKE_CPP, AreaTriggerActionSpecLikeCpp,
     AreaTriggerRuntimeMetadataLikeCpp, CREATURE_NOPATH_EVADE_TIME_MS_LIKE_CPP,
     CreatureFleeModeLikeCpp, DEFAULT_CREATURE_FLEE_ASSISTANCE_RADIUS_LIKE_CPP,
-    execute_do_flee_to_get_assistance_on_map_like_cpp, reset_area_trigger_runtime_for_tests_like_cpp,
-    reset_flee_assist_runtime_for_tests_like_cpp, spawn_area_trigger_on_map_like_cpp,
-    tick_area_triggers_on_maps_like_cpp, tick_creature_flee_and_evade_on_maps_like_cpp,
+    execute_do_flee_to_get_assistance_on_map_like_cpp,
+    reset_area_trigger_runtime_for_tests_like_cpp, reset_flee_assist_runtime_for_tests_like_cpp,
+    spawn_area_trigger_on_map_like_cpp, tick_area_triggers_on_maps_like_cpp,
+    tick_creature_flee_and_evade_on_maps_like_cpp,
 };
 use wow_world_test_support::map_objects::shared_map_manager;
 
@@ -51,7 +52,11 @@ fn spawn_online_player(
     reg: &PlayerRegistry,
     low: i64,
     pos: Position,
-) -> (ObjectGuid, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    ObjectGuid,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let guid = ObjectGuid::create_player(0, low);
     let mut p = Player::new(Some(low as u64), false);
     {
@@ -238,8 +243,11 @@ fn flee_for_assist_nopath_and_open_world_leash_evade_end_to_end_p2_237() {
 
     // 2. Tick 5s -> runner arrives at ally (CallAssistance), nopath_guid hits 5000ms NoPath evade,
     //    leashed_guid (> 60y from home) hits open-world leash evade + ThreatClear + full HP reset.
-    let summary =
-        tick_creature_flee_and_evade_on_maps_like_cpp(&mgr, &reg, CREATURE_NOPATH_EVADE_TIME_MS_LIKE_CPP);
+    let summary = tick_creature_flee_and_evade_on_maps_like_cpp(
+        &mgr,
+        &reg,
+        CREATURE_NOPATH_EVADE_TIME_MS_LIKE_CPP,
+    );
     assert_eq!(summary.assistance_calls, 1);
     assert_eq!(summary.nopath_evades, 1);
     assert_eq!(summary.leash_evades, 1);
@@ -250,15 +258,35 @@ fn flee_for_assist_nopath_and_open_world_leash_evade_end_to_end_p2_237() {
         let map = g.find_map(0, 0).unwrap().map();
         let ally = map.get_typed_creature(ally_guid).unwrap();
         assert!(
-            ally.unit().unit_flags_like_cpp().contains(UnitFlags::IN_COMBAT),
+            ally.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::IN_COMBAT),
             "ally must be pulled into combat by CallAssistance"
         );
         let nopath = map.get_typed_creature(nopath_guid).unwrap();
-        assert_eq!(nopath.unit().data().health, 2_000, "NoPath evade must restore full HP");
-        assert!(!nopath.unit().unit_flags_like_cpp().contains(UnitFlags::IN_COMBAT));
+        assert_eq!(
+            nopath.unit().data().health,
+            2_000,
+            "NoPath evade must restore full HP"
+        );
+        assert!(
+            !nopath
+                .unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::IN_COMBAT)
+        );
         let leashed = map.get_typed_creature(leashed_guid).unwrap();
-        assert_eq!(leashed.unit().data().health, 2_000, "leash evade must restore full HP");
-        assert!(!leashed.unit().unit_flags_like_cpp().contains(UnitFlags::IN_COMBAT));
+        assert_eq!(
+            leashed.unit().data().health,
+            2_000,
+            "leash evade must restore full HP"
+        );
+        assert!(
+            !leashed
+                .unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::IN_COMBAT)
+        );
     }
 
     reset_flee_assist_runtime_for_tests_like_cpp();
@@ -311,12 +339,14 @@ fn waypoint_polish_and_live_areatrigger_enter_exit_and_expiry_p2_237() {
     let (player_guid, _rx_inst, _rx_realm) =
         spawn_online_player(&mgr, &reg, 237_201, Position::new(102.0, 102.0, 0.0, 0.0));
 
-    let at_guid = ObjectGuid::create_world_object(HighGuid::AreaTrigger, 0, 1, 0, 0, 77_001, 237_301);
+    let at_guid =
+        ObjectGuid::create_world_object(HighGuid::AreaTrigger, 0, 1, 0, 0, 77_001, 237_301);
     let mut at = AreaTrigger::new();
     at.world_mut().object_mut().create(at_guid);
     at.world_mut().object_mut().set_entry(77_001);
     at.world_mut().set_map(0, 0).unwrap();
-    at.world_mut().relocate(Position::new(100.0, 100.0, 0.0, 0.0));
+    at.world_mut()
+        .relocate(Position::new(100.0, 100.0, 0.0, 0.0));
     at.world_mut().object_mut().add_to_world();
     at.set_shape_info(AreaTriggerShapeInfo {
         shape_type: AreaTriggerShapeType::Polygon,
@@ -343,7 +373,9 @@ fn waypoint_polish_and_live_areatrigger_enter_exit_and_expiry_p2_237() {
         }],
         ..Default::default()
     };
-    assert!(spawn_area_trigger_on_map_like_cpp(&mgr, 0, 0, at, meta, &mut dirty));
+    assert!(spawn_area_trigger_on_map_like_cpp(
+        &mgr, 0, 0, at, meta, &mut dirty
+    ));
     assert!(dirty.remove(&(0, 0)));
 
     let s1 = tick_area_triggers_on_maps_like_cpp(&mgr, &reg, 200, &mut dirty);
@@ -351,8 +383,20 @@ fn waypoint_polish_and_live_areatrigger_enter_exit_and_expiry_p2_237() {
     assert_eq!(s1.actions_executed, 1);
     {
         let g = mgr.lock().unwrap();
-        let p = g.find_map(0, 0).unwrap().map().get_typed_player(player_guid).unwrap();
-        assert!(p.unit().subsystems().auras.runtime_applications_like_cpp().values().any(|a| a.spell_id == 55_237));
+        let p = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(player_guid)
+            .unwrap();
+        assert!(
+            p.unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .any(|a| a.spell_id == 55_237)
+        );
     }
 
     // Expire trigger after remaining 800ms -> OnExit auto-removes aura, removes trigger, marks dirty_maps!
@@ -365,7 +409,14 @@ fn waypoint_polish_and_live_areatrigger_enter_exit_and_expiry_p2_237() {
         let map = g.find_map(0, 0).unwrap().map();
         assert!(map.get_area_trigger(at_guid).is_none());
         let p = map.get_typed_player(player_guid).unwrap();
-        assert!(!p.unit().subsystems().auras.runtime_applications_like_cpp().values().any(|a| a.spell_id == 55_237));
+        assert!(
+            !p.unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .any(|a| a.spell_id == 55_237)
+        );
     }
 
     reset_area_trigger_runtime_for_tests_like_cpp();

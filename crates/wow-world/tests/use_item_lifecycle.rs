@@ -18,12 +18,12 @@ use wow_data::item::{
     ItemEffectEntry, ItemEffectStore, ItemRecord, ItemSearchNameEntry, ItemSearchNameStore,
     ItemSparseTemplateEntry, ItemStatsStore, ItemStore,
 };
+use wow_data::spell::SpellInfo;
 use wow_data::spell::attributes::SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL;
 use wow_data::spell::spell_effect_types::{SPELL_EFFECT_APPLY_AURA, SPELL_EFFECT_HEAL};
-use wow_data::spell::SpellInfo;
 use wow_data::spell_db2::{
-    SpellCastTimesEntry, SpellCastTimesStore, SpellCategoriesEntry, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry,
+    SpellCastTimesEntry, SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry,
+    SpellCategoriesStore, SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry,
     SpellEffectDb2Store, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
     SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
 };
@@ -189,7 +189,11 @@ impl UseItemFixture {
             let mut mgr = manager.lock().unwrap();
             let map = mgr.create_world_map(0, 0);
             let mut player = Player::new(Some(1), false);
-            player.unit_mut().world_mut().object_mut().create(player_guid);
+            player
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .create(player_guid);
             player.unit_mut().world_mut().set_map(0, 0).unwrap();
             player
                 .unit_mut()
@@ -207,8 +211,18 @@ impl UseItemFixture {
                 .inventory_runtime_mut_like_cpp()
                 .set_equipment_inventory_authority_complete_like_cpp(true);
             player.set_currencies_loaded_like_cpp(true);
-            player.unit_mut().subsystems_mut().spells.history.cooldowns_loaded = true;
-            player.unit_mut().subsystems_mut().spells.history.charges_loaded = true;
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .cooldowns_loaded = true;
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .charges_loaded = true;
             map.map_mut()
                 .insert_map_object_record(MapObjectRecord::new_player(player).unwrap())
                 .unwrap();
@@ -246,9 +260,27 @@ impl UseItemFixture {
         });
 
         let specs = [
-            (1u32, POTION_SPELL_ID, 0u32, 60_000u32, SPELL_EFFECT_HEAL, 40i32, 0i32, 0u32),
+            (
+                1u32,
+                POTION_SPELL_ID,
+                0u32,
+                60_000u32,
+                SPELL_EFFECT_HEAL,
+                40i32,
+                0i32,
+                0u32,
+            ),
             (2, SCROLL_SPELL_ID, 0, 0, SPELL_EFFECT_APPLY_AURA, 5, 4, 0),
-            (3, TRINKET_SPELL_ID, 0, 120_000, SPELL_EFFECT_APPLY_AURA, 50, 4, 0),
+            (
+                3,
+                TRINKET_SPELL_ID,
+                0,
+                120_000,
+                SPELL_EFFECT_APPLY_AURA,
+                50,
+                4,
+                0,
+            ),
             (
                 4,
                 HEARTHSTONE_SPELL_ID,
@@ -259,7 +291,16 @@ impl UseItemFixture {
                 4,
                 SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL,
             ),
-            (5, HIGH_LEVEL_SPELL_ID, 0, 60_000, SPELL_EFFECT_HEAL, 500, 0, 0),
+            (
+                5,
+                HIGH_LEVEL_SPELL_ID,
+                0,
+                60_000,
+                SPELL_EFFECT_HEAL,
+                500,
+                0,
+                0,
+            ),
         ];
 
         let mut spell_store = wow_world_test_support::spell_catalog::canonical_spell_store(
@@ -271,7 +312,10 @@ impl UseItemFixture {
         let mut cooldowns = Vec::new();
         let mut cast_times = Vec::new();
         for (idx, sid, cast_ms, cd_ms, eff_type, bp, aura, attr0) in specs {
-            spell_store.insert(sid, make_spell_info(sid, cast_ms, cd_ms, eff_type, bp, aura));
+            spell_store.insert(
+                sid,
+                make_spell_info(sid, cast_ms, cd_ms, eff_type, bp, aura),
+            );
             let mut attributes = [0i32; 15];
             attributes[0] = attr0 as i32;
             let casting_time_index = if cast_ms > 0 {
@@ -365,20 +409,32 @@ impl UseItemFixture {
         session.set_spell_store(Arc::new(spell_store));
         session.set_spell_chain_store(Arc::new(SpellChainStoreLikeCpp::default()));
         session.set_spell_group_store(Arc::new(SpellGroupStoreLikeCpp::default()));
-        session.set_spell_group_stack_rule_store(Arc::new(
-            SpellGroupStackRuleStoreLikeCpp::default(),
-        ));
-        assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(
-            &mut session,
-            true
-        ));
+        session
+            .set_spell_group_stack_rule_store(Arc::new(SpellGroupStackRuleStoreLikeCpp::default()));
+        assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
 
         session.set_item_store(Arc::new(ItemStore::from_records([
-            item_record(POTION_ITEM_ID, ItemClass::Consumable, InventoryType::NonEquip),
-            item_record(SCROLL_ITEM_ID, ItemClass::Consumable, InventoryType::NonEquip),
+            item_record(
+                POTION_ITEM_ID,
+                ItemClass::Consumable,
+                InventoryType::NonEquip,
+            ),
+            item_record(
+                SCROLL_ITEM_ID,
+                ItemClass::Consumable,
+                InventoryType::NonEquip,
+            ),
             item_record(TRINKET_ITEM_ID, ItemClass::Armor, InventoryType::Trinket),
-            item_record(HEARTHSTONE_ITEM_ID, ItemClass::Miscellaneous, InventoryType::NonEquip),
-            item_record(HIGH_LEVEL_ITEM_ID, ItemClass::Consumable, InventoryType::NonEquip),
+            item_record(
+                HEARTHSTONE_ITEM_ID,
+                ItemClass::Miscellaneous,
+                InventoryType::NonEquip,
+            ),
+            item_record(
+                HIGH_LEVEL_ITEM_ID,
+                ItemClass::Consumable,
+                InventoryType::NonEquip,
+            ),
         ])));
         session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([
             (
@@ -514,7 +570,10 @@ impl UseItemFixture {
         item.set_count(count);
         let mut mgr = self.manager.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap();
-        let player = map.map_mut().get_typed_player_mut(self.player_guid).unwrap();
+        let player = map
+            .map_mut()
+            .get_typed_player_mut(self.player_guid)
+            .unwrap();
         player.store_top_level_item(slot, item_guid).unwrap();
         player
             .inventory_runtime_mut_like_cpp()
@@ -532,7 +591,10 @@ impl UseItemFixture {
     fn with_player_mut<R>(&self, f: impl FnOnce(&mut Player) -> R) -> R {
         let mut mgr = self.manager.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap();
-        f(map.map_mut().get_typed_player_mut(self.player_guid).unwrap())
+        f(map
+            .map_mut()
+            .get_typed_player_mut(self.player_guid)
+            .unwrap())
     }
 
     async fn dispatch_use_item(
@@ -621,9 +683,15 @@ async fn healing_potion_checks_full_hp_heals_consumes_stack_and_enforces_cooldow
             POTION_SPELL_ID,
         )
         .await;
-    assert!(heal_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare)));
     assert!(
-        heal_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellGo)),
+        heal_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare))
+    );
+    assert!(
+        heal_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellGo)),
         "expected SpellGo, got ops: {:?}, cast_failed: {:?}",
         heal_pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
         parse_cast_failed_reason(&heal_pkts)
@@ -668,12 +736,13 @@ async fn healing_potion_checks_full_hp_heals_consumes_stack_and_enforces_cooldow
 async fn charged_bind_on_use_item_binds_decrements_charges_and_blocks_zero_charges_like_cpp() {
     let mut fx = UseItemFixture::new(80);
     let scroll_guid = fx.give_item(7002, SCROLL_ITEM_ID, INVENTORY_SLOT_ITEM_START, 1, 3);
-    assert!(!fx.with_player(|p| p
-        .inventory_runtime_like_cpp()
-        .item_objects()
-        .get(&scroll_guid)
-        .unwrap()
-        .is_soul_bound()));
+    assert!(!fx.with_player(|p| {
+        p.inventory_runtime_like_cpp()
+            .item_objects()
+            .get(&scroll_guid)
+            .unwrap()
+            .is_soul_bound()
+    }));
 
     let pkts = fx
         .dispatch_use_item(
@@ -683,8 +752,14 @@ async fn charged_bind_on_use_item_binds_decrements_charges_and_blocks_zero_charg
             SCROLL_SPELL_ID,
         )
         .await;
-    assert!(pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare)));
-    assert!(pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellGo)));
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare))
+    );
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellGo))
+    );
     fx.with_player(|p| {
         let item = p
             .inventory_runtime_like_cpp()
@@ -741,10 +816,20 @@ async fn trinket_requires_equipped_slot_and_hearthstone_enforces_combat_and_time
     let eq_pkts = fx
         .dispatch_use_item(INVENTORY_SLOT_BAG_0, 12, eq_trinket, TRINKET_SPELL_ID)
         .await;
-    assert!(eq_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellGo)));
+    assert!(
+        eq_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellGo))
+    );
 
     // 3. Hearthstone while in combat -> InventoryChangeFailure(NotInCombat)
-    let hs_guid = fx.give_item(7005, HEARTHSTONE_ITEM_ID, INVENTORY_SLOT_ITEM_START + 1, 1, 0);
+    let hs_guid = fx.give_item(
+        7005,
+        HEARTHSTONE_ITEM_ID,
+        INVENTORY_SLOT_ITEM_START + 1,
+        1,
+        0,
+    );
     fx.with_player_mut(|p| {
         p.unit_mut().set_unit_flags_like_cpp(UnitFlags::IN_COMBAT);
     });
@@ -773,16 +858,22 @@ async fn trinket_requires_equipped_slot_and_hearthstone_enforces_combat_and_time
             HEARTHSTONE_SPELL_ID,
         )
         .await;
-    assert!(hs_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare)));
-    assert!(hs_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellStart)));
-    assert!(!hs_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::SpellGo)));
-    assert!(fx.with_player(|p| p
-        .unit()
-        .subsystems()
-        .spells
-        .execution
-        .active
-        .is_some()));
+    assert!(
+        hs_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellPrepare))
+    );
+    assert!(
+        hs_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellStart))
+    );
+    assert!(
+        !hs_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::SpellGo))
+    );
+    assert!(fx.with_player(|p| p.unit().subsystems().spells.execution.active.is_some()));
 }
 
 #[tokio::test]

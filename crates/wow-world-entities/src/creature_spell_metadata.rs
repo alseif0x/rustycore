@@ -194,9 +194,8 @@ pub fn creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_lik
                 .map(u32::from),
         )
         .is_some_and(|restriction| {
-            let creature_type_unrepresented =
-                restriction.target_creature_type_mask_like_cpp() != 0
-                    && config.chr_races_store.is_none();
+            let creature_type_unrepresented = restriction.target_creature_type_mask_like_cpp() != 0
+                && config.chr_races_store.is_none();
             let targets_unrepresented = (restriction.targets as u32
                 & !wow_world_core::session::CREATURE_SPELL_LIVE_EVALUABLE_TARGET_FLAGS_LIKE_CPP)
                 != 0;
@@ -388,11 +387,9 @@ pub fn creature_ai_effective_spell_info_like_cpp(
             ) {
                 effective.cast_time_ms = cast_time_ms;
             }
-            if let Some(power_costs) = store.power_costs_for_difficulty_like_cpp(
-                spell.spell_id,
-                difficulty_id,
-                diff_store,
-            ) {
+            if let Some(power_costs) =
+                store.power_costs_for_difficulty_like_cpp(spell.spell_id, difficulty_id, diff_store)
+            {
                 effective.power_costs = power_costs;
             }
         }

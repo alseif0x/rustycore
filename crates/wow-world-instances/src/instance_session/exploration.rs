@@ -101,11 +101,13 @@ pub async fn check_area_explore_and_outdoor_represented_with_catalogs_like_cpp<
 
     // C++ `Player::CheckAreaExploreAndOutdoor` (`Player.cpp:6234`): fire `RevealWorldMapOverlay`
     // (`43`) keyed by `area_id` (indexed via `WorldMapOverlay.db2` `AreaID[0..4]`) outside locks.
-    let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-        wow_world_core::session::CriteriaTypeLikeCpp::RevealWorldMapOverlay,
-        area_id,
-        1,
-    );
+    let _ = host
+        .hub_ref()
+        .update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::RevealWorldMapOverlay,
+            area_id,
+            1,
+        );
 
     if area_entry.exploration_level > 0 {
         use wow_packet::packets::misc::ExplorationExperience;

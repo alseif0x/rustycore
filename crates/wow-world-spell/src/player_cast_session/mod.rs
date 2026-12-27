@@ -41,9 +41,7 @@ pub use use_item::*;
 /// execution host, the request lifecycle runtime and the movement host the
 /// embedded `MoveUpdate` runs over).
 pub trait PlayerCastHostLikeCpp:
-    SpellExecutionHostLikeCpp
-    + crate::player_cast::Runtime
-    + wow_world_entities::CorpseHostLikeCpp
+    SpellExecutionHostLikeCpp + crate::player_cast::Runtime + wow_world_entities::CorpseHostLikeCpp
 {
     /// The World player-condition context, projected once per spell-click
     /// plan and viewed against this host at each condition.

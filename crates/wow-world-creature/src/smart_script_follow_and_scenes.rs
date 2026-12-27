@@ -194,7 +194,8 @@ pub(crate) fn apply_smart_follow_like_cpp(
         raw_angle as f32
     };
     let distance = (dist as f32) + 0.1;
-    let mut generator = FollowMovementGenerator::new(target_guid, distance, ChaseAngle::new(angle), None);
+    let mut generator =
+        FollowMovementGenerator::new(target_guid, distance, ChaseAngle::new(angle), None);
     generator.initialize_like_cpp();
     if map_entry
         .map_mut()
@@ -253,10 +254,8 @@ pub(crate) fn update_smart_follows_like_cpp(
             continue;
         };
         let diff_id = map_entry.difficulty() as u32;
-        let Some((owner_pos, owner_reach, owner_alive, in_combat, mov_flags)) = map_entry
-            .map()
-            .get_typed_creature(guid)
-            .map(|c| {
+        let Some((owner_pos, owner_reach, owner_alive, in_combat, mov_flags)) =
+            map_entry.map().get_typed_creature(guid).map(|c| {
                 (
                     c.position(),
                     c.unit().data().combat_reach,
@@ -291,53 +290,55 @@ pub(crate) fn update_smart_follows_like_cpp(
             };
             if arrived {
                 let _ = state.remove_follow(map_id, instance_id, guid);
-                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    if let Some((origin, range, bytes)) =
-                        clear_creature_follow_motion_like_cpp(creature)
-                    {
-                        broadcast_follow_movement_packet_like_cpp(
-                            map_id,
-                            instance_id,
-                            origin,
-                            range,
-                            bytes,
-                            recipients,
-                            deliveries,
-                        );
-                    }
-                    let _ = creature.forced_despawn_runtime(
-                        FOLLOW_COMPLETE_DESPAWN_MS_LIKE_CPP,
-                        0,
-                        unix_now(),
-                    );
-                    summary.state_mutations += 1;
-                    // Upstream TC `SmartAI::StopFollow` (`SmartAI.cpp:832-852`) clears
-                    // `_followGUID`/`_followCredit`/`_followCreditType` before `GetPlayer`,
-                    // so `player` is always null when invoking `SMART_EVENT_FOLLOW_COMPLETED`.
-                    if let Some(rt) = state.get_mut(map_id, instance_id, guid) {
-                        let ctx = build_event_context(creature, None, 0, 0, diff_id);
-                        let actions = rt.process_events_for(
-                            SmartEventType::FollowCompleted,
-                            &ctx,
-                            Some(store),
-                        );
-                        summary.events_processed += 1;
-                        for action in actions {
-                            apply_smart_action_to_creature(
-                                creature,
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        if let Some((origin, range, bytes)) =
+                            clear_creature_follow_motion_like_cpp(creature)
+                        {
+                            broadcast_follow_movement_packet_like_cpp(
                                 map_id,
                                 instance_id,
-                                guid,
-                                action,
-                                catalogs,
+                                origin,
+                                range,
+                                bytes,
                                 recipients,
-                                creature_names,
                                 deliveries,
-                                summary,
                             );
                         }
-                    }
-                });
+                        let _ = creature.forced_despawn_runtime(
+                            FOLLOW_COMPLETE_DESPAWN_MS_LIKE_CPP,
+                            0,
+                            unix_now(),
+                        );
+                        summary.state_mutations += 1;
+                        // Upstream TC `SmartAI::StopFollow` (`SmartAI.cpp:832-852`) clears
+                        // `_followGUID`/`_followCredit`/`_followCreditType` before `GetPlayer`,
+                        // so `player` is always null when invoking `SMART_EVENT_FOLLOW_COMPLETED`.
+                        if let Some(rt) = state.get_mut(map_id, instance_id, guid) {
+                            let ctx = build_event_context(creature, None, 0, 0, diff_id);
+                            let actions = rt.process_events_for(
+                                SmartEventType::FollowCompleted,
+                                &ctx,
+                                Some(store),
+                            );
+                            summary.events_processed += 1;
+                            for action in actions {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    action,
+                                    catalogs,
+                                    recipients,
+                                    creature_names,
+                                    deliveries,
+                                    summary,
+                                );
+                            }
+                        }
+                    });
                 continue;
             }
             follow.arrived_timer_ms = FOLLOW_ARRIVED_TIMER_MS_LIKE_CPP;
@@ -400,20 +401,25 @@ pub(crate) fn update_smart_follows_like_cpp(
                     target_is_walking,
                     owner_is_pet_of_target: false,
                 };
-                match follow.generator.update_like_cpp(true, true, diff_ms, snapshot) {
+                match follow
+                    .generator
+                    .update_like_cpp(true, true, diff_ms, snapshot)
+                {
                     FollowMovementAction::Launch(plan) => {
                         let dest = compute_pet_follow_position_like_cpp(
                             target_pos,
                             plan.desired_range + owner_reach + target_reach,
                             plan.desired_relative_angle,
                         );
-                        let walk = plan.target_is_walking || mov_flags.contains(MovementFlag::WALKING);
+                        let walk =
+                            plan.target_is_walking || mov_flags.contains(MovementFlag::WALKING);
                         follow.destination = Some(dest);
                         follow.walking = walk;
                         if can_move
                             && owner_pos.distance(&dest) > FOLLOW_ARRIVAL_EPSILON_LIKE_CPP
-                            && let Some(Some((origin, range, bytes))) =
-                                map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                            && let Some(Some((origin, range, bytes))) = map_entry
+                                .map_mut()
+                                .with_creature_mut_like_cpp(guid, |creature| {
                                     let range = creature.visibility_range_like_cpp();
                                     let (from, spline) =
                                         CreatureMovementLikeCpp::canonical_like_cpp(creature)
@@ -447,8 +453,9 @@ pub(crate) fn update_smart_follows_like_cpp(
                     | FollowMovementAction::ClearFollowMoveAndInform(_) => {
                         follow.destination = None;
                         follow.walking = false;
-                        if let Some(Some((origin, range, bytes))) =
-                            map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                        if let Some(Some((origin, range, bytes))) = map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(guid, |creature| {
                                 let stop = creature.stop_move_spline_like_cpp()?;
                                 let bytes = MonsterMoveStop {
                                     mover_guid: guid,
@@ -555,7 +562,12 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
     // `summoner_victim`, whereas `SmartScript.cpp:2005` only calls `AttackStart(unit)` when set.
     let should_attack = attack_invoker && invoker.is_some();
     for row in entries {
-        let pos = Position::new(row.position_x, row.position_y, row.position_z, row.orientation);
+        let pos = Position::new(
+            row.position_x,
+            row.position_y,
+            row.position_z,
+            row.orientation,
+        );
         let resolved_type =
             wow_entities::temp_summon_type_from_u32_like_cpp(u32::from(row.summon_type))
                 .unwrap_or(wow_constants::object::TempSummonType::ManualDespawn);
@@ -583,44 +595,46 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
         let store = catalogs.smart_scripts.as_ref();
         for (summon_guid, summon_entry) in spawned {
             if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    if let Some((rt, _)) = state.ensure_runtime(
-                        (map_id, instance_id, guid),
-                        summoner_entry,
-                        summoner_spawn,
-                        store,
-                    ) {
-                        let ctx = build_event_context(
-                            creature,
-                            Some(summon_guid),
-                            summon_entry,
-                            0,
-                            diff_id,
-                        );
-                        let chained = rt.process_events_for(
-                            SmartEventType::SummonedUnit,
-                            &ctx,
-                            Some(store),
-                        );
-                        if !chained.is_empty() {
-                            summary.events_processed += 1;
-                        }
-                        for next in chained {
-                            apply_smart_action_to_creature(
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        if let Some((rt, _)) = state.ensure_runtime(
+                            (map_id, instance_id, guid),
+                            summoner_entry,
+                            summoner_spawn,
+                            store,
+                        ) {
+                            let ctx = build_event_context(
                                 creature,
-                                map_id,
-                                instance_id,
-                                guid,
-                                next,
-                                catalogs,
-                                recipients,
-                                creature_names,
-                                deliveries,
-                                summary,
+                                Some(summon_guid),
+                                summon_entry,
+                                0,
+                                diff_id,
                             );
+                            let chained = rt.process_events_for(
+                                SmartEventType::SummonedUnit,
+                                &ctx,
+                                Some(store),
+                            );
+                            if !chained.is_empty() {
+                                summary.events_processed += 1;
+                            }
+                            for next in chained {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    next,
+                                    catalogs,
+                                    recipients,
+                                    creature_names,
+                                    deliveries,
+                                    summary,
+                                );
+                            }
                         }
-                    }
-                });
+                    });
             }
             crate::smart_script_combat::dispatch_just_summoned_smart_ai_like_cpp(
                 map_guard,
@@ -690,18 +704,19 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
         }) else {
             continue;
         };
-        let Some(scene_instance_id) = map_entry
-            .map_mut()
-            .get_typed_player_mut(target_guid)
-            .map(|p| {
-                p.gameplay_state_mut().scenes.allocate_template_like_cpp(
-                    tpl.scene_id,
-                    tpl.playback_flags,
-                    tpl.scene_package_id,
-                    tpl.encrypted,
-                    tpl.script_id.0,
-                )
-            })
+        let Some(scene_instance_id) =
+            map_entry
+                .map_mut()
+                .get_typed_player_mut(target_guid)
+                .map(|p| {
+                    p.gameplay_state_mut().scenes.allocate_template_like_cpp(
+                        tpl.scene_id,
+                        tpl.playback_flags,
+                        tpl.scene_package_id,
+                        tpl.encrypted,
+                        tpl.script_id.0,
+                    )
+                })
         else {
             continue;
         };
@@ -714,7 +729,12 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
                 scene_instance_id,
                 scene_script_package_id: tpl.scene_package_id as i32,
                 transport_guid: ObjectGuid::EMPTY,
-                location: [r.position.x, r.position.y, r.position.z, r.position.orientation],
+                location: [
+                    r.position.x,
+                    r.position.y,
+                    r.position.z,
+                    r.position.orientation,
+                ],
                 encrypted: tpl.encrypted,
             }
             .to_bytes(),
@@ -763,7 +783,11 @@ pub(crate) fn apply_smart_scene_cancel_like_cpp(
         let removed = map_entry
             .map_mut()
             .get_typed_player_mut(target_guid)
-            .map(|p| p.gameplay_state_mut().scenes.cancel_by_scene_id_like_cpp(scene_id))
+            .map(|p| {
+                p.gameplay_state_mut()
+                    .scenes
+                    .cancel_by_scene_id_like_cpp(scene_id)
+            })
             .unwrap_or_default();
         for scene_instance_id in removed {
             deliveries.push(CreatureTextDeliveryLikeCpp {

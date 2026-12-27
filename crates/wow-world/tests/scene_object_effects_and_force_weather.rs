@@ -220,7 +220,11 @@ fn make_session_on_shared_map(
     let handle = {
         let mut mgr = manager.lock().unwrap();
         let mut player = Box::new(Player::new(Some(1), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_race(1);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(80);
@@ -416,7 +420,10 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
     let mut group_info = GroupInfo::new(caster_guid);
     let group_id = group_info.group_guid;
     let _ = group_info.add_member(party_mate_guid);
-    let group_guid = ObjectGuid::new(((HighGuid::Party as i64) << 58) | (1_i64 << 42), group_id as i64);
+    let group_guid = ObjectGuid::new(
+        ((HighGuid::Party as i64) << 58) | (1_i64 << 42),
+        group_id as i64,
+    );
     groups.register_group_like_cpp(group_id, group_info);
     {
         let mut mgr = manager.lock().unwrap();
@@ -485,11 +492,11 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
 
     let public_scene_guid = {
         let mgr = manager.lock().unwrap();
-        let nearby = mgr.find_map(0, 0).unwrap().map().nearby_cell_guids_like_cpp(
-            dst_pos.x,
-            dst_pos.y,
-            20.0,
-        );
+        let nearby = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .nearby_cell_guids_like_cpp(dst_pos.x, dst_pos.y, 20.0);
         assert_eq!(nearby.grid.scene_objects.len(), 1);
         let sg = *nearby.grid.scene_objects.iter().next().unwrap();
         mgr.find_map(0, 0)
@@ -503,9 +510,24 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
             });
         sg
     };
-    assert!(caster_sess.core().client_visible_guids_like_cpp.contains(&public_scene_guid));
-    assert!(mate_sess.core().client_visible_guids_like_cpp.contains(&public_scene_guid));
-    assert!(bystander_sess.core().client_visible_guids_like_cpp.contains(&public_scene_guid));
+    assert!(
+        caster_sess
+            .core()
+            .client_visible_guids_like_cpp
+            .contains(&public_scene_guid)
+    );
+    assert!(
+        mate_sess
+            .core()
+            .client_visible_guids_like_cpp
+            .contains(&public_scene_guid)
+    );
+    assert!(
+        bystander_sess
+            .core()
+            .client_visible_guids_like_cpp
+            .contains(&public_scene_guid)
+    );
 
     // 3. Personal/Private SceneObject (197) linked to an aura cast:
     //    visible to caster AND party_mate, hidden from bystander!
@@ -540,11 +562,11 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
 
     let private_scene_guid = {
         let mgr = manager.lock().unwrap();
-        let nearby = mgr.find_map(0, 0).unwrap().map().nearby_cell_guids_like_cpp(
-            dst_pos.x,
-            dst_pos.y,
-            20.0,
-        );
+        let nearby = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .nearby_cell_guids_like_cpp(dst_pos.x, dst_pos.y, 20.0);
         let sg = nearby
             .grid
             .scene_objects
@@ -565,9 +587,17 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
             });
         sg
     };
-    assert!(caster_sess.core().client_visible_guids_like_cpp.contains(&private_scene_guid));
     assert!(
-        mate_sess.core().client_visible_guids_like_cpp.contains(&private_scene_guid),
+        caster_sess
+            .core()
+            .client_visible_guids_like_cpp
+            .contains(&private_scene_guid)
+    );
+    assert!(
+        mate_sess
+            .core()
+            .client_visible_guids_like_cpp
+            .contains(&private_scene_guid),
         "party member must see creator's private SceneObject (Object.cpp:1488-1506)"
     );
     assert!(
@@ -583,8 +613,14 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
         let mut mgr = manager.lock().unwrap();
         let _ = mgr.update(50);
         let map = mgr.find_map(0, 0).unwrap().map();
-        assert!(map.with_scene_object_like_cpp(public_scene_guid, |_| ()).is_some());
-        assert!(map.with_scene_object_like_cpp(private_scene_guid, |_| ()).is_some());
+        assert!(
+            map.with_scene_object_like_cpp(public_scene_guid, |_| ())
+                .is_some()
+        );
+        assert!(
+            map.with_scene_object_like_cpp(private_scene_guid, |_| ())
+                .is_some()
+        );
     }
 
     // 5. Removing linked aura despawns private SceneObject on next MapManager::update,
@@ -604,11 +640,13 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
         let _ = mgr.update(50);
         let map = mgr.find_map(0, 0).unwrap().map();
         assert!(
-            map.with_scene_object_like_cpp(private_scene_guid, |_| ()).is_none(),
+            map.with_scene_object_like_cpp(private_scene_guid, |_| ())
+                .is_none(),
             "removing linked aura must despawn aura-linked SceneObject on MapManager::update"
         );
         assert!(
-            map.with_scene_object_like_cpp(public_scene_guid, |_| ()).is_some(),
+            map.with_scene_object_like_cpp(public_scene_guid, |_| ())
+                .is_some(),
             "non-aura public SceneObject must stay alive while creator exists"
         );
     }
@@ -620,7 +658,8 @@ async fn p2_149_scene_object_196_197_spawns_private_group_visibility_and_lifecyc
         let _ = mgr.update(50);
         let map = mgr.find_map(0, 0).unwrap().map();
         assert!(
-            map.with_scene_object_like_cpp(public_scene_guid, |_| ()).is_none(),
+            map.with_scene_object_like_cpp(public_scene_guid, |_| ())
+                .is_none(),
             "detaching creator must despawn SceneObject on MapManager::update"
         );
     }
@@ -729,7 +768,11 @@ async fn p2_149_force_weather_331_emits_on_apply_respects_stack_and_restores_zon
     let slot_of = |sess: &WorldSession, sid: i32| {
         sess.hub_ref()
             .resolved_player_visible_auras_like_cpp()
-            .and_then(|a| a.values().find(|app| app.spell_id == sid).map(|app| app.slot))
+            .and_then(|a| {
+                a.values()
+                    .find(|app| app.spell_id == sid)
+                    .map(|app| app.slot)
+            })
     };
 
     // 3. Removing Rain while Snow is STILL active must NOT emit restore (Map.cpp:3853).

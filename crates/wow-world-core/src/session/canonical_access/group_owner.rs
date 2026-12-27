@@ -9,15 +9,16 @@ use crate::session::mailbox::{
     ApplyGroupJoinLikeCppCommand, ApplyGroupRemovalLikeCppCommand, SessionCommand,
 };
 use crate::session::state::SessionCore;
-use wow_constants::movement::MovementFlag;
 use wow_constants::UnitFlags;
+use wow_constants::movement::MovementFlag;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{
     AppliedAuraRef, AuraApplicationLikeCpp, PlayerBattlegroundEntryPointLikeCpp, PlayerGroupState,
-    capture_battleground_entry_point_like_cpp, resolve_battleground_entry_point_for_return_like_cpp,
+    capture_battleground_entry_point_like_cpp,
+    resolve_battleground_entry_point_for_return_like_cpp,
 };
-use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::ServerPacket;
+use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
 use wow_social::group::GroupRegistry;
 use wow_social::group::{
     GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_TYPE_NONE_LIKE_CPP, GROUP_TYPE_NORMAL_LIKE_CPP,
@@ -283,7 +284,9 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         guard.with_player_mut_like_cpp(handle, |player| {
             let unit = player.unit();
             let sub = unit.subsystems();
-            let has_gm_freeze_aura = sub.auras.has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
+            let has_gm_freeze_aura = sub
+                .auras
+                .has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
                 || sub
                     .auras
                     .runtime_applications_like_cpp()
@@ -301,10 +304,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                 current_map_id: unit.world().map_id(),
             };
             let return_location = resolve_battleground_entry_point_for_return_like_cpp(player);
-            if teleport_out
-                && gates.current_map_id == dungeon_map_id
-                && return_location.is_some()
-            {
+            if teleport_out && gates.current_map_id == dungeon_map_id && return_location.is_some() {
                 // C++ `Player::TeleportToBGEntryPoint` (`Player.cpp:1483-1492`):
                 // schedule delayed mount and taxi restore before starting teleport.
                 player.gameplay_state_mut().delayed_operations |=
@@ -336,7 +336,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                 }
                 // C++ `LFGMgr.cpp:1426`: `player->FinishTaxiFlight()`.
                 if player.gameplay_state().taxi.is_in_flight_like_cpp()
-                    || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
+                    || !player
+                        .gameplay_state()
+                        .taxi
+                        .destinations_like_cpp()
+                        .is_empty()
                 {
                     let taxi_flags = (UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI).bits();
                     player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
@@ -374,7 +378,9 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         self.core.with_owned_player_like_cpp(|player| {
             let unit = player.unit();
             let sub = unit.subsystems();
-            let has_gm_freeze_aura = sub.auras.has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
+            let has_gm_freeze_aura = sub
+                .auras
+                .has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
                 || sub
                     .auras
                     .runtime_applications_like_cpp()
@@ -444,9 +450,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                 local_group_synced = guard
                     .with_player_mut_like_cpp(handle, |player| {
                         player.set_group_like_cpp(Some(local_state));
-                        if local_needs_cooldown
-                            && let Some(pg) = local_player_guid
-                        {
+                        if local_needs_cooldown && let Some(pg) = local_player_guid {
                             local_cooldown_packet = apply_lfg_aura_on_player_like_cpp(
                                 player,
                                 pg,
@@ -547,13 +551,17 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         guids: &[ObjectGuid],
         item_stats_store: Option<&wow_data::ItemStatsStore>,
         map_store: Option<&wow_data::MapStore>,
-    ) -> Option<Vec<(ObjectGuid, Option<crate::session::directory::PlayerLfgDirectorySnapshotLikeCpp>)>>
-    {
-        Some(self.core.player_registry()?.lfg_member_directory_snapshots_like_cpp(
-            guids,
-            item_stats_store,
-            map_store,
-        ))
+    ) -> Option<
+        Vec<(
+            ObjectGuid,
+            Option<crate::session::directory::PlayerLfgDirectorySnapshotLikeCpp>,
+        )>,
+    > {
+        Some(
+            self.core
+                .player_registry()?
+                .lfg_member_directory_snapshots_like_cpp(guids, item_stats_store, map_store),
+        )
     }
 
     /// Remove `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) from the session's own canonical
@@ -606,9 +614,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         .is_some_and(|reg| reg.group_presence(g).is_some())
             })
             .collect();
-        self.core
-            .group_registry()?
-            .remove_member_lfg_kick_like_cpp(group_guid, victim_guid, &connected_members)
+        self.core.group_registry()?.remove_member_lfg_kick_like_cpp(
+            group_guid,
+            victim_guid,
+            &connected_members,
+        )
     }
 
     /// Deliver `ApplyGroupRemovalLikeCppCommand` to `victim_guid` if connected, or mark

@@ -29,7 +29,7 @@ use wow_data::item::stats::{
 };
 use wow_data::spell::spell_effect_types as et;
 use wow_data::spell_db2::{
-    SpellCastTimesStore, SpellCategoriesStore, SpellCastingRequirementsStore, SpellCooldownsStore,
+    SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesStore, SpellCooldownsStore,
     SpellEffectDb2Entry, SpellEffectDb2Store, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
     SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
 };
@@ -92,19 +92,45 @@ struct TestStores {
 
 fn sparse_tpl(flags0: u32, flags2: u32, stackable: i32, inv_type: i8) -> ItemSparseTemplateEntry {
     ItemSparseTemplateEntry {
-        flags: [flags0, 0, flags2, 0], bag_family: 0, start_quest_id: 0, stackable, max_count: 0,
-        lock_id: 0, required_reputation_rank: 0, sell_price: 0, buy_price: 0, vendor_stack_count: 1,
-        price_variance: 0.0, price_random_value: 0.0, max_durability: 0, other_faction_item_id: 0,
-        content_tuning_id: 0, player_level_to_item_level_curve_id: 0, limit_category: 0,
-        instance_bound: 0, zone_bound: [0, 0], required_reputation_faction: 0, allowable_class: -1,
-        required_expansion: 0, bonding: 0, container_slots: 0, inventory_type: inv_type,
+        flags: [flags0, 0, flags2, 0],
+        bag_family: 0,
+        start_quest_id: 0,
+        stackable,
+        max_count: 0,
+        lock_id: 0,
+        required_reputation_rank: 0,
+        sell_price: 0,
+        buy_price: 0,
+        vendor_stack_count: 1,
+        price_variance: 0.0,
+        price_random_value: 0.0,
+        max_durability: 0,
+        other_faction_item_id: 0,
+        content_tuning_id: 0,
+        player_level_to_item_level_curve_id: 0,
+        limit_category: 0,
+        instance_bound: 0,
+        zone_bound: [0, 0],
+        required_reputation_faction: 0,
+        allowable_class: -1,
+        required_expansion: 0,
+        bonding: 0,
+        container_slots: 0,
+        inventory_type: inv_type,
     }
 }
 
 fn item_rec(id: u32, class_id: u8, subclass_id: u8, inv_type: i8) -> ItemRecord {
     ItemRecord {
-        id, class_id, subclass_id, material: 0, inventory_type: inv_type, sheathe_type: 0,
-        random_select: 0, random_suffix_group_id: 0, scaling_stat_distribution_id: 0,
+        id,
+        class_id,
+        subclass_id,
+        material: 0,
+        inventory_type: inv_type,
+        sheathe_type: 0,
+        random_select: 0,
+        random_suffix_group_id: 0,
+        scaling_stat_distribution_id: 0,
         scaling_stat_value: 0,
     }
 }
@@ -113,24 +139,56 @@ fn db2_misc(id: u32, spell_id: i32, dur_idx: u16, attr1: u32) -> SpellMiscEntry 
     let mut attributes = [0i32; 15];
     attributes[1] = attr1 as i32;
     SpellMiscEntry {
-        id, attributes, difficulty_id: 0, casting_time_index: 0, duration_index: dur_idx,
-        range_index: 0, school_mask: 1, speed: 0.0, launch_delay: 0.0, min_duration: 0.0,
-        spell_icon_file_data_id: 0, active_icon_file_data_id: 0, content_tuning_id: 0,
-        show_future_spell_player_condition_id: 0, spell_id: spell_id as u32,
+        id,
+        attributes,
+        difficulty_id: 0,
+        casting_time_index: 0,
+        duration_index: dur_idx,
+        range_index: 0,
+        school_mask: 1,
+        speed: 0.0,
+        launch_delay: 0.0,
+        min_duration: 0.0,
+        spell_icon_file_data_id: 0,
+        active_icon_file_data_id: 0,
+        content_tuning_id: 0,
+        show_future_spell_player_condition_id: 0,
+        spell_id: spell_id as u32,
     }
 }
 
 fn db2_eff(id: u32, spell_id: i32, effect: u32, misc0: i32, item_type: i32) -> SpellEffectDb2Entry {
     SpellEffectDb2Entry {
-        id, difficulty_id: 0, effect_index: 0, effect, effect_amplitude: 0.0, effect_attributes: 0,
-        effect_aura: 0, effect_aura_period: 0, effect_base_points: 0, effect_bonus_coefficient: 0.0,
-        effect_chain_amplitude: 1.0, effect_chain_targets: 0, effect_die_sides: 0,
-        effect_item_type: item_type, effect_mechanic: 0, effect_points_per_resource: 0.0,
-        effect_pos_facing: 0.0, effect_real_points_per_level: 0.0, effect_trigger_spell: 0,
-        bonus_coefficient_from_ap: 0.0, pvp_multiplier: 1.0, coefficient: 0.0, variance: 0.0,
-        resource_coefficient: 0.0, group_size_base_points_coefficient: 0.0,
-        effect_misc_value: [misc0, 0], effect_radius_index: [0; 2], effect_spell_class_mask: [0; 4],
-        implicit_target: [0; 2], spell_id: spell_id as u32,
+        id,
+        difficulty_id: 0,
+        effect_index: 0,
+        effect,
+        effect_amplitude: 0.0,
+        effect_attributes: 0,
+        effect_aura: 0,
+        effect_aura_period: 0,
+        effect_base_points: 0,
+        effect_bonus_coefficient: 0.0,
+        effect_chain_amplitude: 1.0,
+        effect_chain_targets: 0,
+        effect_die_sides: 0,
+        effect_item_type: item_type,
+        effect_mechanic: 0,
+        effect_points_per_resource: 0.0,
+        effect_pos_facing: 0.0,
+        effect_real_points_per_level: 0.0,
+        effect_trigger_spell: 0,
+        bonus_coefficient_from_ap: 0.0,
+        pvp_multiplier: 1.0,
+        coefficient: 0.0,
+        variance: 0.0,
+        resource_coefficient: 0.0,
+        group_size_base_points_coefficient: 0.0,
+        effect_misc_value: [misc0, 0],
+        effect_radius_index: [0; 2],
+        effect_spell_class_mask: [0; 4],
+        implicit_target: [0; 2],
+        spell_id: spell_id as u32,
     }
 }
 
@@ -161,64 +219,127 @@ fn build_stores() -> TestStores {
     ]);
     for eff in &eff_entries {
         let sid = eff.spell_id as i32;
-        base.insert(sid, SpellInfo {
-            spell_id: sid, cast_time_ms: 0, cooldown_ms: 0, recovery_time_ms: 0,
-            effect_type: eff.effect, effect_base_points: 0, effect_bonus_coefficient: 0.0,
-            aura_type: None, display_flags: 0, requires_spell_focus: 0, power_costs: Vec::new(),
-            effects: vec![SpellEffectInfo {
-                effect_index: 0, effect: eff.effect, effect_misc_value_1: eff.effect_misc_value[0],
-                ..Default::default()
-            }],
-        });
+        base.insert(
+            sid,
+            SpellInfo {
+                spell_id: sid,
+                cast_time_ms: 0,
+                cooldown_ms: 0,
+                recovery_time_ms: 0,
+                effect_type: eff.effect,
+                effect_base_points: 0,
+                effect_bonus_coefficient: 0.0,
+                aura_type: None,
+                display_flags: 0,
+                requires_spell_focus: 0,
+                power_costs: Vec::new(),
+                effects: vec![SpellEffectInfo {
+                    effect_index: 0,
+                    effect: eff.effect,
+                    effect_misc_value_1: eff.effect_misc_value[0],
+                    ..Default::default()
+                }],
+            },
+        );
     }
     let spell_store = Arc::new(base.hydrate_effective_core_db2_like_cpp(
         EffectiveCoreSpellDb2StoresLikeCpp::new(
-            SpellCategoriesStore::from_entries([]), SpellMiscStore::from_entries(misc_entries.clone()),
-            SpellEffectDb2Store::from_entries(eff_entries), SpellShapeshiftStore::from_entries([]),
-            SpellInterruptsStore::from_entries([]), SpellCastTimesStore::from_entries([]),
-            SpellCooldownsStore::from_entries([]), SpellCastingRequirementsStore::from_entries([]),
-            SpellPowerStore::from_entries([]), SpellPowerDifficultyStore::from_entries([]),
+            SpellCategoriesStore::from_entries([]),
+            SpellMiscStore::from_entries(misc_entries.clone()),
+            SpellEffectDb2Store::from_entries(eff_entries),
+            SpellShapeshiftStore::from_entries([]),
+            SpellInterruptsStore::from_entries([]),
+            SpellCastTimesStore::from_entries([]),
+            SpellCooldownsStore::from_entries([]),
+            SpellCastingRequirementsStore::from_entries([]),
+            SpellPowerStore::from_entries([]),
+            SpellPowerDifficultyStore::from_entries([]),
         ),
     ));
     let dur_store = Arc::new(SpellDurationStore::from_entries([SpellDurationEntry {
-        id: 1, duration: 22_000, duration_per_level: 0, max_duration: 22_000,
+        id: 1,
+        duration: 22_000,
+        duration_per_level: 0,
+        max_duration: 22_000,
     }]));
     let item_store = Arc::new(ItemStore::from_records([
-        item_rec(ITEM_ARMOR_VELLUM, 7, 12, 0), item_rec(ITEM_ENCHANT_SCROLL, 0, 6, 0),
-        item_rec(ITEM_CHEST_ARMOR, 4, 1, 5), item_rec(ITEM_SWORD_WRONG_CLASS, 2, 7, 13),
+        item_rec(ITEM_ARMOR_VELLUM, 7, 12, 0),
+        item_rec(ITEM_ENCHANT_SCROLL, 0, 6, 0),
+        item_rec(ITEM_CHEST_ARMOR, 4, 1, 5),
+        item_rec(ITEM_SWORD_WRONG_CLASS, 2, 7, 13),
     ]));
-    let stats_store = Arc::new(ItemStatsStore::from_sparse_and_random_property_templates([
-        (ITEM_ARMOR_VELLUM, sparse_tpl(0, ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP, 20, 0)),
-        (ITEM_ENCHANT_SCROLL, sparse_tpl(ITEM_FLAG_NO_REAGENT_COST_LIKE_CPP, 0, 20, 0)),
-        (ITEM_CHEST_ARMOR, sparse_tpl(0, 0, 1, 5)),
-        (ITEM_SWORD_WRONG_CLASS, sparse_tpl(0, 0, 1, 13)),
-    ], []));
-    let equipped_store = Arc::new(SpellEquippedItemsStore::from_entries([SpellEquippedItemsEntry {
-        id: 1, spell_id: SPELL_ENCHANT_CHEST, equipped_item_class: 4,
-        equipped_item_inv_types: 1 << 5, equipped_item_subclass: 0,
-    }]));
+    let stats_store = Arc::new(ItemStatsStore::from_sparse_and_random_property_templates(
+        [
+            (
+                ITEM_ARMOR_VELLUM,
+                sparse_tpl(0, ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP, 20, 0),
+            ),
+            (
+                ITEM_ENCHANT_SCROLL,
+                sparse_tpl(ITEM_FLAG_NO_REAGENT_COST_LIKE_CPP, 0, 20, 0),
+            ),
+            (ITEM_CHEST_ARMOR, sparse_tpl(0, 0, 1, 5)),
+            (ITEM_SWORD_WRONG_CLASS, sparse_tpl(0, 0, 1, 13)),
+        ],
+        [],
+    ));
+    let equipped_store = Arc::new(SpellEquippedItemsStore::from_entries([
+        SpellEquippedItemsEntry {
+            id: 1,
+            spell_id: SPELL_ENCHANT_CHEST,
+            equipped_item_class: 4,
+            equipped_item_inv_types: 1 << 5,
+            equipped_item_subclass: 0,
+        },
+    ]));
     let enchant_store = Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
-            id: ENCHANT_ID_SUPER_STATS as u32, effect_arg: [0; 3], effect_scaling_points: [0.0; 3],
-            effect_points_min: [0; 3], item_visual: 0, flags: SpellItemEnchantmentFlags::empty(),
-            required_skill_id: 0, required_skill_rank: 0, item_level: 0, charges: 0,
-            effect: [0; 3], condition_id: 0, min_level: 0, max_level: 0,
+            id: ENCHANT_ID_SUPER_STATS as u32,
+            effect_arg: [0; 3],
+            effect_scaling_points: [0.0; 3],
+            effect_points_min: [0; 3],
+            item_visual: 0,
+            flags: SpellItemEnchantmentFlags::empty(),
+            required_skill_id: 0,
+            required_skill_rank: 0,
+            item_level: 0,
+            charges: 0,
+            effect: [0; 3],
+            condition_id: 0,
+            min_level: 0,
+            max_level: 0,
         },
     ]));
     let skill_store = Arc::new(SkillStore::from_skill_line_abilities_like_cpp([
         SkillLineAbilityRecord {
-            id: 1, race_mask: 0, skill_line: 333, spell: SPELL_ENCHANT_CHEST,
-            min_skill_line_rank: 1, class_mask: 0, supercedes_spell: 0, acquire_method: 0,
-            trivial_rank_high: 450, trivial_rank_low: 450, flags: 0, num_skill_ups: 1,
+            id: 1,
+            race_mask: 0,
+            skill_line: 333,
+            spell: SPELL_ENCHANT_CHEST,
+            min_skill_line_rank: 1,
+            class_mask: 0,
+            supercedes_spell: 0,
+            acquire_method: 0,
+            trivial_rank_high: 450,
+            trivial_rank_low: 450,
+            flags: 0,
+            num_skill_ups: 1,
             skillup_skill_line_id: 333,
         },
     ]));
     let go_templates = Arc::new(GameObjectTemplateLifecycleStoreLikeCpp::from_templates([
         GameObjectTemplateLifecycleRecordLikeCpp {
-            entry: GO_ENTRY_FISHING_BOBBER, go_type: GAMEOBJECT_TYPE_FISHING_NODE, display_id: 668,
-            name: "Fishing Bobber".into(), size: 1.0, data: [0; MAX_GAMEOBJECT_DATA],
-            content_tuning_id: 0, ai_name: String::new(), script_name: String::new(),
-            string_id: String::new(), addon: None,
+            entry: GO_ENTRY_FISHING_BOBBER,
+            go_type: GAMEOBJECT_TYPE_FISHING_NODE,
+            display_id: 668,
+            name: "Fishing Bobber".into(),
+            size: 1.0,
+            data: [0; MAX_GAMEOBJECT_DATA],
+            content_tuning_id: 0,
+            ai_name: String::new(),
+            script_name: String::new(),
+            string_id: String::new(),
+            addon: None,
         },
     ]));
     TestStores {
@@ -282,7 +403,9 @@ fn spawn_session(
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -509,7 +632,8 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
     assert_eq!(read_skill(&session, 333), 301);
     assert!(
         std::iter::from_fn(|| rx_inst.try_recv().ok())
-            .any(|raw| WorldPacket::from_bytes(&raw).server_opcode() == Some(ServerOpcodes::ItemPushResult)),
+            .any(|raw| WorldPacket::from_bytes(&raw).server_opcode()
+                == Some(ServerOpcodes::ItemPushResult)),
         "vellum scroll creation must emit SMSG_ITEM_PUSH_RESULT"
     );
 
@@ -544,7 +668,10 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
             None
         }
     });
-    assert_eq!(cast_fail_reason, Some(SpellCastResult::TotemCategory as i32));
+    assert_eq!(
+        cast_fail_reason,
+        Some(SpellCastResult::TotemCategory as i32)
+    );
     assert_eq!(
         session.core().with_owned_player_like_cpp(|p| {
             p.inventory_runtime_like_cpp()
@@ -576,7 +703,11 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
     let (chest_enchant, chest_bop_tradeable) = session
         .core()
         .with_owned_player_like_cpp(|p| {
-            let c = p.inventory_runtime_like_cpp().item_objects().get(&chest_guid).unwrap();
+            let c = p
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .get(&chest_guid)
+                .unwrap();
             (
                 c.data().enchantments[EnchantmentSlot::EnhancementPermanent as usize].id,
                 c.has_item_flag(ItemFieldFlags::BOP_TRADEABLE),
@@ -623,19 +754,22 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
 
     // 5. Full backpack rejects enchanting vellum with `InventoryChangeFailure(InvFull)` + `DontReport`.
     let _ = session.core().mutate_canonical_player_like_cpp(|p| {
-        for obj in p.inventory_runtime_mut_like_cpp().item_objects_mut().values_mut() {
+        for obj in p
+            .inventory_runtime_mut_like_cpp()
+            .item_objects_mut()
+            .values_mut()
+        {
             if obj.object().entry() == ITEM_ENCHANT_SCROLL {
                 obj.set_count(20);
             }
         }
     });
     for slot in 26u8..39u8 {
-        if session
-            .core()
-            .with_owned_player_like_cpp(|p| {
-                p.inventory_runtime_like_cpp().inventory_items().contains_key(&slot)
-            })
-            == Some(false)
+        if session.core().with_owned_player_like_cpp(|p| {
+            p.inventory_runtime_like_cpp()
+                .inventory_items()
+                .contains_key(&slot)
+        }) == Some(false)
         {
             add_backpack_item(
                 &mut session,
@@ -690,13 +824,7 @@ async fn canonical_fishing_bobber_spawn_splash_catch_early_escape_and_cancel_lik
     let registry = Arc::new(PlayerRegistry::new());
     let fisher_pos = Position::new(10.0, 20.0, 5.0, 0.0);
     let (mut fisher, rx_inst, rx_realm, fisher_guid) = spawn_session(
-        &canonical,
-        &registry,
-        218_010,
-        218_010,
-        "Fisher",
-        fisher_pos,
-        &stores,
+        &canonical, &registry, 218_010, 218_010, "Fisher", fisher_pos, &stores,
     );
     let (mut bystander, bystander_inst, _bystander_realm, bystander_guid) = spawn_session(
         &canonical,
@@ -763,8 +891,9 @@ async fn canonical_fishing_bobber_spawn_splash_catch_early_escape_and_cancel_lik
         assert!(go.respawn_time() > 0);
         (guid, go.respawn_time())
     };
-    let saw_channel_values = std::iter::from_fn(|| rx_inst.try_recv().ok())
-        .any(|raw| WorldPacket::from_bytes(&raw).server_opcode() == Some(ServerOpcodes::UpdateObject));
+    let saw_channel_values = std::iter::from_fn(|| rx_inst.try_recv().ok()).any(|raw| {
+        WorldPacket::from_bytes(&raw).server_opcode() == Some(ServerOpcodes::UpdateObject)
+    });
     assert!(
         saw_channel_values,
         "fishing bobber spawn must publish ChannelObjects[0] VALUES update"

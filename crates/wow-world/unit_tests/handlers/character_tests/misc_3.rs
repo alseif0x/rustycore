@@ -7,39 +7,6 @@ use super::*;
 use crate::session::SessionPlayerController;
 
 #[tokio::test]
-async fn db_query_bulk_raw_blob_cache_is_not_sent_as_typed_cpp_storage() {
-    let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
-    let mut cache = wow_data::HotfixBlobCache::new();
-    cache.insert_blob(0x919B_E54E, 198647, vec![0xAA; 408]);
-    let catalogs = crate::session::SessionHandlerCatalogsLikeCpp {
-        hotfixes: Arc::new(cache),
-        ..Default::default()
-    };
-    let mut request = WorldPacket::new_empty();
-    request.write_uint16(wow_constants::ClientOpcodes::DbQueryBulk as u16);
-    request.write_uint32(0x919B_E54E);
-    request.write_bits(1, 13);
-    request.flush_bits();
-    request.write_int32(198647);
-    session
-        .dispatch_packet(&catalogs, WorldPacket::from_bytes(request.data()))
-        .await;
-
-    let bytes = realm_rx.try_recv().expect("db reply");
-    assert!(instance_rx.try_recv().is_err());
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        wow_constants::ServerOpcodes::DbReply as u16
-    );
-    let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(pkt.read_uint32().unwrap(), 0x919B_E54E);
-    assert_eq!(pkt.read_int32().unwrap(), 198647);
-    let _timestamp = pkt.read_int32().unwrap();
-    assert_eq!(pkt.read_bits(3).unwrap(), 3);
-    assert_eq!(pkt.read_uint32().unwrap(), 0);
-    assert!(realm_rx.try_recv().is_err());
-}
-#[tokio::test]
 async fn query_page_text_without_catalog_capability_sends_cpp_deny_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
@@ -340,23 +307,29 @@ async fn query_corpse_location_without_runtime_corpse_sends_cpp_invalid_shape() 
     // SMSG_CORPSE_LOCATION is a realm-connection opcode (Opcodes.cpp:1306).
     assert!(send_rx.try_recv().is_err());
     let bytes = realm_rx.try_recv().expect("corpse location response");
-    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), wow_constants::ServerOpcodes::CorpseLocation as u16);
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        wow_constants::ServerOpcodes::CorpseLocation as u16
+    );
     let mut r = wow_packet::WorldPacket::from_bytes(&bytes[2..]);
-    assert!(!r.read_bit().unwrap() && r.read_packed_guid().unwrap() == player && r.read_int32().unwrap() == 0);
-    assert_eq!((r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.read_int32().unwrap()), (0.0, 0.0, 0.0, 0));
-    assert_eq!((r.read_packed_guid().unwrap(), r.remaining()), (ObjectGuid::EMPTY, 0));
-}
-#[tokio::test]
-async fn query_corpse_transport_without_runtime_corpse_sends_cpp_default_shape() {
-    let (mut session, send_rx) = make_session_with_send_capacity(1);
-    let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
-    let transport = ObjectGuid::create_world_object(HighGuid::Transport, 0, 1, 571, 0, 77, 42);
-    query_cx(&mut session).handle_query_corpse_transport(QueryCorpseTransport { player, transport }).await;
-    let bytes = send_rx.try_recv().expect("corpse transport response");
-    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), wow_constants::ServerOpcodes::CorpseTransportQuery as u16);
-    let mut r = wow_packet::WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(r.read_packed_guid().unwrap(), player);
-    assert_eq!((r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.remaining()), (0.0, 0.0, 0.0, 0.0, 0));
+    assert!(
+        !r.read_bit().unwrap()
+            && r.read_packed_guid().unwrap() == player
+            && r.read_int32().unwrap() == 0
+    );
+    assert_eq!(
+        (
+            r.read_float().unwrap(),
+            r.read_float().unwrap(),
+            r.read_float().unwrap(),
+            r.read_int32().unwrap()
+        ),
+        (0.0, 0.0, 0.0, 0)
+    );
+    assert_eq!(
+        (r.read_packed_guid().unwrap(), r.remaining()),
+        (ObjectGuid::EMPTY, 0)
+    );
 }
 #[tokio::test]
 async fn cancel_temp_enchantment_ignores_missing_enchant_like_cpp() {

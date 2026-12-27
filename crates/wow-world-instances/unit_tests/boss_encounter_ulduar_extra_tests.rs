@@ -20,9 +20,9 @@ use crate::instance_script::{
 };
 
 fn has_spell(actions: &[BossEncounterActionLikeCpp], id: u32) -> bool {
-    actions.iter().any(|a| {
-        matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id)
-    })
+    actions.iter().any(
+        |a| matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id),
+    )
 }
 
 fn has_done(actions: &[BossEncounterActionLikeCpp]) -> bool {
@@ -70,7 +70,10 @@ fn ulduar_ignis_razorscale_assembly_and_kologarn_match_cpp() {
     ));
     assert_eq!(rs.phase, 2);
     let takeoff = rs.tick_like_cpp(30_000, 75);
-    assert!(has_spell(&takeoff, SPELL_RAZORSCALE_FLAME_BREATH_10_LIKE_CPP));
+    assert!(has_spell(
+        &takeoff,
+        SPELL_RAZORSCALE_FLAME_BREATH_10_LIKE_CPP
+    ));
     assert!(has_spell(&takeoff, SPELL_RAZORSCALE_WING_BUFFET_LIKE_CPP));
     assert_eq!(rs.phase, 1);
     let _ = rs.tick_like_cpp(1_000, 49);
@@ -225,9 +228,15 @@ fn ulduar_auriaya_hodir_vezax_and_doors_match_cpp() {
     assert!(instance_script_register_for_map_like_cpp(map_id, inst_id));
     let mut map = Map::new(u32::from(map_id), inst_id, Default::default(), 300_000);
     for (idx, (entry, boss_id)) in [
-        (GO_ULDUAR_ARCHIVUM_DOOR_LIKE_CPP, BOSS_ID_ASSEMBLY_OF_IRON_LIKE_CPP),
+        (
+            GO_ULDUAR_ARCHIVUM_DOOR_LIKE_CPP,
+            BOSS_ID_ASSEMBLY_OF_IRON_LIKE_CPP,
+        ),
         (GO_ULDUAR_HODIR_DOOR_LIKE_CPP, BOSS_ID_HODIR_LIKE_CPP),
-        (GO_ULDUAR_VEZAX_DOOR_LIKE_CPP, BOSS_ID_GENERAL_VEZAX_LIKE_CPP),
+        (
+            GO_ULDUAR_VEZAX_DOOR_LIKE_CPP,
+            BOSS_ID_GENERAL_VEZAX_LIKE_CPP,
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -251,7 +260,12 @@ fn ulduar_auriaya_hodir_vezax_and_doors_match_cpp() {
         )
         .unwrap();
         assert_eq!(updated, 1);
-        assert!(outcome.door_states.iter().any(|&(e, open)| e == entry && open));
+        assert!(
+            outcome
+                .door_states
+                .iter()
+                .any(|&(e, open)| e == entry && open)
+        );
     }
     instance_script_clear_like_cpp(map_id, inst_id);
 }

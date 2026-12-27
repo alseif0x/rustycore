@@ -786,9 +786,9 @@ impl StaticVMapLineOfSightProvider for StaticVMapManager {
         let Some(list) = self.gameobject_model_list() else {
             return false;
         };
-        let Some(model) =
-            GameObjectModel::create(snapshot, list, |name, flags| self.acquire_model(name, flags))
-        else {
+        let Some(model) = GameObjectModel::create(snapshot, list, |name, flags| {
+            self.acquire_model(name, flags)
+        }) else {
             return false;
         };
 
@@ -803,12 +803,7 @@ impl StaticVMapLineOfSightProvider for StaticVMapManager {
         true
     }
 
-    fn remove_dynamic_gameobject(
-        &self,
-        map_id: u32,
-        instance_id: u32,
-        guid: ObjectGuid,
-    ) -> bool {
+    fn remove_dynamic_gameobject(&self, map_id: u32, instance_id: u32, guid: ObjectGuid) -> bool {
         let mut trees = self
             .dynamic_trees
             .lock()

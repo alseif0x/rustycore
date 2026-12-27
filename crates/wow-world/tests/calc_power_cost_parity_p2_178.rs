@@ -32,12 +32,10 @@ use wow_data::{
     SpellLevelsStore, SpellPowerCostInfoLikeCpp, SpellShapeshiftFormEntry,
     SpellShapeshiftFormStore, SpellStore,
 };
-use wow_entities::{
-    AuraApplicationLikeCpp, Creature, MapObjectRecord, Player, SpellCastMetadata,
-};
+use wow_entities::{AuraApplicationLikeCpp, Creature, MapObjectRecord, Player, SpellCastMetadata};
 use wow_map::MapManager;
-use wow_packet::packets::spell::{CastFailed, SpellCastVisual};
 use wow_packet::ServerPacket;
+use wow_packet::packets::spell::{CastFailed, SpellCastVisual};
 use wow_world::session::WorldSession;
 use wow_world::session::registry::build_dispatch_table;
 use wow_world_core::runtime_plan::RecipientRule;
@@ -54,11 +52,11 @@ use wow_world_creature::canonical_creatures::all_canonical_creatures_selection_l
 use wow_world_creature::run_creature_spell_phase_on_manager_like_cpp;
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 use wow_world_entities::creature_aggro_contracts::CreatureSpellTickOutcomeLikeCpp;
-use wow_world_test_support::creature_ai::creature_ai_spell_test_config_like_cpp;
 use wow_world_spell::{
     PlayerCastPublicationPhaseLikeCpp, SpellbookHostLikeCpp, player_cast_publication_like_cpp,
     take_spell_power_like_cpp,
 };
+use wow_world_test_support::creature_ai::creature_ai_spell_test_config_like_cpp;
 
 const SPELL_ATTR0_IS_ABILITY: u32 = 0x0000_0010;
 const SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL: u32 = 0x0008_0000;
@@ -186,7 +184,11 @@ fn setup_player_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -801,7 +803,13 @@ fn player_session_calc_power_cost_health_aura_63_spell_mod_and_weapon_speed() {
     let _ = drain_packets(&send_rx);
     let check_ok = {
         let (state, mut hub) = session.split_spell_state_mut();
-        state.check_spell_power_like_cpp(&mut hub, &spell_health, cast_id, SPELL_HEALTH_TAP, &visual)
+        state.check_spell_power_like_cpp(
+            &mut hub,
+            &spell_health,
+            cast_id,
+            SPELL_HEALTH_TAP,
+            &visual,
+        )
     };
     assert!(!check_ok);
     let cast_failed_bytes = drain_packets(&send_rx)

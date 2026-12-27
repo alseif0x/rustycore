@@ -37,11 +37,9 @@ pub(crate) mod canonical_creature_fixtures;
 #[cfg(test)]
 #[path = "../unit_tests/handler_contract_tests.rs"]
 mod handler_contract_tests;
-mod player;
 mod periodic_maintenance;
-pub mod world_ops_maintenance;
+mod player;
 mod player_cast;
-pub mod weekly_currency_and_bg_reset;
 pub mod player_choice;
 #[path = "session/directory.rs"]
 pub mod player_directory;
@@ -65,6 +63,8 @@ mod teleport_test_fixtures;
 #[cfg(test)]
 #[path = "../unit_tests/vendor_trade_persistence_test_fixture.rs"]
 mod vendor_trade_persistence_test_fixture;
+pub mod weekly_currency_and_bg_reset;
+pub mod world_ops_maintenance;
 
 pub use creature_movement::ChaseTargetSnapshotLikeCpp;
 pub use pathfinder::WorldMMapPathfinderWorkerLikeCpp;
@@ -82,17 +82,12 @@ pub use wow_world_entities::creature_message_to_set_target_allows_like_cpp;
 mod native_death_test_fixtures;
 
 pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccountRegistryLikeCpp};
-pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
 pub use game_event_live_effects::{
     GameEventAnnouncementDeliverySummaryLikeCpp, GameEventLiveDeliverySinkLikeCpp,
     fanout_global_game_event_world_state_updates_like_cpp,
     format_localized_event_message_lines_like_cpp,
     install_global_game_event_delivery_sink_like_cpp,
     notify_global_mutated_game_event_maps_visibility_like_cpp,
-};
-pub use weekly_currency_and_bg_reset::{
-    DailyRandomBgResetSummaryLikeCpp, WeeklyCurrencyAndArenaResetSummaryLikeCpp,
-    run_daily_random_bg_reset_like_cpp, run_weekly_currency_and_arena_reset_like_cpp,
 };
 pub use periodic_maintenance::{
     ChannelSaveFlushSummaryLikeCpp, ChannelSaveScheduleLikeCpp, CorpseDecayScheduleLikeCpp,
@@ -107,10 +102,15 @@ pub use periodic_maintenance::{
     rotate_quest_pools_for_kind_like_cpp, rotate_quest_pools_for_kind_with_rng_like_cpp,
     run_periodic_corpse_decay_across_maps_like_cpp,
 };
+pub use weekly_currency_and_bg_reset::{
+    DailyRandomBgResetSummaryLikeCpp, WeeklyCurrencyAndArenaResetSummaryLikeCpp,
+    run_daily_random_bg_reset_like_cpp, run_weekly_currency_and_arena_reset_like_cpp,
+};
 pub use world_ops_maintenance::{
     WorldOpsMaintenanceOutcomeLikeCpp, WorldOpsMaintenanceScheduleLikeCpp,
     build_world_ops_schedule_config_from_env_like_cpp, run_world_ops_maintenance_step_like_cpp,
 };
+pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
 
 /// Install immutable scene catalogs (`scene_template` and `SceneScriptPackage.db2`)
 /// used by `AuraEffect::HandlePlayScene` (`SPELL_AURA_PLAY_SCENE = 430`).
@@ -181,7 +181,9 @@ pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
         );
         if tick.played_time_advanced_secs > 0 {
             let secs = tick.played_time_advanced_secs;
-            session.lifecycle.advance_online_played_time_secs_like_cpp(secs);
+            session
+                .lifecycle
+                .advance_online_played_time_secs_like_cpp(secs);
         }
         let _ = wow_world_application::tick_player_gameplay_timers_like_cpp(
             session,

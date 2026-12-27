@@ -19,14 +19,12 @@ use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const LOAD_CALENDAR_EVENTS_SQL: &str =
-    "SELECT CAST(EventID AS UNSIGNED), CAST(Owner AS UNSIGNED), Title, Description, \
+const LOAD_CALENDAR_EVENTS_SQL: &str = "SELECT CAST(EventID AS UNSIGNED), CAST(Owner AS UNSIGNED), Title, Description, \
      CAST(EventType AS UNSIGNED), CAST(TextureID AS SIGNED), CAST(`Date` AS SIGNED), \
      CAST(Flags AS UNSIGNED), CAST(LockDate AS SIGNED) \
      FROM calendar_events ORDER BY EventID ASC";
 
-const LOAD_CALENDAR_INVITES_SQL: &str =
-    "SELECT CAST(InviteID AS UNSIGNED), CAST(EventID AS UNSIGNED), CAST(Invitee AS UNSIGNED), \
+const LOAD_CALENDAR_INVITES_SQL: &str = "SELECT CAST(InviteID AS UNSIGNED), CAST(EventID AS UNSIGNED), CAST(Invitee AS UNSIGNED), \
      CAST(Sender AS UNSIGNED), CAST(Status AS UNSIGNED), CAST(ResponseTime AS SIGNED), \
      CAST(ModerationRank AS UNSIGNED), Note \
      FROM calendar_invites ORDER BY InviteID ASC";
@@ -45,7 +43,10 @@ fn get_u64(row: &sqlx::mysql::MySqlRow, idx: usize) -> u64 {
 
 fn get_i64(row: &sqlx::mysql::MySqlRow, idx: usize) -> i64 {
     row.try_get::<i64, _>(idx)
-        .or_else(|_| row.try_get::<u64, _>(idx).map(|v| v.min(i64::MAX as u64) as i64))
+        .or_else(|_| {
+            row.try_get::<u64, _>(idx)
+                .map(|v| v.min(i64::MAX as u64) as i64)
+        })
         .unwrap_or(0)
 }
 

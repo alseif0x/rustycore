@@ -158,37 +158,43 @@ pub fn tick_live_totems_on_maps_with_stores_like_cpp(
                 }
 
                 // Decrement remaining duration and active cast cooldown.
-                let (totem_pos, totem_phase, totem_faction, totem_level, totem_spell_0, should_cast) =
-                    {
-                        let Some(totem) = map.get_typed_creature_mut(totem_guid) else {
-                            continue;
-                        };
-                        let Some(totem_rt) =
-                            totem.runtime_like_cpp_mut().totem_runtime_like_cpp.as_mut()
-                        else {
-                            continue;
-                        };
-                        totem_rt.duration_ms = totem_rt.duration_ms.saturating_sub(diff_i32);
-                        let ready = if totem_rt.totem_type == TotemType::Active {
-                            if totem_rt.cast_cooldown_ms <= diff_ms {
-                                totem_rt.cast_cooldown_ms = 0;
-                                true
-                            } else {
-                                totem_rt.cast_cooldown_ms -= diff_ms;
-                                false
-                            }
-                        } else {
-                            false
-                        };
-                        (
-                            totem.position(),
-                            totem.unit().world().phase_shift().clone(),
-                            totem.faction(),
-                            totem.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
-                            totem.spells()[0],
-                            ready,
-                        )
+                let (
+                    totem_pos,
+                    totem_phase,
+                    totem_faction,
+                    totem_level,
+                    totem_spell_0,
+                    should_cast,
+                ) = {
+                    let Some(totem) = map.get_typed_creature_mut(totem_guid) else {
+                        continue;
                     };
+                    let Some(totem_rt) =
+                        totem.runtime_like_cpp_mut().totem_runtime_like_cpp.as_mut()
+                    else {
+                        continue;
+                    };
+                    totem_rt.duration_ms = totem_rt.duration_ms.saturating_sub(diff_i32);
+                    let ready = if totem_rt.totem_type == TotemType::Active {
+                        if totem_rt.cast_cooldown_ms <= diff_ms {
+                            totem_rt.cast_cooldown_ms = 0;
+                            true
+                        } else {
+                            totem_rt.cast_cooldown_ms -= diff_ms;
+                            false
+                        }
+                    } else {
+                        false
+                    };
+                    (
+                        totem.position(),
+                        totem.unit().world().phase_shift().clone(),
+                        totem.faction(),
+                        totem.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
+                        totem.spells()[0],
+                        ready,
+                    )
+                };
 
                 // 2. C++ `TotemAI::UpdateAI` (`TotemAI.cpp:41-83`): active offensive totems
                 //    (Searing Totem, etc.) validate `_victimGUID` or acquire nearest hostile unit
@@ -376,7 +382,9 @@ fn resolve_active_totem_range_like_cpp(
 ) -> f32 {
     if let Some(range_store) = spell_range_store
         && let Some(idx) = spell_store
-            .and_then(|s| s.range_index_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store))
+            .and_then(|s| {
+                s.range_index_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store)
+            })
             .filter(|&i| i != 0)
         && let Some(entry) = range_store.get(u32::from(idx))
     {

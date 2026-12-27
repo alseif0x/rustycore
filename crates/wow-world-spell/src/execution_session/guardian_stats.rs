@@ -554,9 +554,13 @@ pub fn build_pet_spells_message_for_pet_like_cpp(
         .control
         .charm_info
         .as_ref()
-        .map_or((COMMAND_FOLLOW_LIKE_CPP as u8, [0u32; MAX_UNIT_ACTION_BAR_INDEX]), |ci| {
-            (ci.command_state, ci.action_bar)
-        });
+        .map_or(
+            (
+                COMMAND_FOLLOW_LIKE_CPP as u8,
+                [0u32; MAX_UNIT_ACTION_BAR_INDEX],
+            ),
+            |ci| (ci.command_state, ci.action_bar),
+        );
     let actions: Vec<u32> = pet.spells().keys().copied().collect();
     PetSpellsMessage {
         pet_guid,
@@ -618,14 +622,23 @@ mod tests {
         let mut fe = make_creature(NPC_FIRE_ELEMENTAL_LIKE_CPP);
         let r = init_guardian_stats_for_level_like_cpp(&mut fe, 80, &owner, None, None);
         assert_eq!(
-            (r.max_health, r.max_mana, r.bonus_spell_damage, r.min_damage, r.max_damage),
+            (
+                r.max_health,
+                r.max_mana,
+                r.bonus_spell_damage,
+                r.min_damage,
+                r.max_damage
+            ),
             (3200, 828, 1000, 240, 400)
         );
 
         // Shadowfiend (19668): hp = 2428, mana = 828, bonus = 750 -> min = 990, max = 1150
         let mut sf = make_creature(NPC_SHADOWFIEND_LIKE_CPP);
         let r = init_guardian_stats_for_level_like_cpp(&mut sf, 80, &owner, None, None);
-        assert_eq!((r.max_health, r.max_mana, r.min_damage, r.max_damage), (2428, 828, 990, 1150));
+        assert_eq!(
+            (r.max_health, r.max_mana, r.min_damage, r.max_damage),
+            (2428, 828, 990, 1150)
+        );
 
         // Snakes (19833 / 19921)
         let mut s1 = make_creature(NPC_VENOMOUS_SNAKE_LIKE_CPP);
@@ -638,7 +651,10 @@ mod tests {
         // Feral Spirit (29264): 1.5s speed, 35% armor = 3500, 30% stamina (+3000 hp -> 5400), Spirit Hunt 58877
         let mut wolf = make_creature(NPC_FERAL_SPIRIT_LIKE_CPP);
         let rw = init_guardian_stats_for_level_like_cpp(&mut wolf, 80, &owner, None, None);
-        assert_eq!((rw.max_health, rw.armor, rw.base_attack_time_ms), (5400, 3500, 1500));
+        assert_eq!(
+            (rw.max_health, rw.armor, rw.base_attack_time_ms),
+            (5400, 3500, 1500)
+        );
         assert!(
             wolf.unit()
                 .subsystems()
@@ -652,20 +668,33 @@ mod tests {
         let mut mi = make_creature(NPC_MIRROR_IMAGE_LIKE_CPP);
         let rmi = init_guardian_stats_for_level_like_cpp(&mut mi, 80, &owner, None, None);
         assert_eq!(
-            (rmi.max_health, rmi.max_mana, rmi.bonus_spell_damage, rmi.display_id_override),
+            (
+                rmi.max_health,
+                rmi.max_mana,
+                rmi.bonus_spell_damage,
+                rmi.display_id_override
+            ),
             (828, 2428, 990, Some(4_900))
         );
 
         // Ebon Gargoyle (27829): 50% AP = 2000
         let mut garg = make_creature(NPC_EBON_GARGOYLE_LIKE_CPP);
         let rg = init_guardian_stats_for_level_like_cpp(&mut garg, 80, &owner, None, None);
-        assert_eq!((rg.max_health, rg.max_mana, rg.bonus_spell_damage), (2428, 828, 2000));
+        assert_eq!(
+            (rg.max_health, rg.max_mana, rg.bonus_spell_damage),
+            (2428, 828, 2000)
+        );
 
         // Bloodworms (28017): hp = 320, 0.6% AP = 24, min = 30, max = 70
         let mut bw = make_creature(NPC_BLOODWORM_LIKE_CPP);
         let rbw = init_guardian_stats_for_level_like_cpp(&mut bw, 80, &owner, None, None);
         assert_eq!(
-            (rbw.max_health, rbw.bonus_spell_damage, rbw.min_damage, rbw.max_damage),
+            (
+                rbw.max_health,
+                rbw.bonus_spell_damage,
+                rbw.min_damage,
+                rbw.max_damage
+            ),
             (320, 24, 30, 70)
         );
 
@@ -684,6 +713,9 @@ mod tests {
         )]);
         let mut other = make_creature(99_999);
         let ro = init_guardian_stats_for_level_like_cpp(&mut other, 80, &owner, None, Some(&store));
-        assert_eq!((ro.max_health, ro.max_mana, ro.min_damage, ro.max_damage), (10_000, 500, 120, 180));
+        assert_eq!(
+            (ro.max_health, ro.max_mana, ro.min_damage, ro.max_damage),
+            (10_000, 500, 120, 180)
+        );
     }
 }

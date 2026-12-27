@@ -257,11 +257,11 @@ pub async fn handle_resurrect_response_with_combat_res_gate_like_cpp<H, F>(
         return;
     }
 
-    let Some(continuation) = crate::resurrection_request::accept_request_if_like_cpp(
-        host,
-        response.resurrecter,
-        |h| can_consume_combat_res(h, response.resurrecter),
-    ) else {
+    let Some(continuation) =
+        crate::resurrection_request::accept_request_if_like_cpp(host, response.resurrecter, |h| {
+            can_consume_combat_res(h, response.resurrecter)
+        })
+    else {
         return;
     };
     let PlayerResurrectionRequestLikeCpp {

@@ -173,7 +173,11 @@ pub fn apply_vehicle_parachute_on_exit_like_cpp(
     }
 
     let slot = {
-        let apps = player.unit().subsystems().auras.runtime_applications_like_cpp();
+        let apps = player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp();
         apps.iter()
             .find_map(|(&s, a)| (a.spell_id == parachute_id).then_some(s))
             .or_else(|| (0u8..255).find(|s| !apps.contains_key(s)))?
@@ -268,7 +272,10 @@ pub fn install_all_vehicle_accessories_on_map_like_cpp(
         let Some(p) = map.get_typed_player(vehicle_guid) else {
             return out;
         };
-        (p.unit().world().position(), p.unit().data().faction_template.max(0) as u32)
+        (
+            p.unit().world().position(),
+            p.unit().data().faction_template.max(0) as u32,
+        )
     } else if vehicle_guid.is_creature_or_vehicle() {
         let Some(c) = map.get_typed_creature(vehicle_guid) else {
             return out;
@@ -295,7 +302,11 @@ pub fn install_all_vehicle_accessories_on_map_like_cpp(
         let acc_guid =
             ObjectGuid::create_creature_like_cpp(realm_id, map_id, acc.accessory_entry, low);
         let mut creature = Creature::new(false);
-        creature.unit_mut().world_mut().object_mut().create(acc_guid);
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(acc_guid);
         creature
             .unit_mut()
             .world_mut()
@@ -526,7 +537,10 @@ fn relocate_vehicle_passengers_recursive(
         } else {
             default_offset
         };
-        offsets.push((p_guid, calculate_passenger_position(transport_offset, new_vehicle_pos)));
+        offsets.push((
+            p_guid,
+            calculate_passenger_position(transport_offset, new_vehicle_pos),
+        ));
     }
 
     for (p_guid, target_pos) in offsets {
@@ -675,9 +689,8 @@ pub fn cleanup_player_vehicles_and_charms_from_core_like_cpp(core: &SessionCore)
         }
 
         // 3. Release any unit charmed/possessed by this player (excluding own permanent pet).
-        let (charmed_guid, charmer_guid) = map
-            .get_typed_player(player_guid)
-            .map_or((None, None), |p| {
+        let (charmed_guid, charmer_guid) =
+            map.get_typed_player(player_guid).map_or((None, None), |p| {
                 let ctrl = &p.unit().subsystems().control;
                 (ctrl.charmed_guid, ctrl.charmer_guid)
             });

@@ -26,8 +26,7 @@ const STOP_FRAME_DATA_INDICES_LIKE_CPP: [usize; MAX_GO_STATE_TRANSPORT_STOP_FRAM
     [0, 6, 8, 10, 12, 14, 16, 18, 20];
 
 /// Template `data[]` indices for `Reached1stfloor..Reached10thfloor` (`GameObjectData.h:264-282`).
-const REACHED_FLOOR_EVENT_DATA_INDICES_LIKE_CPP: [usize; 10] =
-    [3, 4, 7, 9, 11, 13, 15, 17, 19, 21];
+const REACHED_FLOOR_EVENT_DATA_INDICES_LIKE_CPP: [usize; 10] = [3, 4, 7, 9, 11, 13, 15, 17, 19, 21];
 
 /// Decoupled animation sampler implemented over `TransportAnimationInfoLikeCpp` so
 /// `wow-entities` stays free of a `wow-data` dependency edge.
@@ -66,10 +65,7 @@ impl StaticTransportStateLikeCpp {
             }
         }
         let mut floor_events = [0u32; 10];
-        for (slot, &idx) in REACHED_FLOOR_EVENT_DATA_INDICES_LIKE_CPP
-            .iter()
-            .enumerate()
-        {
+        for (slot, &idx) in REACHED_FLOOR_EVENT_DATA_INDICES_LIKE_CPP.iter().enumerate() {
             floor_events[slot] = data[idx];
         }
         Self {
@@ -238,7 +234,10 @@ impl GameObject {
     }
 
     /// C++ `GameObjectType::Transport::RemovePassenger` (`GameObject.cpp:448-455`).
-    pub fn remove_static_transport_passenger_like_cpp(&mut self, passenger_guid: ObjectGuid) -> bool {
+    pub fn remove_static_transport_passenger_like_cpp(
+        &mut self,
+        passenger_guid: ObjectGuid,
+    ) -> bool {
         let Some(st) = self.static_transport_like_cpp.as_mut() else {
             return false;
         };
@@ -282,7 +281,9 @@ impl GameObject {
             requested_state
         };
 
-        self.set_i8_field(GAME_OBJECT_DATA_STATE_BIT, new_state, |data| &mut data.state);
+        self.set_i8_field(GAME_OBJECT_DATA_STATE_BIT, new_state, |data| {
+            &mut data.state
+        });
 
         let Some(st) = self.static_transport_like_cpp.as_mut() else {
             return;
@@ -432,8 +433,9 @@ impl GameObject {
                 if st.auto_cycle_between_stop_frames {
                     let next_state = if cur_state == GO_STATE_TRANSPORT_ACTIVE_RAW_LIKE_CPP {
                         GO_STATE_TRANSPORT_STOPPED_RAW_LIKE_CPP
-                    } else if usize::from((cur_state - GO_STATE_TRANSPORT_ACTIVE_RAW_LIKE_CPP) as u8)
-                        == st.stop_frames.len()
+                    } else if usize::from(
+                        (cur_state - GO_STATE_TRANSPORT_ACTIVE_RAW_LIKE_CPP) as u8,
+                    ) == st.stop_frames.len()
                     {
                         cur_state - 1
                     } else if inverted {
@@ -463,9 +465,10 @@ impl GameObject {
             st_mut.path_progress = new_progress;
         }
 
-        if let (Some((t0, p0)), Some((t1, p1))) =
-            (sampler.prev_pos(new_progress), sampler.next_pos(new_progress))
-        {
+        if let (Some((t0, p0)), Some((t1, p1))) = (
+            sampler.prev_pos(new_progress),
+            sampler.next_pos(new_progress),
+        ) {
             let mut dst = p1;
             if p0 != p1 && t1 != t0 {
                 let anim_progress =
@@ -489,9 +492,10 @@ impl GameObject {
             out.new_position = Some(new_pos);
         }
 
-        if let (Some((t0, r0)), Some((t1, r1))) =
-            (sampler.prev_rot(new_progress), sampler.next_rot(new_progress))
-        {
+        if let (Some((t0, r0)), Some((t1, r1))) = (
+            sampler.prev_rot(new_progress),
+            sampler.next_rot(new_progress),
+        ) {
             let rot = if r0 != r1 && t1 != t0 {
                 let anim_progress =
                     new_progress.wrapping_sub(t0) as f32 / t1.wrapping_sub(t0) as f32;

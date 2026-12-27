@@ -89,7 +89,10 @@ pub(crate) fn push_packet_to_player(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
-    if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
+    if let Some(r) = recipients
+        .iter()
+        .find(|r| r.guid == player_guid && r.is_in_world)
+    {
         deliveries.push(CreatureTextDeliveryLikeCpp {
             registration: r.registration,
             recipient_guid: r.guid,
@@ -129,18 +132,19 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 .unwrap_or(wow_constants::object::TempSummonType::ManualDespawn);
             let Some(summon_guid) =
                 crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
-                map_guard,
-                map_id,
-                instance_id,
-                guid,
-                entry,
-                is_nonzero_position(target.position).then_some(target.position),
-                resolved_type,
-                duration_ms,
-                attack_invoker,
-                target.invoker,
-                catalogs.summon_templates.as_ref(),
-            ) else {
+                    map_guard,
+                    map_id,
+                    instance_id,
+                    guid,
+                    entry,
+                    is_nonzero_position(target.position).then_some(target.position),
+                    resolved_type,
+                    duration_ms,
+                    attack_invoker,
+                    target.invoker,
+                    catalogs.summon_templates.as_ref(),
+                )
+            else {
                 return None;
             };
             summary.state_mutations += 1;
@@ -159,33 +163,36 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             };
 
             // Fire SMART_EVENT_SUMMONED_UNIT on the summoner.
-            let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                if let Some((rt, _)) = state.ensure_runtime(
-                    (map_id, instance_id, guid),
-                    summoner_entry,
-                    summoner_spawn,
-                    store,
-                ) {
-                    let ctx = build_event_context(creature, Some(summon_guid), entry, 0, diff_id);
-                    let chained =
-                        rt.process_events_for(SmartEventType::SummonedUnit, &ctx, Some(store));
-                    summary.events_processed += 1;
-                    for next in chained {
-                        apply_smart_action_to_creature(
-                            creature,
-                            map_id,
-                            instance_id,
-                            guid,
-                            next,
-                            catalogs,
-                            recipients,
-                            creature_names,
-                            deliveries,
-                            summary,
-                        );
+            let _ = map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(guid, |creature| {
+                    if let Some((rt, _)) = state.ensure_runtime(
+                        (map_id, instance_id, guid),
+                        summoner_entry,
+                        summoner_spawn,
+                        store,
+                    ) {
+                        let ctx =
+                            build_event_context(creature, Some(summon_guid), entry, 0, diff_id);
+                        let chained =
+                            rt.process_events_for(SmartEventType::SummonedUnit, &ctx, Some(store));
+                        summary.events_processed += 1;
+                        for next in chained {
+                            apply_smart_action_to_creature(
+                                creature,
+                                map_id,
+                                instance_id,
+                                guid,
+                                next,
+                                catalogs,
+                                recipients,
+                                creature_names,
+                                deliveries,
+                                summary,
+                            );
+                        }
                     }
-                }
-            });
+                });
             // C++ `TempSummon::InitSummon` (`TemporarySummon.cpp:251-265`):
             // fire `JustSummoned` (`54`) on the newly summoned creature after summoner `SummonedUnit`.
             crate::smart_script_combat::dispatch_just_summoned_smart_ai_like_cpp(
@@ -233,23 +240,25 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
             };
-            let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                if !creature.is_alive() {
-                    return;
-                }
-                let mut added = false;
-                for r in recipients {
-                    if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
-                        let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                        let _ = combat.set_in_combat_with(r.guid, false, false);
-                        combat.add_threat(r.guid, 1.0);
-                        added = true;
+            let _ = map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(guid, |creature| {
+                    if !creature.is_alive() {
+                        return;
                     }
-                }
-                if added {
-                    summary.state_mutations += 1;
-                }
-            });
+                    let mut added = false;
+                    for r in recipients {
+                        if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                            let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                            let _ = combat.set_in_combat_with(r.guid, false, false);
+                            combat.add_threat(r.guid, 1.0);
+                            added = true;
+                        }
+                    }
+                    if added {
+                        summary.state_mutations += 1;
+                    }
+                });
             None
         }
         SmartActionOutput::CallAreaExploredOrEventHappens {
@@ -284,8 +293,10 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                         if should_complete {
                             record.status = QUEST_STATUS_COMPLETE_LIKE_CPP;
                             if let Some(slot) = player.find_quest_slot_like_cpp(quest_id) {
-                                let _ = player
-                                    .set_quest_slot_state_like_cpp(slot, QUEST_STATE_COMPLETE_LIKE_CPP);
+                                let _ = player.set_quest_slot_state_like_cpp(
+                                    slot,
+                                    QUEST_STATE_COMPLETE_LIKE_CPP,
+                                );
                             }
                         }
                         true
@@ -327,8 +338,8 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                         }
                         record.status = QUEST_STATUS_FAILED_LIKE_CPP;
                         if let Some(slot) = player.find_quest_slot_like_cpp(quest_id) {
-                            let _ =
-                                player.set_quest_slot_state_like_cpp(slot, QUEST_STATE_FAIL_LIKE_CPP);
+                            let _ = player
+                                .set_quest_slot_state_like_cpp(slot, QUEST_STATE_FAIL_LIKE_CPP);
                         }
                         true
                     });
@@ -405,10 +416,13 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             else {
                 return None;
             };
-            let targets =
-                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
-                    guid, map_id, instance_id, &target, recipients,
-                );
+            let targets = crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                guid,
+                map_id,
+                instance_id,
+                &target,
+                recipients,
+            );
             for target_guid in targets {
                 if !target_guid.is_creature() {
                     continue;
@@ -439,10 +453,13 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             while_charmed,
             target,
         } => {
-            let targets =
-                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
-                    guid, map_id, instance_id, &target, recipients,
-                );
+            let targets = crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                guid,
+                map_id,
+                instance_id,
+                &target,
+                recipients,
+            );
             let moves: Vec<(ObjectGuid, Position)> = map_guard
                 .find_map(u32::from(map_id), instance_id)
                 .map(|map_entry| {
@@ -465,7 +482,10 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                             let y = (f64::from(pos.y)
                                 + (o - std::f64::consts::FRAC_PI_2).sin() * tx
                                 + o.sin() * ty) as f32;
-                            Some((target_guid, Position::new(x, y, pos.z + offset[2], pos.orientation)))
+                            Some((
+                                target_guid,
+                                Position::new(x, y, pos.z + offset[2], pos.orientation),
+                            ))
                         })
                         .collect()
                 })
@@ -500,12 +520,15 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 return None;
             };
             let range = wow_movement::ChaseRange::new(distance as f32);
-            let angle = wow_movement::ChaseAngle::new(
-                (angle_deg as f32) / 180.0 * std::f32::consts::PI,
-            );
+            let angle =
+                wow_movement::ChaseAngle::new((angle_deg as f32) / 180.0 * std::f32::consts::PI);
             for target_guid in
                 crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
-                    guid, map_id, instance_id, &target, recipients,
+                    guid,
+                    map_id,
+                    instance_id,
+                    &target,
+                    recipients,
                 )
             {
                 if !target_guid.is_creature()
@@ -885,17 +908,19 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             );
             None
         }
-        other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
-            map_guard,
-            map_id,
-            instance_id,
-            guid,
-            other,
-            recipients,
-            catalogs.listen_range_yell,
-            deliveries,
-            summary,
-        ),
+        other => {
+            crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                other,
+                recipients,
+                catalogs.listen_range_yell,
+                deliveries,
+                summary,
+            )
+        }
     }
 }
 

@@ -88,7 +88,8 @@ pub fn player_is_locked_to_dungeon_encounter_with_stores_like_cpp(
         map_id,
         difficulty_id,
     )?;
-    let Some(lock) = instance_lock_mgr.find_active_instance_lock_at(player_guid, &entries, now_secs)
+    let Some(lock) =
+        instance_lock_mgr.find_active_instance_lock_at(player_guid, &entries, now_secs)
     else {
         return Some(false);
     };

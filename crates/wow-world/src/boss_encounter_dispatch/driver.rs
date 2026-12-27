@@ -22,9 +22,8 @@ use wow_world_instances::{
     instance_script_register_for_map_like_cpp, persist_instance_script_state_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounters_like_cpp,
-    push_pending_ended_dungeon_encounter_like_cpp,
-    push_pending_started_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
-    tick_active_boss_encounter_like_cpp,
+    push_pending_ended_dungeon_encounter_like_cpp, push_pending_started_dungeon_encounter_like_cpp,
+    raid_difficulty_from_map_like_cpp, tick_active_boss_encounter_like_cpp,
 };
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -44,7 +43,11 @@ fn enqueue_completed_encounters_like_cpp(
         if !outcome.transitioned {
             continue;
         }
-        if outcome.dungeon_encounters_completed.iter().any(|&id| id != 0) {
+        if outcome
+            .dungeon_encounters_completed
+            .iter()
+            .any(|&id| id != 0)
+        {
             push_pending_completed_dungeon_encounters_like_cpp(
                 *t_map_id,
                 instance_id,
@@ -169,8 +172,10 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
 
     // 2. Snapshot creature entries/difficulties/HP% under a single short `MapManager` lock.
     let mut engage_snaps: Vec<(u16, u32, ObjectGuid, u32, RaidDifficultyLikeCpp)> = Vec::new();
-    let mut one_shot_dead_snaps: HashMap<ActiveBossEncounterKeyLikeCpp, (u32, RaidDifficultyLikeCpp)> =
-        HashMap::new();
+    let mut one_shot_dead_snaps: HashMap<
+        ActiveBossEncounterKeyLikeCpp,
+        (u32, RaidDifficultyLikeCpp),
+    > = HashMap::new();
     let mut tick_snaps: Vec<(u16, u32, ObjectGuid, u8)> = Vec::new();
     if (!engages.is_empty() || !active_before.is_empty() || !dead_set.is_empty())
         && let Ok(map_guard) = manager.lock()
@@ -195,7 +200,8 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
         }
         for &(map_id, instance_id, guid) in admitted_creatures {
             let key = (map_id, instance_id, guid);
-            if !active_before.contains(&key) || dead_set.contains(&key) || evade_set.contains(&key) {
+            if !active_before.contains(&key) || dead_set.contains(&key) || evade_set.contains(&key)
+            {
                 continue;
             }
             if let Some(entry) = map_guard.find_map(u32::from(map_id), instance_id)
@@ -233,7 +239,12 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
     for (map_id, instance_id, guid, npc_entry, difficulty) in engage_snaps {
         let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
         if let Some(res) = engage_active_boss_encounter_like_cpp(
-            registry, map_id, instance_id, guid, npc_entry, difficulty,
+            registry,
+            map_id,
+            instance_id,
+            guid,
+            npc_entry,
+            difficulty,
         ) {
             summary.engaged += 1;
             if enqueue_actions {
@@ -249,7 +260,12 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
     }
     for (map_id, instance_id, guid, hp_pct) in tick_snaps {
         if let Some(res) = tick_active_boss_encounter_like_cpp(
-            registry, map_id, instance_id, guid, diff_ms, hp_pct,
+            registry,
+            map_id,
+            instance_id,
+            guid,
+            diff_ms,
+            hp_pct,
         ) {
             summary.ticked += 1;
             if enqueue_actions {
@@ -265,8 +281,7 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
     }
     let mut summons_to_despawn: Vec<(u16, u32, ObjectGuid)> = Vec::new();
     for (map_id, instance_id, guid) in evade_set {
-        if let Some(res) =
-            evade_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid)
+        if let Some(res) = evade_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid)
         {
             summary.evaded += 1;
             for summon_guid in res.summons_to_despawn {
@@ -291,7 +306,12 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
         {
             let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
             if engage_active_boss_encounter_like_cpp(
-                registry, map_id, instance_id, guid, npc_entry, difficulty,
+                registry,
+                map_id,
+                instance_id,
+                guid,
+                npc_entry,
+                difficulty,
             )
             .is_some()
             {

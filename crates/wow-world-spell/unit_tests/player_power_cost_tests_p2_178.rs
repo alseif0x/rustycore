@@ -349,13 +349,8 @@ fn player_optional_aura_63_spell_mods_weapon_speed_and_ignore_modifiers_match_cp
     //   + 100% (school pct 72) = 120
     //   SpellMod PowerCost0 optional (pct ONLY, flat -20 ignored on result): 120 * 0.50 = 60
     // Total = 100 + 60 = 160.
-    let costs = calc_player_spell_power_costs_like_cpp(
-        &player,
-        &spell,
-        0,
-        FIRE_SCHOOL_MASK,
-        catalogs,
-    );
+    let costs =
+        calc_player_spell_power_costs_like_cpp(&player, &spell, 0, FIRE_SCHOOL_MASK, catalogs);
     assert_eq!(costs[0].amount, 160);
 
     // SPELL_ATTR3_IGNORE_CASTER_MODIFIERS bypasses SpellMod PowerCost0 on both passes:

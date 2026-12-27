@@ -73,7 +73,10 @@ pub(super) fn execute_script_teleport_to_like_cpp(
         if let Some(cg) = target_guid
             .filter(ObjectGuid::is_creature)
             .or_else(|| source_guid.filter(ObjectGuid::is_creature))
-            && map_entry.map_mut().relocate_map_object_like_cpp(cg, dest).is_ok()
+            && map_entry
+                .map_mut()
+                .relocate_map_object_like_cpp(cg, dest)
+                .is_ok()
             && !dirty_maps.contains(&(map_id, instance_id))
         {
             dirty_maps.push((map_id, instance_id));
@@ -82,7 +85,10 @@ pub(super) fn execute_script_teleport_to_like_cpp(
         && let Some(pg) = target_guid
             .filter(ObjectGuid::is_player)
             .or_else(|| source_guid.filter(ObjectGuid::is_player))
-        && map_entry.map_mut().relocate_map_object_like_cpp(pg, dest).is_ok()
+        && map_entry
+            .map_mut()
+            .relocate_map_object_like_cpp(pg, dest)
+            .is_ok()
         && !dirty_maps.contains(&(map_id, instance_id))
     {
         dirty_maps.push((map_id, instance_id));
@@ -440,7 +446,10 @@ pub(super) fn execute_script_quest_explored_like_cpp(
     let pass = (!world_is_creature || world_is_alive)
         && (step.datalong2 == 0 || dist <= step.datalong2 as f32);
 
-    let quest_tpl = catalogs.quest_store.as_deref().and_then(|s| s.get(quest_id));
+    let quest_tpl = catalogs
+        .quest_store
+        .as_deref()
+        .and_then(|s| s.get(quest_id));
     let is_turn_in = quest_tpl.is_some_and(|q| q.is_turn_in_like_cpp());
 
     if pass {
@@ -462,10 +471,8 @@ pub(super) fn execute_script_quest_explored_like_cpp(
                 explored_changed = true;
             }
             if explored_changed && !is_turn_in {
-                quests.mark_status_save_like_cpp(
-                    quest_id,
-                    PlayerQuestStatusSaveTypeLikeCpp::Default,
-                );
+                quests
+                    .mark_status_save_like_cpp(quest_id, PlayerQuestStatusSaveTypeLikeCpp::Default);
             }
         }
         if explored_changed {
@@ -519,10 +526,9 @@ pub(super) fn execute_script_quest_explored_like_cpp(
                     );
                 }
             }
-            if completed_now
-                && let Some(slot) = player.find_quest_slot_like_cpp(quest_id)
-            {
-                let _ = player.set_quest_slot_state_like_cpp(slot, QUEST_LOG_STATE_COMPLETE_LIKE_CPP);
+            if completed_now && let Some(slot) = player.find_quest_slot_like_cpp(quest_id) {
+                let _ =
+                    player.set_quest_slot_state_like_cpp(slot, QUEST_LOG_STATE_COMPLETE_LIKE_CPP);
             }
         }
     } else {
@@ -550,10 +556,8 @@ pub(super) fn execute_script_quest_explored_like_cpp(
                 }
             }
             if !is_turn_in {
-                quests.mark_status_save_like_cpp(
-                    quest_id,
-                    PlayerQuestStatusSaveTypeLikeCpp::Default,
-                );
+                quests
+                    .mark_status_save_like_cpp(quest_id, PlayerQuestStatusSaveTypeLikeCpp::Default);
             }
         }
         if let Some(slot) = player.find_quest_slot_like_cpp(quest_id) {

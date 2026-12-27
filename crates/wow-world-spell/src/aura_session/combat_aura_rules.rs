@@ -84,7 +84,8 @@ pub fn spell_is_area_of_effect_like_cpp(
     let Some(store) = store else {
         return false;
     };
-    let Some(effects) = resolve_spell_effects_for_wotlk_aura(store, spell_id, difficulty, difficulties)
+    let Some(effects) =
+        resolve_spell_effects_for_wotlk_aura(store, spell_id, difficulty, difficulties)
     else {
         return false;
     };
@@ -123,7 +124,9 @@ pub fn consume_spell_reflect_charge_like_cpp(
                     .is_some_and(|bit| app.effect_mask & bit != 0)
                     && (eff.effect_aura == aura_types::SPELL_AURA_REFLECT_SPELLS
                         || (eff.effect_aura == aura_types::SPELL_AURA_REFLECT_SPELLS_SCHOOL
-                            && ((app.represented_misc_value.unwrap_or(eff.effect_misc_value_1)
+                            && ((app
+                                .represented_misc_value
+                                .unwrap_or(eff.effect_misc_value_1)
                                 as u32)
                                 & school_mask)
                                 != 0))
@@ -300,7 +303,9 @@ fn school_mask_multiplier_like_cpp(
             {
                 continue;
             }
-            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+            let misc = aura
+                .represented_misc_value
+                .unwrap_or(eff.effect_misc_value_1) as u32;
             if (misc & school_mask) == 0 {
                 continue;
             }
@@ -432,9 +437,12 @@ pub fn unit_power_gain_multiplier_like_cpp(
     let mut multiplier = 1.0_f32;
     for app in auras.runtime_applications_like_cpp().values() {
         let Some(store) = store else { continue };
-        let Some(effects) =
-            resolve_spell_effects_for_wotlk_aura(store, app.spell_id, app.difficulty_id, difficulties)
-        else {
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            app.spell_id,
+            app.difficulty_id,
+            difficulties,
+        ) else {
             continue;
         };
         let stacks = i32::from(app.stack_count.max(1));

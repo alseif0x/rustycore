@@ -29,15 +29,19 @@ pub fn build_instance_script_save_plan_like_cpp(
     entrance_world_safe_loc_id: u32,
 ) -> InstanceLockPersistencePlanLikeCpp {
     let mut plan = InstanceLockPersistencePlanLikeCpp::default();
-    plan.push(InstanceLockPersistenceMutationLikeCpp::DeleteSharedInstance {
-        instance_id: script.instance_id,
-    });
-    plan.push(InstanceLockPersistenceMutationLikeCpp::InsertSharedInstance {
-        instance_id: script.instance_id,
-        data: script.serialize_save_data_like_cpp(),
-        completed_encounters_mask: script.completed_encounters_mask_like_cpp(),
-        entrance_world_safe_loc_id,
-    });
+    plan.push(
+        InstanceLockPersistenceMutationLikeCpp::DeleteSharedInstance {
+            instance_id: script.instance_id,
+        },
+    );
+    plan.push(
+        InstanceLockPersistenceMutationLikeCpp::InsertSharedInstance {
+            instance_id: script.instance_id,
+            data: script.serialize_save_data_like_cpp(),
+            completed_encounters_mask: script.completed_encounters_mask_like_cpp(),
+            entrance_world_safe_loc_id,
+        },
+    );
     plan
 }
 
@@ -192,7 +196,10 @@ mod tests {
         let map_id = INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP;
         let instance_id = 63_199;
         instance_script_clear_like_cpp(map_id, instance_id);
-        assert!(instance_script_register_for_map_like_cpp(map_id, instance_id));
+        assert!(instance_script_register_for_map_like_cpp(
+            map_id,
+            instance_id
+        ));
 
         // Defeat Lord Marrowgar (boss 0) and Deathbringer Saurfang (boss 3); leave Putricide InProgress.
         let _ = instance_script_set_boss_state_like_cpp(

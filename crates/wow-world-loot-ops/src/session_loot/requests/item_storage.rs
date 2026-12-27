@@ -389,11 +389,13 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
         // C++ `Player::StoreLootItem` (`Player.cpp:25703`): quest-bound item objective branch
         // fires `LootItem` (`42`) without `AcquireItem` (`StoreNewItem` returned early).
         if item_id > 0 && count > 0 {
-            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                wow_world_core::session::CriteriaTypeLikeCpp::LootItem,
-                item_id,
-                u64::from(count),
-            );
+            let _ = host
+                .hub_ref()
+                .update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::LootItem,
+                    item_id,
+                    u64::from(count),
+                );
         }
         host.apply_item_looted_spell_with_generator_like_cpp(item_guid_generator, item_id, None)
             .await;

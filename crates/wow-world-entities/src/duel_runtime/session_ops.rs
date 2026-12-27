@@ -206,9 +206,8 @@ pub fn tick_player_duel_from_core_like_cpp(
         let map_id = managed.map_id() as u16;
         let map = managed.map_mut();
 
-        let Some((duel, runtime, arbiter_guid, player_pos)) = map
-            .get_typed_player(player_guid)
-            .and_then(|p| {
+        let Some((duel, runtime, arbiter_guid, player_pos)) =
+            map.get_typed_player(player_guid).and_then(|p| {
                 let duel = p.duel_info_like_cpp()?;
                 Some((
                     duel,
@@ -264,11 +263,8 @@ pub fn tick_player_duel_from_core_like_cpp(
                                 }
                             }
                         }
-                        let observers = collect_duel_recipients_on_map_like_cpp(
-                            map,
-                            team1_guid,
-                            team2_guid,
-                        );
+                        let observers =
+                            collect_duel_recipients_on_map_like_cpp(map, team1_guid, team2_guid);
                         for (guid, team) in [(team1_guid, 1_u32), (team2_guid, 2_u32)] {
                             let bytes = build_duel_fields_values_update_bytes_like_cpp(
                                 guid,

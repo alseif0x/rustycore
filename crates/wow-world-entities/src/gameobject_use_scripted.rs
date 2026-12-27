@@ -309,7 +309,10 @@ pub fn use_represented_gameobject_fishing_node_like_cpp<H: WorldEntitiesHostLike
         .current_canonical_player_map_key_like_cpp()
         .and_then(|key| {
             let mgr = host.core().canonical_map_manager.as_ref()?.lock().ok()?;
-            let go = mgr.find_map(key.map_id, key.instance_id)?.map().get_typed_game_object(gameobject_guid)?;
+            let go = mgr
+                .find_map(key.map_id, key.instance_id)?
+                .map()
+                .get_typed_game_object(gameobject_guid)?;
             (go.data().type_id == wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as i8)
                 .then_some((go.owner_guid(), go.loot_state()))
         });
@@ -344,23 +347,24 @@ pub fn use_represented_gameobject_fishing_node_like_cpp<H: WorldEntitiesHostLike
         })
         .unwrap_or(wow_entities::LootState::Ready);
 
-    let update_canonical_bobber = |host: &H, loot_state: wow_entities::LootState, activate_flags: bool, clear_spell: bool| {
-        if let Some(key) = host.core().current_canonical_player_map_key_like_cpp()
-            && let Some(mgr_lock) = host.core().canonical_map_manager.as_ref()
-            && let Ok(mut mgr) = mgr_lock.lock()
-            && let Some(managed) = mgr.find_map_mut(key.map_id, key.instance_id)
-            && let Some(go) = managed.map_mut().get_typed_game_object_mut(gameobject_guid)
-        {
-            go.set_loot_state(loot_state, Some(player_guid));
-            if activate_flags {
-                go.set_go_state(wow_entities::GoState::Active);
-                go.set_flags(wow_entities::GO_FLAG_IN_MULTI_USE);
+    let update_canonical_bobber =
+        |host: &H, loot_state: wow_entities::LootState, activate_flags: bool, clear_spell: bool| {
+            if let Some(key) = host.core().current_canonical_player_map_key_like_cpp()
+                && let Some(mgr_lock) = host.core().canonical_map_manager.as_ref()
+                && let Ok(mut mgr) = mgr_lock.lock()
+                && let Some(managed) = mgr.find_map_mut(key.map_id, key.instance_id)
+                && let Some(go) = managed.map_mut().get_typed_game_object_mut(gameobject_guid)
+            {
+                go.set_loot_state(loot_state, Some(player_guid));
+                if activate_flags {
+                    go.set_go_state(wow_entities::GoState::Active);
+                    go.set_flags(wow_entities::GO_FLAG_IN_MULTI_USE);
+                }
+                if clear_spell {
+                    go.set_spell_id(0);
+                }
             }
-            if clear_spell {
-                go.set_spell_id(0);
-            }
-        }
-    };
+        };
 
     match current_loot_state {
         wow_entities::LootState::Ready => {
@@ -452,7 +456,12 @@ pub fn use_represented_gameobject_fishing_node_like_cpp<H: WorldEntitiesHostLike
                     host.world_entities_mut()
                         .ensure_represented_gameobject_use_state_like_cpp(gameobject_guid)
                         .loot_state = Some(wow_entities::LootState::JustDeactivated);
-                    update_canonical_bobber(host, wow_entities::LootState::JustDeactivated, false, true);
+                    update_canonical_bobber(
+                        host,
+                        wow_entities::LootState::JustDeactivated,
+                        false,
+                        true,
+                    );
                     host.world_entities_mut()
                         .record_represented_gameobject_use_effect_like_cpp(
                             RepresentedGameObjectUseEffect::FishingHoleDelegated {

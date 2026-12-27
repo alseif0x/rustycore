@@ -241,7 +241,10 @@ impl CharacterHandlerCxLikeCpp<'_> {
             account_id: self.hub.shared().core.account_id,
             declined_names_used: policy.declined_names_used,
         };
-        let rows = match port.load_deleted_character_enumeration_like_cpp(request).await {
+        let rows = match port
+            .load_deleted_character_enumeration_like_cpp(request)
+            .await
+        {
             CharacterEnumerationLoadOutcomeLikeCpp::Loaded { rows, .. } => rows,
             CharacterEnumerationLoadOutcomeLikeCpp::Failed { reason, .. } => {
                 warn!(

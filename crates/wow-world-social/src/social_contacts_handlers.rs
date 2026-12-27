@@ -19,6 +19,10 @@ use std::sync::Arc;
 use tracing::{info, warn};
 use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
+use wow_data::{
+    RBAC_PERM_ALLOW_GM_FRIEND, RBAC_PERM_TWO_SIDE_ADD_FRIEND, RBAC_PERM_TWO_SIDE_WHO_LIST,
+    RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
+};
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
@@ -34,10 +38,6 @@ use wow_persistence::{
     PersistenceOutcomeLikeCpp, SocialAddCandidateLoadOutcomeLikeCpp,
     SocialContactListLoadOutcomeLikeCpp, SocialPersistencePortLikeCpp,
     SocialRelationshipKindLikeCpp,
-};
-use wow_data::{
-    RBAC_PERM_ALLOW_GM_FRIEND, RBAC_PERM_TWO_SIDE_ADD_FRIEND, RBAC_PERM_TWO_SIDE_WHO_LIST,
-    RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
 };
 use wow_world_core::session::directory::online_who_players_from_core_like_cpp;
 use wow_world_core::session::state::hub_support::player_team_for_race_cpp;
@@ -120,8 +120,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         let viewer_recruiter_id = shared.core.account_state.recruiter_id_like_cpp;
         let viewer_race = shared.player_race_like_cpp();
         let viewer_security = shared.core.security;
-        let can_see_all_sec =
-            shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
+        let can_see_all_sec = shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
         let can_two_side_who = shared.has_rbac_permission_like_cpp(RBAC_PERM_TWO_SIDE_WHO_LIST);
         online_who_players_from_core_like_cpp(shared.core)
             .into_iter()
@@ -298,7 +297,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         {
             SocialAddCandidateLoadOutcomeLikeCpp::Found(candidate) => candidate,
             SocialAddCandidateLoadOutcomeLikeCpp::NotFound => {
-                send_status!(FriendsResult::NotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+                send_status!(
+                    FriendsResult::NotFound,
+                    ObjectGuid::EMPTY,
+                    ObjectGuid::EMPTY
+                );
                 return;
             }
             SocialAddCandidateLoadOutcomeLikeCpp::Failed { reason } => {
@@ -319,7 +322,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
                 .into_iter()
                 .any(|r| r.guid == friend_guid && r.security > 0)
         {
-            send_status!(FriendsResult::NotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+            send_status!(
+                FriendsResult::NotFound,
+                ObjectGuid::EMPTY,
+                ObjectGuid::EMPTY
+            );
             return;
         }
 
@@ -453,7 +460,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         {
             SocialAddCandidateLoadOutcomeLikeCpp::Found(candidate) => candidate,
             SocialAddCandidateLoadOutcomeLikeCpp::NotFound => {
-                send_status!(FriendsResult::IgnoreNotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+                send_status!(
+                    FriendsResult::IgnoreNotFound,
+                    ObjectGuid::EMPTY,
+                    ObjectGuid::EMPTY
+                );
                 return;
             }
             SocialAddCandidateLoadOutcomeLikeCpp::Failed { reason } => {
@@ -475,7 +486,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             ignore_guid,
             ignore_account_guid,
         ) {
-            send_status!(FriendsResult::IgnoreAlready, ignore_guid, ignore_account_guid);
+            send_status!(
+                FriendsResult::IgnoreAlready,
+                ignore_guid,
+                ignore_account_guid
+            );
             return;
         }
 
@@ -487,7 +502,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             )
             .await;
         if relationship.already_present {
-            send_status!(FriendsResult::IgnoreAlready, ignore_guid, ignore_account_guid);
+            send_status!(
+                FriendsResult::IgnoreAlready,
+                ignore_guid,
+                ignore_account_guid
+            );
             return;
         }
         if relationship.relationship_count >= 50 {
@@ -611,17 +630,18 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         }
 
         sync_player_remove_ignore_like_cpp(self.hub.shared().core, my_guid, target_guid);
-        self.publication_like_cpp().send_packet_realm(&FriendStatusPkt {
-            result: FriendsResult::IgnoreRemoved,
-            guid: target_guid,
-            account_guid: ObjectGuid::EMPTY,
-            virtual_realm_address: self.hub.shared().core.virtual_realm_address(),
-            status: 0,
-            area_id: 0,
-            level: 0,
-            class_id: 0,
-            notes: String::new(),
-        });
+        self.publication_like_cpp()
+            .send_packet_realm(&FriendStatusPkt {
+                result: FriendsResult::IgnoreRemoved,
+                guid: target_guid,
+                account_guid: ObjectGuid::EMPTY,
+                virtual_realm_address: self.hub.shared().core.virtual_realm_address(),
+                status: 0,
+                area_id: 0,
+                level: 0,
+                class_id: 0,
+                notes: String::new(),
+            });
     }
 
     /// Handle CMSG_SET_CONTACT_NOTES.

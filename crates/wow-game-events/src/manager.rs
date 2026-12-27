@@ -555,7 +555,10 @@ impl GameEventMgrLikeCpp {
     ) -> GameEventUpdateOutcomeLikeCpp {
         let met_ids: BTreeSet<u16> = (1..self.game_events.len_like_cpp())
             .filter_map(|idx| u16::try_from(idx).ok())
-            .filter(|&event_id| self.game_events.are_world_event_conditions_met_like_cpp(event_id))
+            .filter(|&event_id| {
+                self.game_events
+                    .are_world_event_conditions_met_like_cpp(event_id)
+            })
             .collect();
         self.update_game_events_like_cpp(current_time_secs, is_system_init, |event_id| {
             met_ids.contains(&event_id)

@@ -502,12 +502,8 @@ fn p2_101_smooth_phasing_wire_payload_matches_cpp_build_movement_update() {
     let pos = Position::new(1.0, 2.0, 3.0, 0.5);
     let data = sample_creature_create_data(guid, 9001);
 
-    let base_block = UpdateObject::create_creature_block_with_extras_like_cpp(
-        data.clone(),
-        &pos,
-        None,
-        None,
-    );
+    let base_block =
+        UpdateObject::create_creature_block_with_extras_like_cpp(data.clone(), &pos, None, None);
     let base_bytes = UpdateObject::create_creatures(vec![base_block], 0).to_bytes();
 
     // `is_default_like_cpp` is false when `smooth_phasing` is present, and `disabled` is not serialized.
@@ -532,8 +528,15 @@ fn p2_101_smooth_phasing_wire_payload_matches_cpp_build_movement_update() {
         Some(with_guid_extras),
     );
     let with_guid_bytes = UpdateObject::create_creatures(vec![with_guid_block], 0).to_bytes();
-    assert_eq!(with_guid_bytes.len(), base_bytes.len() + 1 + packed_guid_len);
-    assert!(with_guid_bytes.windows(packed_guid_len).any(|w| w == guid_pkt.data()));
+    assert_eq!(
+        with_guid_bytes.len(),
+        base_bytes.len() + 1 + packed_guid_len
+    );
+    assert!(
+        with_guid_bytes
+            .windows(packed_guid_len)
+            .any(|w| w == guid_pkt.data())
+    );
 
     let disabled_same_bytes = UpdateObject::create_creatures(
         vec![UpdateObject::create_creature_block_with_extras_like_cpp(
@@ -655,7 +658,11 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     let go_encoded = encode_go(&go_sp);
     assert_eq!(go_encoded.len(), go_plain.len() + 1 + packed_guid_len);
     assert_eq!(go_encoded, encode_go(&go_sp_disabled));
-    assert!(go_encoded.windows(packed_guid_len).any(|w| w == packed_guid_bytes));
+    assert!(
+        go_encoded
+            .windows(packed_guid_len)
+            .any(|w| w == packed_guid_bytes)
+    );
 
     let encode_tr = |d: &GameObjectCreateData| {
         let mut b = WorldPacket::new_empty();
@@ -665,7 +672,11 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     let tr_plain = encode_tr(&go_base);
     let tr_encoded = encode_tr(&go_sp);
     assert_eq!(tr_encoded.len(), tr_plain.len() + 1 + packed_guid_len);
-    assert!(tr_encoded.windows(packed_guid_len).any(|w| w == packed_guid_bytes));
+    assert!(
+        tr_encoded
+            .windows(packed_guid_len)
+            .any(|w| w == packed_guid_bytes)
+    );
 
     // 2. DynamicObject
     let dyn_base = DynamicObjectCreateData {
@@ -807,9 +818,19 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     let mut corpse_sp = corpse_base.clone();
     corpse_sp.smooth_phasing = Some(sp_with_guid);
     let mut b0 = WorldPacket::new_empty();
-    write_corpse_create_block(&mut b0, UpdateType::CreateObject, &ObjectGuid::EMPTY, &corpse_base);
+    write_corpse_create_block(
+        &mut b0,
+        UpdateType::CreateObject,
+        &ObjectGuid::EMPTY,
+        &corpse_base,
+    );
     let mut b1 = WorldPacket::new_empty();
-    write_corpse_create_block(&mut b1, UpdateType::CreateObject, &ObjectGuid::EMPTY, &corpse_sp);
+    write_corpse_create_block(
+        &mut b1,
+        UpdateType::CreateObject,
+        &ObjectGuid::EMPTY,
+        &corpse_sp,
+    );
     assert_eq!(b1.data().len(), b0.data().len() + 1 + packed_guid_len);
     assert_eq!(b1.data()[5] ^ b0.data()[5], 0x04);
 
@@ -834,7 +855,10 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     assert_eq!(s1.data().len(), s0.data().len() + 1 + packed_guid_len);
     // Stationary ends at offset 27; SmoothPhasing (1 flag byte + packed guid) comes BEFORE SceneObject extension byte!
     assert_eq!(s1.data()[27], 0b1010_0000); // replace_active=1, stop_anim_kits=0, has_guid=1
-    assert_eq!(&s1.data()[28..28 + packed_guid_len], packed_guid_bytes.as_slice());
+    assert_eq!(
+        &s1.data()[28..28 + packed_guid_len],
+        packed_guid_bytes.as_slice()
+    );
     assert_eq!(s1.data()[28 + packed_guid_len], 0); // SceneObject two false bits follow SmoothPhasing
 
     let conv_base = ConversationCreateData {
@@ -858,7 +882,10 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     assert_eq!(c1.data().len(), c0.data().len() + 1 + packed_guid_len);
     // SmoothPhasing starts at offset 27, BEFORE Conversation HasTextureKit bit + TextureKitID!
     assert_eq!(c1.data()[27], 0b1010_0000);
-    assert_eq!(&c1.data()[28..28 + packed_guid_len], packed_guid_bytes.as_slice());
+    assert_eq!(
+        &c1.data()[28..28 + packed_guid_len],
+        packed_guid_bytes.as_slice()
+    );
     assert_eq!(&c1.data()[28 + packed_guid_len..], &c0.data()[27..]);
 }
 
@@ -898,7 +925,11 @@ fn static_transport_create_block_serializes_server_time_bit7_and_pause_times_lik
     assert_eq!(movement_bytes, 43);
 
     let mov = &raw[header_len..header_len + movement_bytes];
-    assert_ne!(mov[0] & 0x01, 0, "CreateObjectBits bit 7 (ServerTime) must be set");
+    assert_ne!(
+        mov[0] & 0x01,
+        0,
+        "CreateObjectBits bit 7 (ServerTime) must be set"
+    );
     assert_eq!(&mov[3..7], &2u32.to_le_bytes());
     assert_eq!(&mov[23..27], &0x1122_3344u32.to_le_bytes());
     assert_eq!(&mov[35..39], &5_000u32.to_le_bytes());

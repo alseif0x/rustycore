@@ -441,10 +441,18 @@ mod tests {
         );
         let mut fr = WorldPacket::from_bytes(&fbytes[2..]);
         assert_eq!(fr.read_packed_guid().unwrap(), player);
-        let _ = (fr.read_uint32().unwrap(), fr.read_uint32().unwrap(), fr.read_int64().unwrap(), fr.read_bit().unwrap());
+        let _ = (
+            fr.read_uint32().unwrap(),
+            fr.read_uint32().unwrap(),
+            fr.read_int64().unwrap(),
+            fr.read_bit().unwrap(),
+        );
         fr.reset_bits();
         assert_eq!(fr.read_uint64().unwrap(), qid);
-        assert_eq!(fr.read_uint32().unwrap(), bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS);
+        assert_eq!(
+            fr.read_uint32().unwrap(),
+            bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS
+        );
         assert_eq!(fr.read_packed_guid().unwrap(), player);
 
         let list = BattlefieldList {

@@ -222,33 +222,213 @@ fn ensure_live_smart_catalogs() {
         let smart_scripts = SmartScriptStore::from_rows(vec![
             // Creature A: OnGossipHello(filter=1) -> SetFaction(111) + Cast(SPELL_HELLO_HEAL);
             // filter=2 must NOT fire on creature OnGossipHello.
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 0, E::GossipHello, [1, 0, 0, 0, 0], A::SetFaction, [111, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 1, E::GossipHello, [1, 0, 0, 0, 0], A::Cast, [SPELL_HELLO_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 2, E::GossipHello, [2, 0, 0, 0, 0], A::SetFaction, [999, 0, 0, 0, 0, 0, 0], T::Self_),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                0,
+                E::GossipHello,
+                [1, 0, 0, 0, 0],
+                A::SetFaction,
+                [111, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                1,
+                E::GossipHello,
+                [1, 0, 0, 0, 0],
+                A::Cast,
+                [SPELL_HELLO_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                2,
+                E::GossipHello,
+                [2, 0, 0, 0, 0],
+                A::SetFaction,
+                [999, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
             // Creature A: GossipSelect(5001, order=0) -> SetFaction(222) + Cast + CloseGossip.
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 3, E::GossipSelect, [MENU_BASE_ID, 0, 0, 0, 0], A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 4, E::GossipSelect, [MENU_BASE_ID, 0, 0, 0, 0], A::Cast, [SPELL_SELECT_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 5, E::GossipSelect, [MENU_BASE_ID, 0, 0, 0, 0], A::CloseGossip, [0; 7], T::ActionInvoker),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                3,
+                E::GossipSelect,
+                [MENU_BASE_ID, 0, 0, 0, 0],
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                4,
+                E::GossipSelect,
+                [MENU_BASE_ID, 0, 0, 0, 0],
+                A::Cast,
+                [SPELL_SELECT_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                5,
+                E::GossipSelect,
+                [MENU_BASE_ID, 0, 0, 0, 0],
+                A::CloseGossip,
+                [0; 7],
+                T::ActionInvoker,
+            ),
             // Creature A: GossipSelect(5001, order=1) -> SendGossipMenu(5002, 8800) overrides Banker!
-            smart_row(CREATURE_GOSSIP_ENTRY, S::Creature, 6, E::GossipSelect, [MENU_BASE_ID, 1, 0, 0, 0], A::SendGossipMenu, [MENU_OVERRIDE_ID, 8_800, 0, 0, 0, 0, 0], T::ActionInvoker),
+            smart_row(
+                CREATURE_GOSSIP_ENTRY,
+                S::Creature,
+                6,
+                E::GossipSelect,
+                [MENU_BASE_ID, 1, 0, 0, 0],
+                A::SendGossipMenu,
+                [MENU_OVERRIDE_ID, 8_800, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
             // Creature B: GossipHello(filter=0) -> SendGossipMenu(5002, 8801) overrides direct Banker!
-            smart_row(CREATURE_OVERRIDE_ENTRY, S::Creature, 0, E::GossipHello, [0, 0, 0, 0, 0], A::SendGossipMenu, [MENU_OVERRIDE_ID, 8_801, 0, 0, 0, 0, 0], T::ActionInvoker),
+            smart_row(
+                CREATURE_OVERRIDE_ENTRY,
+                S::Creature,
+                0,
+                E::GossipHello,
+                [0, 0, 0, 0, 0],
+                A::SendGossipMenu,
+                [MENU_OVERRIDE_ID, 8_801, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
             // Creature C: QuestGiverHello -> OnGossipHello -> SetFaction(111) + SendGossipMenu!
-            smart_row(CREATURE_QG_HELLO_ENTRY, S::Creature, 0, E::GossipHello, [0, 0, 0, 0, 0], A::SetFaction, [111, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_QG_HELLO_ENTRY, S::Creature, 1, E::GossipHello, [0, 0, 0, 0, 0], A::SendGossipMenu, [MENU_QG_OVERRIDE_ID, 8_802, 0, 0, 0, 0, 0], T::ActionInvoker),
+            smart_row(
+                CREATURE_QG_HELLO_ENTRY,
+                S::Creature,
+                0,
+                E::GossipHello,
+                [0, 0, 0, 0, 0],
+                A::SetFaction,
+                [111, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_QG_HELLO_ENTRY,
+                S::Creature,
+                1,
+                E::GossipHello,
+                [0, 0, 0, 0, 0],
+                A::SendGossipMenu,
+                [MENU_QG_OVERRIDE_ID, 8_802, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
             // GO A: filter=1 (OnGossipHello only), filter=2 (OnReportUse only), filter=0 (both).
-            smart_row(GO_FILTER_ENTRY, S::GameObject, 0, E::GossipHello, [1, 0, 0, 0, 0], A::GoSetGoState, [0, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(GO_FILTER_ENTRY, S::GameObject, 1, E::GossipHello, [1, 0, 0, 0, 0], A::Cast, [SPELL_GO_HELLO_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(GO_FILTER_ENTRY, S::GameObject, 2, E::GossipHello, [2, 0, 0, 0, 0], A::GoSetGoState, [1, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(GO_FILTER_ENTRY, S::GameObject, 3, E::GossipHello, [2, 0, 0, 0, 0], A::Cast, [SPELL_GO_REPORT_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(GO_FILTER_ENTRY, S::GameObject, 4, E::GossipHello, [0, 0, 0, 0, 0], A::Cast, [SPELL_GO_ANY_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
+            smart_row(
+                GO_FILTER_ENTRY,
+                S::GameObject,
+                0,
+                E::GossipHello,
+                [1, 0, 0, 0, 0],
+                A::GoSetGoState,
+                [0, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                GO_FILTER_ENTRY,
+                S::GameObject,
+                1,
+                E::GossipHello,
+                [1, 0, 0, 0, 0],
+                A::Cast,
+                [SPELL_GO_HELLO_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                GO_FILTER_ENTRY,
+                S::GameObject,
+                2,
+                E::GossipHello,
+                [2, 0, 0, 0, 0],
+                A::GoSetGoState,
+                [1, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                GO_FILTER_ENTRY,
+                S::GameObject,
+                3,
+                E::GossipHello,
+                [2, 0, 0, 0, 0],
+                A::Cast,
+                [SPELL_GO_REPORT_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                GO_FILTER_ENTRY,
+                S::GameObject,
+                4,
+                E::GossipHello,
+                [0, 0, 0, 0, 0],
+                A::Cast,
+                [SPELL_GO_ANY_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
             // GO B (Door): OnGossipHello overrides with SendGossipMenu; GossipSelect opens door + closes gossip.
-            smart_row(GO_MENU_DOOR_ENTRY, S::GameObject, 0, E::GossipHello, [1, 0, 0, 0, 0], A::SendGossipMenu, [MENU_GO_DOOR_ID, 8_804, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(GO_MENU_DOOR_ENTRY, S::GameObject, 1, E::GossipSelect, [MENU_GO_DOOR_ID, 0, 0, 0, 0], A::GoSetGoState, [0, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(GO_MENU_DOOR_ENTRY, S::GameObject, 2, E::GossipSelect, [MENU_GO_DOOR_ID, 0, 0, 0, 0], A::CloseGossip, [0; 7], T::ActionInvoker),
+            smart_row(
+                GO_MENU_DOOR_ENTRY,
+                S::GameObject,
+                0,
+                E::GossipHello,
+                [1, 0, 0, 0, 0],
+                A::SendGossipMenu,
+                [MENU_GO_DOOR_ID, 8_804, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                GO_MENU_DOOR_ENTRY,
+                S::GameObject,
+                1,
+                E::GossipSelect,
+                [MENU_GO_DOOR_ID, 0, 0, 0, 0],
+                A::GoSetGoState,
+                [0, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                GO_MENU_DOOR_ENTRY,
+                S::GameObject,
+                2,
+                E::GossipSelect,
+                [MENU_GO_DOOR_ID, 0, 0, 0, 0],
+                A::CloseGossip,
+                [0; 7],
+                T::ActionInvoker,
+            ),
             // Creature D: ReceiveEmote(SALUTE=78, cooldown 3000ms) -> SetFaction(222) + Cast(SPELL_EMOTE_HEAL).
-            smart_row(CREATURE_EMOTE_ENTRY, S::Creature, 0, E::ReceiveEmote, [TEXT_EMOTE_SALUTE, 3_000, 3_000, 0, 0], A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_EMOTE_ENTRY, S::Creature, 1, E::ReceiveEmote, [TEXT_EMOTE_SALUTE, 3_000, 3_000, 0, 0], A::Cast, [SPELL_EMOTE_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
+            smart_row(
+                CREATURE_EMOTE_ENTRY,
+                S::Creature,
+                0,
+                E::ReceiveEmote,
+                [TEXT_EMOTE_SALUTE, 3_000, 3_000, 0, 0],
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_EMOTE_ENTRY,
+                S::Creature,
+                1,
+                E::ReceiveEmote,
+                [TEXT_EMOTE_SALUTE, 3_000, 3_000, 0, 0],
+                A::Cast,
+                [SPELL_EMOTE_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
         ]);
 
         let mut spell_store = SpellStore::new();
@@ -306,7 +486,11 @@ fn setup_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -317,11 +501,7 @@ fn setup_session(
         player.unit_mut().set_death_state(DeathState::Alive);
         player.unit_mut().set_max_health(10_000);
         player.unit_mut().set_health(1_000);
-        player
-            .unit_mut()
-            .subsystems_mut()
-            .control
-            .unit_moved_by_me = Some(player_guid);
+        player.unit_mut().subsystems_mut().control.unit_moved_by_me = Some(player_guid);
         entry
             .map_mut()
             .insert_map_object_record(MapObjectRecord::new_player(player).unwrap())
@@ -422,7 +602,11 @@ fn spawn_creature(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid, entry: u32
     let map = mgr.find_map_mut(0, 0).unwrap();
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(0, 0).unwrap();
     creature
         .unit_mut()
@@ -447,8 +631,7 @@ fn spawn_gameobject(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid, entry: u
     go.world_mut().object_mut().create(guid);
     go.world_mut().object_mut().set_entry(entry);
     go.world_mut().set_map(0, 0).unwrap();
-    go.world_mut()
-        .relocate(Position::new(11.0, 10.0, 0.0, 0.0));
+    go.world_mut().relocate(Position::new(11.0, 10.0, 0.0, 0.0));
     go.set_go_state(GoState::Ready);
     go.world_mut().object_mut().add_to_world();
     map.map_mut()
@@ -597,7 +780,13 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     //    mutates faction to 111, casts SPELL_HELLO_HEAL (+100 HP), and sends DB menu 5001.
     let mut hello_pkt = WorldPacket::new_empty();
     hello_pkt.write_packed_guid(&creature_a);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::TalkToGossip, hello_pkt).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::TalkToGossip,
+        hello_pkt,
+    )
+    .await;
 
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::SpellGo as u16)));
@@ -608,7 +797,13 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     // 2. CMSG_GOSSIP_SELECT_OPTION(menu=5001, option=7000 / order_index=0):
     //    fires SmartAI GossipSelect -> SetFaction(222), Cast(+200 HP), CloseGossip.
     let select0 = make_gossip_select_packet(creature_a, MENU_BASE_ID as i32, 7_000);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::GossipSelectOption, select0).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GossipSelectOption,
+        select0,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::SpellGo as u16)));
     assert!(opcodes.contains(&(ServerOpcodes::GossipComplete as u16)));
@@ -620,11 +815,23 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     //    gossip_return=true -> sends SMSG_GOSSIP_MESSAGE and SUPPRESSES NpcInteractionOpenResult!
     let mut hello_again = WorldPacket::new_empty();
     hello_again.write_packed_guid(&creature_a);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::TalkToGossip, hello_again).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::TalkToGossip,
+        hello_again,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
 
     let select1 = make_gossip_select_packet(creature_a, MENU_BASE_ID as i32, 7_001);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::GossipSelectOption, select1).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GossipSelectOption,
+        select1,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert!(
@@ -636,7 +843,13 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     //    sets _gossipReturn=true and suppresses direct-banker NpcInteractionOpenResult!
     let mut hello_b = WorldPacket::new_empty();
     hello_b.write_packed_guid(&creature_b);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::TalkToGossip, hello_b).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::TalkToGossip,
+        hello_b,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert!(!opcodes.contains(&(ServerOpcodes::NpcInteractionOpenResult as u16)));
@@ -645,7 +858,13 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     //    fires OnGossipHello, mutates faction to 111, sends custom GossipMessage and stops.
     let mut qg_hello = WorldPacket::new_empty();
     qg_hello.write_packed_guid(&creature_c);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::QuestGiverHello, qg_hello).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::QuestGiverHello,
+        qg_hello,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert_eq!(creature_faction(&manager, creature_c), 111);
@@ -684,12 +903,20 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     Arc::make_mut(&mut catalogs.object_mgr).gameobject =
         Arc::new(GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
-        vec![
-            make_go_tpl(GO_FILTER_ENTRY, GAMEOBJECT_TYPE_GOOBER, "Smart Filter Goober"),
-            make_go_tpl(GO_MENU_DOOR_ENTRY, GAMEOBJECT_TYPE_DOOR, "Smart Gossip Door"),
-        ],
-        Vec::new(),
-    ));
+            vec![
+                make_go_tpl(
+                    GO_FILTER_ENTRY,
+                    GAMEOBJECT_TYPE_GOOBER,
+                    "Smart Filter Goober",
+                ),
+                make_go_tpl(
+                    GO_MENU_DOOR_ENTRY,
+                    GAMEOBJECT_TYPE_DOOR,
+                    "Smart Gossip Door",
+                ),
+            ],
+            Vec::new(),
+        ));
 
     // 1. CMSG_GAME_OBJ_USE on GO A (`report_use = false`, `var0 = 0`):
     //    fires filter=1 (+300 HP, GoState::Active=0) and filter=0 (+50 HP), skips filter=2!
@@ -704,7 +931,13 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
     //    fires filter=2 (+400 HP, GoState::Ready=1) and filter=0 (+50 HP), skips filter=1!
     let mut report_a = WorldPacket::new_empty();
     report_a.write_packed_guid(&go_a);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::GameObjReportUse, report_a).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GameObjReportUse,
+        report_a,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(go_state_raw(&manager, go_a), 1);
     assert_eq!(player_hp(&manager, player_guid), 1_800);
@@ -736,7 +969,13 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
         }],
     ));
     let select_b = make_gossip_select_packet(go_b, MENU_GO_DOOR_ID as i32, 7_500);
-    dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::GossipSelectOption, select_b).await;
+    dispatch_opcode_fut(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GossipSelectOption,
+        select_b,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipComplete as u16)));
     assert_eq!(go_state_raw(&manager, go_b), 0);

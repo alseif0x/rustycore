@@ -115,7 +115,8 @@ impl SessionSpellState {
             represented_spell_execute_log_effects_like_cpp: Vec::new(),
             spell_acquisition_cast_authority_like_cpp: None,
             spell_acquisition_craft_authority_like_cpp: None,
-            last_taken_power_costs_like_cpp: wow_entities::SpellConsumedPowerCostsLikeCpp::default(),
+            last_taken_power_costs_like_cpp: wow_entities::SpellConsumedPowerCostsLikeCpp::default(
+            ),
             current_cast_primary_target_missed_like_cpp: false,
             #[cfg(any(test, feature = "test-fixtures"))]
             player_spell_test_fixture_like_cpp: PlayerSpellAndTraitTestFixtureLikeCpp::default(),

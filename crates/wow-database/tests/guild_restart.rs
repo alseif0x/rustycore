@@ -335,9 +335,7 @@ async fn write_epoch(
         port.update_leader_like_cpp(1, 101, 1, 102, 0).await
             == GuildPersistenceOutcomeLikeCpp::Committed
     );
-    ensure!(
-        port.disband_guild_like_cpp(2).await == GuildPersistenceOutcomeLikeCpp::Committed
-    );
+    ensure!(port.disband_guild_like_cpp(2).await == GuildPersistenceOutcomeLikeCpp::Committed);
     Ok(())
 }
 
@@ -364,7 +362,11 @@ async fn restart_verify_epoch(port: Arc<MariaDbGuildPersistenceAdapterLikeCpp>) 
     );
 
     ensure!(snap.ranks.len() == 5, "rank 5 deleted, 5 ranks remain");
-    let officer = snap.ranks.iter().find(|r| r.rank_id == 1).context("rank 1")?;
+    let officer = snap
+        .ranks
+        .iter()
+        .find(|r| r.rank_id == 1)
+        .context("rank 1")?;
     ensure!(officer.name == "Captain");
     ensure!(officer.rights == 0x0001_0073);
     ensure!(officer.bank_money_per_day == 500);
@@ -376,9 +378,20 @@ async fn restart_verify_epoch(port: Arc<MariaDbGuildPersistenceAdapterLikeCpp>) 
         .context("tab 0 bank right")?;
     ensure!(tab0.rights == 3 && tab0.slots_per_day == 25);
 
-    ensure!(snap.members.len() == 2, "members 101 & 102 survive, 103 kicked");
-    let m101 = snap.members.iter().find(|m| m.player_guid_low == 101).context("101")?;
-    let m102 = snap.members.iter().find(|m| m.player_guid_low == 102).context("102")?;
+    ensure!(
+        snap.members.len() == 2,
+        "members 101 & 102 survive, 103 kicked"
+    );
+    let m101 = snap
+        .members
+        .iter()
+        .find(|m| m.player_guid_low == 101)
+        .context("101")?;
+    let m102 = snap
+        .members
+        .iter()
+        .find(|m| m.player_guid_low == 102)
+        .context("102")?;
     ensure!(m101.name == "Tirion" && m101.rank_id == 1);
     ensure!(
         m102.name == "Darion"

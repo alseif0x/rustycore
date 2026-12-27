@@ -20,20 +20,16 @@ use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const LOAD_CHARACTER_ACHIEVEMENTS_SQL: &str =
-    "SELECT CAST(achievement AS UNSIGNED), CAST(date AS SIGNED) \
+const LOAD_CHARACTER_ACHIEVEMENTS_SQL: &str = "SELECT CAST(achievement AS UNSIGNED), CAST(date AS SIGNED) \
      FROM character_achievement WHERE guid = ? ORDER BY achievement ASC";
 
-const LOAD_CHARACTER_CRITERIA_PROGRESS_SQL: &str =
-    "SELECT CAST(criteria AS UNSIGNED), CAST(counter AS UNSIGNED), CAST(date AS SIGNED) \
+const LOAD_CHARACTER_CRITERIA_PROGRESS_SQL: &str = "SELECT CAST(criteria AS UNSIGNED), CAST(counter AS UNSIGNED), CAST(date AS SIGNED) \
      FROM character_achievement_progress WHERE guid = ? ORDER BY criteria ASC";
 
-const LOAD_GUILD_ACHIEVEMENTS_SQL: &str =
-    "SELECT CAST(achievement AS UNSIGNED), CAST(date AS SIGNED), guids \
+const LOAD_GUILD_ACHIEVEMENTS_SQL: &str = "SELECT CAST(achievement AS UNSIGNED), CAST(date AS SIGNED), guids \
      FROM guild_achievement WHERE guildId = ? ORDER BY achievement ASC";
 
-const LOAD_GUILD_CRITERIA_PROGRESS_SQL: &str =
-    "SELECT CAST(criteria AS UNSIGNED), CAST(counter AS UNSIGNED), CAST(date AS SIGNED), \
+const LOAD_GUILD_CRITERIA_PROGRESS_SQL: &str = "SELECT CAST(criteria AS UNSIGNED), CAST(counter AS UNSIGNED), CAST(date AS SIGNED), \
             CAST(completedGuid AS UNSIGNED) \
      FROM guild_achievement_progress WHERE guildId = ? ORDER BY criteria ASC";
 
@@ -79,10 +75,13 @@ pub fn build_save_achievement_statements_like_cpp(
 ) -> Vec<PreparedStatement> {
     let mut statements = Vec::with_capacity(earned.len() * 2 + progress.len() * 2);
     for row in earned {
-        statements.push(stmt(CharStatements::DEL_CHAR_ACHIEVEMENT_BY_ACHIEVEMENT, |s| {
-            s.set_u32(0, row.achievement_id);
-            s.set_u64(1, character_guid_low);
-        }));
+        statements.push(stmt(
+            CharStatements::DEL_CHAR_ACHIEVEMENT_BY_ACHIEVEMENT,
+            |s| {
+                s.set_u32(0, row.achievement_id);
+                s.set_u64(1, character_guid_low);
+            },
+        ));
         statements.push(stmt(CharStatements::INS_CHAR_ACHIEVEMENT, |s| {
             s.set_u64(0, character_guid_low);
             s.set_u32(1, row.achievement_id);
@@ -188,10 +187,8 @@ impl AchievementCriteriaPersistencePortLikeCpp for MariaDbAchievementCriteriaAda
     fn load_character_criteria_progress_like_cpp(
         &self,
         character_guid_low: u64,
-    ) -> PersistenceFutureLikeCpp<
-        '_,
-        Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>,
-    > {
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>>
+    {
         Box::pin(async move {
             let rows = sqlx::query(LOAD_CHARACTER_CRITERIA_PROGRESS_SQL)
                 .bind(character_guid_low)
@@ -276,9 +273,7 @@ pub fn build_save_guild_achievement_statements_like_cpp(
 /// (`AchievementMgr.cpp:704-717`). `DEL_ALL_GUILD_ACHIEVEMENTS` preserves the 17 Realm First
 /// guild achievement IDs per `CharacterDatabase.cpp`.
 #[must_use]
-pub fn build_delete_guild_achievement_statements_like_cpp(
-    guild_id: u64,
-) -> Vec<PreparedStatement> {
+pub fn build_delete_guild_achievement_statements_like_cpp(guild_id: u64) -> Vec<PreparedStatement> {
     vec![
         stmt(CharStatements::DEL_ALL_GUILD_ACHIEVEMENTS, |s| {
             s.set_u64(0, guild_id);
@@ -415,7 +410,10 @@ mod tests {
 
         let del = build_delete_achievement_statements_like_cpp(42);
         assert_eq!(del.len(), 2);
-        assert_eq!(del[0].sql(), "DELETE FROM character_achievement WHERE guid = ?");
+        assert_eq!(
+            del[0].sql(),
+            "DELETE FROM character_achievement WHERE guid = ?"
+        );
         assert_eq!(
             del[1].sql(),
             "DELETE FROM character_achievement_progress WHERE guid = ?"
@@ -474,7 +472,9 @@ mod tests {
 
         let del = build_delete_guild_achievement_statements_like_cpp(77);
         assert_eq!(del.len(), 2);
-        assert!(del[0].sql().starts_with("DELETE FROM guild_achievement WHERE guildId = ? AND achievement NOT IN (5407,"));
+        assert!(del[0].sql().starts_with(
+            "DELETE FROM guild_achievement WHERE guildId = ? AND achievement NOT IN (5407,"
+        ));
         assert_eq!(
             del[1].sql(),
             "DELETE FROM guild_achievement_progress WHERE guildId = ?"

@@ -100,10 +100,9 @@ pub(super) fn register_and_apply_unit_area_aura_on_cast_like_cpp<H: SpellExecuti
             ) {
                 has_party_or_raid = true;
             }
-            let r_idx_2 = store
-                .map_or(0, |s| {
-                    s.effect_radius_index_2_like_cpp(spell_id, difficulty_id, eff.effect_index)
-                });
+            let r_idx_2 = store.map_or(0, |s| {
+                s.effect_radius_index_2_like_cpp(spell_id, difficulty_id, eff.effect_index)
+            });
             let r_idx = if eff.effect_radius_index_1 > 0 {
                 eff.effect_radius_index_1
             } else {
@@ -145,7 +144,8 @@ pub(super) fn register_and_apply_unit_area_aura_on_cast_like_cpp<H: SpellExecuti
                 wow_data::spell::resolve_spell_family(co, spell_id, difficulty_id, diffs).ok()
             })
             .map_or(0u8, |(name, _)| u8::try_from(name).unwrap_or(0));
-        let is_paladin = is_paladin_specific_aura_like_cpp(spell_id, family_name, has_party_or_raid);
+        let is_paladin =
+            is_paladin_specific_aura_like_cpp(spell_id, family_name, has_party_or_raid);
         (
             area_effects,
             duration_ms,
@@ -386,7 +386,11 @@ fn reconcile_player_owned_unit_area_auras_like_cpp<H: SpellExecutionHostLikeCpp>
                         expired_strips.push((
                             expired.spell_id,
                             expired.caster_guid,
-                            expired.applied_targets.into_iter().map(|(g, _)| g).collect(),
+                            expired
+                                .applied_targets
+                                .into_iter()
+                                .map(|(g, _)| g)
+                                .collect(),
                         ));
                     }
                     continue;
@@ -486,7 +490,12 @@ fn reconcile_player_owned_unit_area_auras_like_cpp<H: SpellExecutionHostLikeCpp>
             None
         };
         if !to_remove.is_empty() {
-            strip_unit_area_aura_targets_like_cpp(host, aura.spell_id, aura.caster_guid, &to_remove);
+            strip_unit_area_aura_targets_like_cpp(
+                host,
+                aura.spell_id,
+                aura.caster_guid,
+                &to_remove,
+            );
         }
         if let Some(owned) = suspended_owned {
             let _ = host.core().mutate_canonical_player_like_cpp(|player| {
@@ -506,12 +515,11 @@ fn reconcile_player_owned_unit_area_auras_like_cpp<H: SpellExecutionHostLikeCpp>
             .collect();
 
         // Determine aura flags and effective duration for new applications.
-        let aura_flags_self = resolve_area_aura_flags_like_cpp(host, aura.spell_id, aura.difficulty_id, true);
-        let aura_flags_other = resolve_area_aura_flags_like_cpp(host, aura.spell_id, aura.difficulty_id, false);
-        let apply_duration_ms = aura
-            .remaining_ms
-            .map(|r| r.max(1) as u32)
-            .unwrap_or(0);
+        let aura_flags_self =
+            resolve_area_aura_flags_like_cpp(host, aura.spell_id, aura.difficulty_id, true);
+        let aura_flags_other =
+            resolve_area_aura_flags_like_cpp(host, aura.spell_id, aura.difficulty_id, false);
+        let apply_duration_ms = aura.remaining_ms.map(|r| r.max(1) as u32).unwrap_or(0);
         let provenance = AuraCastProvenanceLikeCpp {
             cast_id: aura.cast_id,
             spell_visual_id: aura.spell_visual_id.min(i32::MAX as u32) as i32,
@@ -660,7 +668,10 @@ fn target_has_competing_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
     else {
         return false;
     };
-    let Some(map) = manager.find_map(key.map_id, key.instance_id).map(|e| e.map()) else {
+    let Some(map) = manager
+        .find_map(key.map_id, key.instance_id)
+        .map(|e| e.map())
+    else {
         return false;
     };
     let spell_u32 = u32::try_from(spell_id).unwrap_or(0);

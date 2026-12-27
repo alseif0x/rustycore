@@ -118,7 +118,10 @@ impl SotaObjectivesStateLikeCpp {
     /// C++ `BattlegroundSA::EventPlayerUsedGO` gate preconditions (`BattlegroundSA.cpp:693-703`).
     #[must_use]
     pub fn can_activate_titan_relic_like_cpp(&self) -> bool {
-        if !matches!(self.phase, SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2) {
+        if !matches!(
+            self.phase,
+            SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2
+        ) {
             return false;
         }
         if !self.is_gate_destroyed(SotaGateLikeCpp::Ancient)
@@ -137,7 +140,10 @@ impl SotaObjectivesStateLikeCpp {
 
     /// Record gate damage (`BattlegroundSA::EventPlayerDamagedGO`).
     pub fn damage_gate_like_cpp(&mut self, gate: SotaGateLikeCpp) -> bool {
-        if !matches!(self.phase, SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2) {
+        if !matches!(
+            self.phase,
+            SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2
+        ) {
             return false;
         }
         let slot = &mut self.gates[gate as usize];
@@ -155,7 +161,10 @@ impl SotaObjectivesStateLikeCpp {
         gate: SotaGateLikeCpp,
         destroyer: ObjectGuid,
     ) -> bool {
-        if !matches!(self.phase, SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2) {
+        if !matches!(
+            self.phase,
+            SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2
+        ) {
             return false;
         }
         let slot = &mut self.gates[gate as usize];
@@ -197,7 +206,10 @@ impl SotaObjectivesStateLikeCpp {
         gy: SotaGraveyardLikeCpp,
         actor_team: BgTeamLikeCpp,
     ) -> bool {
-        if !matches!(self.phase, SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2) {
+        if !matches!(
+            self.phase,
+            SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2
+        ) {
             return false;
         }
         if actor_team != self.attackers || self.graveyards[gy as usize] == self.attackers {
@@ -469,7 +481,10 @@ impl IocObjectivesStateLikeCpp {
     ) -> bool {
         let info = &mut self.nodes[node as usize];
         match (info.state, team) {
-            (IocNodeStateLikeCpp::Uncontrolled | IocNodeStateLikeCpp::ControlledHorde, BgTeamLikeCpp::Alliance) => {
+            (
+                IocNodeStateLikeCpp::Uncontrolled | IocNodeStateLikeCpp::ControlledHorde,
+                BgTeamLikeCpp::Alliance,
+            ) => {
                 info.state = IocNodeStateLikeCpp::ConflictAlliance;
                 info.timer_ms = BG_IC_BANNER_STATE_CHANGE_MS_LIKE_CPP;
                 info.need_change = true;
@@ -483,7 +498,10 @@ impl IocObjectivesStateLikeCpp {
                 );
                 true
             }
-            (IocNodeStateLikeCpp::Uncontrolled | IocNodeStateLikeCpp::ControlledAlliance, BgTeamLikeCpp::Horde) => {
+            (
+                IocNodeStateLikeCpp::Uncontrolled | IocNodeStateLikeCpp::ControlledAlliance,
+                BgTeamLikeCpp::Horde,
+            ) => {
                 info.state = IocNodeStateLikeCpp::ConflictHorde;
                 info.timer_ms = BG_IC_BANNER_STATE_CHANGE_MS_LIKE_CPP;
                 info.need_change = true;
@@ -689,7 +707,9 @@ mod tests {
         );
 
         // Capture GY and activate Titan Relic at 240s into Round 1.
-        assert!(sa.capture_graveyard_like_cpp(SotaGraveyardLikeCpp::Central, BgTeamLikeCpp::Alliance));
+        assert!(
+            sa.capture_graveyard_like_cpp(SotaGraveyardLikeCpp::Central, BgTeamLikeCpp::Alliance)
+        );
         sa.tick_like_cpp(&mut match_state, 240_000, 1_360);
         assert_eq!(
             sa.activate_titan_relic_like_cpp(&mut match_state, BgTeamLikeCpp::Alliance, 1_360),

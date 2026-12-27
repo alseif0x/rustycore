@@ -180,13 +180,10 @@ impl CharacterHandlerCxLikeCpp<'_> {
         );
 
         if cost > 0 {
-            let _ = self
-                .hub
-                .shared()
-                .update_achievement_criteria_like_cpp(
-                    CriteriaTypeLikeCpp::MoneySpentAtBarberShop,
-                    cost,
-                );
+            let _ = self.hub.shared().update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::MoneySpentAtBarberShop,
+                cost,
+            );
         }
         let _ = self
             .hub
@@ -239,13 +236,10 @@ impl CharacterHandlerCxLikeCpp<'_> {
         self.apply_barber_shop_player_mutation_like_cpp(None, &request.customizations, false);
 
         if cost > 0 {
-            let _ = self
-                .hub
-                .shared()
-                .update_achievement_criteria_like_cpp(
-                    CriteriaTypeLikeCpp::MoneySpentAtBarberShop,
-                    cost,
-                );
+            let _ = self.hub.shared().update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::MoneySpentAtBarberShop,
+                cost,
+            );
         }
         let _ = self
             .hub

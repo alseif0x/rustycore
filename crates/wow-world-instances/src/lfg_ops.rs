@@ -33,15 +33,15 @@ use crate::lfg_manager::{
     LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP, LFG_JOIN_RANDOM_COOLDOWN_PLAYER_LIKE_CPP,
     LFG_PROPOSAL_SUCCESS_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
     LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
-    LFG_ROLECHECK_INITIALITING_LIKE_CPP,
-    LFG_TELEPORTERROR_DEAD_LIKE_CPP, LFG_TELEPORTERROR_FALLING_LIKE_CPP,
-    LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP, LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP,
-    LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
-    LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
-    LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
+    LFG_ROLECHECK_INITIALITING_LIKE_CPP, LFG_TELEPORTERROR_DEAD_LIKE_CPP,
+    LFG_TELEPORTERROR_FALLING_LIKE_CPP, LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP,
+    LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP, LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP,
+    LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP,
+    LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP, LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp,
+    LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
-use crate::lfg_social_ignore::collect_online_lfg_social_ignore_snapshots_like_cpp;
 use crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP;
+use crate::lfg_social_ignore::collect_online_lfg_social_ignore_snapshots_like_cpp;
 
 fn order_lfg_proposal_members_like_cpp(
     players: &[(ObjectGuid, u8, Option<bool>)],
@@ -124,7 +124,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let continue_snap = lfg_group_snap.filter(|s| !s.dungeon_finished && s.members.len() < 5);
         let is_continue = continue_snap.is_some();
         let (group_guid, group_members) = if let Some(ref snap) = continue_snap {
-            (Some(ObjectGuid::create_group(snap.group_guid)), snap.members.clone())
+            (
+                Some(ObjectGuid::create_group(snap.group_guid)),
+                snap.members.clone(),
+            )
         } else if req.queue_as_group {
             self.group_context_for_player(player_guid)
         } else {
@@ -134,7 +137,11 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         // `isContinue` forces the existing LFG group's active dungeon ID.
         let selected_dungeons: Vec<u32> = if let Some(ref snap) = continue_snap {
             let id = snap.dungeon_entry & 0x00FF_FFFF;
-            if id != 0 { vec![id] } else { req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect() }
+            if id != 0 {
+                vec![id]
+            } else {
+                req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect()
+            }
         } else {
             req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect()
         };
@@ -203,19 +210,20 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             precheck_error = Some((LFG_JOIN_MEMBERS_NOT_PRESENT_LIKE_CPP, Vec::new()));
         }
         if let Some((result, black_list_names)) = precheck_error {
-            self.publication_like_cpp().send_packet_realm(&LfgJoinResult {
-                ticket: LfgRideTicket {
-                    requester_guid: player_guid,
-                    id: 0,
-                    ride_type: 1,
-                    time: now,
-                    unknown925: false,
-                },
-                result,
-                result_detail: 0,
-                black_list: Vec::new(),
-                black_list_names,
-            });
+            self.publication_like_cpp()
+                .send_packet_realm(&LfgJoinResult {
+                    ticket: LfgRideTicket {
+                        requester_guid: player_guid,
+                        id: 0,
+                        ride_type: 1,
+                        time: now,
+                        unknown925: false,
+                    },
+                    result,
+                    result_detail: 0,
+                    black_list: Vec::new(),
+                    black_list_names,
+                });
             return;
         }
 
@@ -231,12 +239,19 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 .filter(|d| d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP)
                 .map(|d| d.id);
             let mut candidates: std::collections::BTreeSet<u32> = match first_random {
-                Some(rid) => lfg_dungeons.dungeons_by_random_like_cpp(rid).into_iter().collect(),
+                Some(rid) => lfg_dungeons
+                    .dungeons_by_random_like_cpp(rid)
+                    .into_iter()
+                    .collect(),
                 None => selected_dungeons.iter().copied().collect(),
             };
             let candidate_ids: Vec<u32> = candidates.iter().copied().collect();
             let now_u64 = u64::try_from(now).unwrap_or(0);
-            let lock_mgr_guard = hub.core.instance_lock_mgr.as_ref().and_then(|m| m.read().ok());
+            let lock_mgr_guard = hub
+                .core
+                .instance_lock_mgr
+                .as_ref()
+                .and_then(|m| m.read().ok());
             let active_lock_id = |guid: ObjectGuid, dungeon_id: u32| -> Option<u32> {
                 let d = lfg_dungeons.get(dungeon_id)?;
                 let map = map_store?.get(d.map)?;
@@ -320,19 +335,20 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                             .collect(),
                     })
                     .collect();
-                self.publication_like_cpp().send_packet_realm(&LfgJoinResult {
-                    ticket: LfgRideTicket {
-                        requester_guid: player_guid,
-                        id: 0,
-                        ride_type: 1,
-                        time: now,
-                        unknown925: false,
-                    },
-                    result: LFG_JOIN_NO_SLOTS_LIKE_CPP,
-                    result_detail: 0,
-                    black_list,
-                    black_list_names: missing_names,
-                });
+                self.publication_like_cpp()
+                    .send_packet_realm(&LfgJoinResult {
+                        ticket: LfgRideTicket {
+                            requester_guid: player_guid,
+                            id: 0,
+                            ride_type: 1,
+                            time: now,
+                            unknown925: false,
+                        },
+                        result: LFG_JOIN_NO_SLOTS_LIKE_CPP,
+                        result_detail: 0,
+                        black_list,
+                        black_list_names: missing_names,
+                    });
                 return;
             }
             queue_slots = candidates.into_iter().collect();
@@ -340,9 +356,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let ignore_snapshots =
             collect_online_lfg_social_ignore_snapshots_like_cpp(self.hub.shared().core);
         let (outcome, matched_proposal, contexts) = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             mgr.sync_social_ignore_snapshots_like_cpp(ignore_snapshots);
             let outcome = mgr.join_lfg_with_selected_dungeons_like_cpp(
                 player_guid,
@@ -372,19 +386,20 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         };
         match outcome {
             LfgJoinOutcomeLikeCpp::Rejected { result } => {
-                self.publication_like_cpp().send_packet_realm(&LfgJoinResult {
-                    ticket: LfgRideTicket {
-                        requester_guid: player_guid,
-                        id: 0,
-                        ride_type: 1,
-                        time: now,
-                        unknown925: false,
-                    },
-                    result,
-                    result_detail: 0,
-                    black_list: Vec::new(),
-                    black_list_names: Vec::new(),
-                });
+                self.publication_like_cpp()
+                    .send_packet_realm(&LfgJoinResult {
+                        ticket: LfgRideTicket {
+                            requester_guid: player_guid,
+                            id: 0,
+                            ride_type: 1,
+                            time: now,
+                            unknown925: false,
+                        },
+                        result,
+                        result_detail: 0,
+                        black_list: Vec::new(),
+                        black_list_names: Vec::new(),
+                    });
             }
             LfgJoinOutcomeLikeCpp::Queued {
                 ticket,
@@ -392,13 +407,14 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 roles,
                 ..
             } => {
-                self.publication_like_cpp().send_packet_realm(&LfgJoinResult {
-                    ticket,
-                    result: LFG_JOIN_OK_LIKE_CPP,
-                    result_detail: 0,
-                    black_list: Vec::new(),
-                    black_list_names: Vec::new(),
-                });
+                self.publication_like_cpp()
+                    .send_packet_realm(&LfgJoinResult {
+                        ticket,
+                        result: LFG_JOIN_OK_LIKE_CPP,
+                        result_detail: 0,
+                        black_list: Vec::new(),
+                        black_list_names: Vec::new(),
+                    });
                 let status = build_lfg_update_status_like_cpp(
                     self.lfg_dungeons,
                     ticket,
@@ -410,23 +426,22 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 );
                 self.publication_like_cpp().send_packet_realm(&status);
                 if let Some(&first_slot) = status.slots.first() {
-                    self.publication_like_cpp().send_packet_realm(&LfgQueueStatus {
-                        ticket,
-                        slot: first_slot,
-                        avg_wait_time_me: u32::MAX,
-                        avg_wait_time: u32::MAX,
-                        avg_wait_time_by_role: [u32::MAX; 3],
-                        last_needed: [1, 1, 3],
-                        queued_time: 0,
-                    });
+                    self.publication_like_cpp()
+                        .send_packet_realm(&LfgQueueStatus {
+                            ticket,
+                            slot: first_slot,
+                            avg_wait_time_me: u32::MAX,
+                            avg_wait_time: u32::MAX,
+                            avg_wait_time_by_role: [u32::MAX; 3],
+                            last_needed: [1, 1, 3],
+                            queued_time: 0,
+                        });
                 }
                 if let Some(prop) = matched_proposal.as_ref() {
                     fanout_proposal_begin_like_cpp(self, player_guid, prop, &contexts);
                 }
             }
-            LfgJoinOutcomeLikeCpp::RoleCheckStarted {
-                slots, members, ..
-            } => {
+            LfgJoinOutcomeLikeCpp::RoleCheckStarted { slots, members, .. } => {
                 fanout_role_check_update_like_cpp(
                     self,
                     player_guid,
@@ -468,9 +483,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         pre_guids.push(player_guid);
         pre_guids.push(target);
         let (removed, contexts) = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             let contexts = snapshot_participants_like_cpp(&mgr, pre_guids);
             let removed = mgr.leave_lfg(target);
             (removed, contexts)
@@ -498,12 +511,12 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             return false;
         };
         let (outcome, started_run, contexts) = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             let contexts = mgr.get_proposal(req.proposal_id).map_or_else(
                 std::collections::HashMap::new,
-                |prop| snapshot_participants_like_cpp(&mgr, prop.players.iter().map(|&(g, _, _)| g)),
+                |prop| {
+                    snapshot_participants_like_cpp(&mgr, prop.players.iter().map(|&(g, _, _)| g))
+                },
             );
             let outcome = mgr.update_proposal(req.proposal_id, player_guid, req.accepted);
             let started_run = if let LfgProposalOutcomeLikeCpp::Updated {
@@ -539,10 +552,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                         .active_dungeon_run_like_cpp(run_group_guid)
                         .map_or(slot & 0x00FF_FFFF, |run| run.actual_dungeon_id);
                     let actual_dungeon = lfg_dungeons.get(actual_dungeon_id);
-                    let actual_dungeon_entry = actual_dungeon
-                        .map_or(actual_dungeon_id, |d| d.entry_like_cpp());
-                    let difficulty_id = actual_dungeon
-                        .map_or(0, |d| u32::from(d.difficulty));
+                    let actual_dungeon_entry =
+                        actual_dungeon.map_or(actual_dungeon_id, |d| d.entry_like_cpp());
+                    let difficulty_id = actual_dungeon.map_or(0, |d| u32::from(d.difficulty));
                     // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): newcomers whose
                     // `GetSelectedRandomDungeon` is non-zero receive `71328`.
                     let random_cooldown_players: Vec<ObjectGuid> = teleport_players
@@ -714,9 +726,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let ignore_snapshots =
             collect_online_lfg_social_ignore_snapshots_like_cpp(self.hub.shared().core);
         let (outcome, matched_proposal, contexts) = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             mgr.sync_social_ignore_snapshots_like_cpp(ignore_snapshots);
             let mut contexts = snapshot_participants_like_cpp(&mgr, group_members);
             let outcome = mgr.update_role_check(group_guid, player_guid, req.roles_desired);
@@ -784,10 +794,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             return;
         };
         let resolved_boot = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
-            mgr.update_boot_with_snapshot_like_cpp(player_guid, req.vote).1
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
+            mgr.update_boot_with_snapshot_like_cpp(player_guid, req.vote)
+                .1
         };
         if let Some(snapshot) = resolved_boot {
             let now_secs = wow_world_core::session::connection_identity::unix_now();
@@ -845,9 +854,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
             .map(|snap| snap.dungeon_entry);
         let in_lfg_dungeon = {
-            let mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             mgr.get_player_state(player_guid).is_some_and(|s| {
                 matches!(
                     s.state,
@@ -905,9 +912,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let (group_guid, mut pre_guids) = self.group_context_for_player(player_guid);
         pre_guids.push(player_guid);
         let (removed, contexts) = {
-            let mut mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             let contexts = snapshot_participants_like_cpp(&mgr, pre_guids);
             let removed = mgr.leave_lfg(player_guid);
             (removed, contexts)
@@ -932,9 +937,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     /// Shared status response helper for `CMSG_DF_GET_JOIN_STATUS` and `CMSG_LFG_LIST_GET_STATUS`.
     pub(crate) fn send_live_lfg_status_if_active_like_cpp(&self, send_empty_when_none: bool) {
         let state = self.hub.shared().core.player_guid().and_then(|guid| {
-            let mgr = GLOBAL_LFG_MANAGER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             mgr.get_player_state(guid)
         });
         if let Some(st) = state {

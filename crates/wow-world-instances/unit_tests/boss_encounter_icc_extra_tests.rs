@@ -20,9 +20,9 @@ use crate::instance_script::{
 };
 
 fn has_spell(actions: &[BossEncounterActionLikeCpp], id: u32) -> bool {
-    actions.iter().any(|a| {
-        matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id)
-    })
+    actions.iter().any(
+        |a| matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id, .. } if *spell_id == id),
+    )
 }
 
 fn has_done(actions: &[BossEncounterActionLikeCpp]) -> bool {
@@ -46,7 +46,10 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     )
     .unwrap();
     let _ = igb.on_engage_like_cpp();
-    assert!(has_spell(&igb.tick_like_cpp(45_000, 100), SPELL_IGB_BELOW_ZERO_LIKE_CPP));
+    assert!(has_spell(
+        &igb.tick_like_cpp(45_000, 100),
+        SPELL_IGB_BELOW_ZERO_LIKE_CPP
+    ));
     assert!(igb.damage_enemy_gunship_like_cpp(60).is_empty());
     assert!(has_done(&igb.damage_enemy_gunship_like_cpp(40)));
 
@@ -58,9 +61,15 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     .unwrap();
     let _ = fg.on_engage_like_cpp();
     for _ in 0..3 {
-        assert!(has_spell(&fg.tick_like_cpp(33_500, 80), SPELL_FESTERGUT_INHALE_BLIGHT_LIKE_CPP));
+        assert!(has_spell(
+            &fg.tick_like_cpp(33_500, 80),
+            SPELL_FESTERGUT_INHALE_BLIGHT_LIKE_CPP
+        ));
     }
-    assert!(has_spell(&fg.tick_like_cpp(33_500, 50), SPELL_FESTERGUT_PUNGENT_BLIGHT_LIKE_CPP));
+    assert!(has_spell(
+        &fg.tick_like_cpp(33_500, 50),
+        SPELL_FESTERGUT_PUNGENT_BLIGHT_LIKE_CPP
+    ));
 
     // 3. Rotface: 5th ooze merge triggers Unstable Ooze Explosion.
     let mut rf = WotlkIccExtraBossLikeCpp::for_npc_entry_like_cpp(
@@ -86,8 +95,14 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     let eng = bpc.on_engage_like_cpp();
     assert!(has_spell(&eng, SPELL_BPC_INVOCATION_VALANAR_LIKE_CPP));
     assert!(has_spell(&eng, SPELL_BPC_SHADOW_PRISON_LIKE_CPP));
-    assert!(has_spell(&bpc.tick_like_cpp(45_000, 75), SPELL_BPC_INVOCATION_KELESETH_LIKE_CPP));
-    assert!(has_spell(&bpc.tick_like_cpp(45_000, 50), SPELL_BPC_INVOCATION_TALDARAM_LIKE_CPP));
+    assert!(has_spell(
+        &bpc.tick_like_cpp(45_000, 75),
+        SPELL_BPC_INVOCATION_KELESETH_LIKE_CPP
+    ));
+    assert!(has_spell(
+        &bpc.tick_like_cpp(45_000, 50),
+        SPELL_BPC_INVOCATION_TALDARAM_LIKE_CPP
+    ));
 
     // 5. Blood-Queen Lana'thel: Vampiric Bite at 15s, Air Phase Incite Terror + Bloodbolt Whirl at 127s.
     let mut bql = WotlkIccExtraBossLikeCpp::for_npc_entry_like_cpp(
@@ -96,7 +111,10 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     )
     .unwrap();
     let _ = bql.on_engage_like_cpp();
-    assert!(has_spell(&bql.tick_like_cpp(15_000, 90), SPELL_BQL_VAMPIRIC_BITE_LIKE_CPP));
+    assert!(has_spell(
+        &bql.tick_like_cpp(15_000, 90),
+        SPELL_BQL_VAMPIRIC_BITE_LIKE_CPP
+    ));
     let air = bql.tick_like_cpp(112_000, 60);
     assert!(has_spell(&air, SPELL_BQL_INCITE_TERROR_LIKE_CPP));
     assert!(has_spell(&air, SPELL_BQL_BLOODBOLT_WHIRL_LIKE_CPP));
@@ -109,9 +127,15 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     )
     .unwrap();
     let _ = val.on_engage_like_cpp();
-    assert!(has_spell(&val.tick_like_cpp(45_000, 65), SPELL_VALITHRIA_NIGHTMARE_PORTAL_LIKE_CPP));
+    assert!(has_spell(
+        &val.tick_like_cpp(45_000, 65),
+        SPELL_VALITHRIA_NIGHTMARE_PORTAL_LIKE_CPP
+    ));
     let healed = val.tick_like_cpp(1_000, 100);
-    assert!(has_spell(&healed, SPELL_VALITHRIA_DREAMWALKERS_RAGE_LIKE_CPP));
+    assert!(has_spell(
+        &healed,
+        SPELL_VALITHRIA_DREAMWALKERS_RAGE_LIKE_CPP
+    ));
     assert!(has_done(&healed));
 
     let map_id = INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP;
@@ -126,7 +150,9 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).unwrap())
         .unwrap();
     assert_eq!(
-        instance_script_register_door_on_map_like_cpp(&mut map, map_id, inst_id, 201_374, door_guid),
+        instance_script_register_door_on_map_like_cpp(
+            &mut map, map_id, inst_id, 201_374, door_guid
+        ),
         Some(false)
     );
     let (outcome, updated) = instance_script_set_boss_state_on_map_like_cpp(
@@ -138,7 +164,12 @@ fn icc_remaining_six_bosses_and_valithria_door_match_cpp() {
     )
     .unwrap();
     assert_eq!(updated, 1);
-    assert!(outcome.door_states.iter().any(|&(e, open)| e == 201_374 && open));
+    assert!(
+        outcome
+            .door_states
+            .iter()
+            .any(|&(e, open)| e == 201_374 && open)
+    );
     instance_script_clear_like_cpp(map_id, inst_id);
 }
 
@@ -158,10 +189,16 @@ fn onyxia_and_malygos_three_phase_encounters_match_cpp() {
         BossEncounterActionLikeCpp::SummonCreature { entry, count }
             if *entry == NPC_ONYXIA_WHELP_LIKE_CPP && *count == 10
     )));
-    assert!(has_spell(&ony.tick_like_cpp(25_000, 50), SPELL_ONYXIA_DEEP_BREATH_LIKE_CPP));
+    assert!(has_spell(
+        &ony.tick_like_cpp(25_000, 50),
+        SPELL_ONYXIA_DEEP_BREATH_LIKE_CPP
+    ));
     let _ = ony.tick_like_cpp(1_000, 39);
     assert_eq!(ony.phase, 3);
-    assert!(has_spell(&ony.tick_like_cpp(25_000, 20), SPELL_ONYXIA_BELLOWING_ROAR_LIKE_CPP));
+    assert!(has_spell(
+        &ony.tick_like_cpp(25_000, 20),
+        SPELL_ONYXIA_BELLOWING_ROAR_LIKE_CPP
+    ));
 
     // 2. Malygos: P1 Vortex -> P2 (<=50% HP) -> adds cleared -> P3 Red Drake Surge of Power (25-man).
     let mut maly = WotlkIccExtraBossLikeCpp::for_npc_entry_like_cpp(
@@ -170,11 +207,17 @@ fn onyxia_and_malygos_three_phase_encounters_match_cpp() {
     )
     .unwrap();
     let _ = maly.on_engage_like_cpp();
-    assert!(has_spell(&maly.tick_like_cpp(60_000, 75), SPELL_MALYGOS_VORTEX_LIKE_CPP));
+    assert!(has_spell(
+        &maly.tick_like_cpp(60_000, 75),
+        SPELL_MALYGOS_VORTEX_LIKE_CPP
+    ));
     let _ = maly.tick_like_cpp(1_000, 49);
     assert_eq!(maly.phase, 2);
     let _ = maly.on_malygos_p2_adds_cleared_like_cpp();
     assert_eq!(maly.phase, 3);
-    assert!(has_spell(&maly.tick_like_cpp(25_000, 30), SPELL_MALYGOS_SURGE_P3_25_LIKE_CPP));
+    assert!(has_spell(
+        &maly.tick_like_cpp(25_000, 30),
+        SPELL_MALYGOS_SURGE_P3_25_LIKE_CPP
+    ));
     assert!(has_done(&maly.on_death_like_cpp()));
 }

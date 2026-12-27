@@ -782,8 +782,7 @@ fn assistance_movement_generators_match_cpp_constructor_and_finalize_shape() {
 fn pause_current_movement_preserves_duration_and_auto_resumes_in_update() {
     let mut motion = MotionSubsystem::default();
     motion.add_to_world();
-    let mut rotate =
-        MovementGeneratorRef::new(MovementGeneratorKind::Rotate, MovementSlot::Active);
+    let mut rotate = MovementGeneratorRef::new(MovementGeneratorKind::Rotate, MovementSlot::Active);
     rotate.duration_ms = Some(5_000);
     motion.add_generator(rotate);
 
@@ -801,11 +800,17 @@ fn pause_current_movement_preserves_duration_and_auto_resumes_in_update() {
     assert!(motion.is_current_movement_paused_like_cpp());
     assert!(motion.paused);
     assert_eq!(motion.current_movement_generator().duration_ms, Some(5_000));
-    assert_eq!(motion.current_movement_generator().pause_remaining_ms, Some(500));
+    assert_eq!(
+        motion.current_movement_generator().pause_remaining_ms,
+        Some(500)
+    );
 
     let _ = motion.update_motion_master_like_cpp(ctx(300));
     assert!(motion.is_current_movement_paused_like_cpp());
-    assert_eq!(motion.current_movement_generator().pause_remaining_ms, Some(200));
+    assert_eq!(
+        motion.current_movement_generator().pause_remaining_ms,
+        Some(200)
+    );
     assert_eq!(motion.current_movement_generator().duration_ms, Some(5_000));
 
     let _ = motion.update_motion_master_like_cpp(ctx(250));

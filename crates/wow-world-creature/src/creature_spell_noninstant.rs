@@ -96,9 +96,8 @@ pub(crate) fn start_creature_noninstant_cast_on_manager_like_cpp(
             config.difficulty_store.as_deref(),
         )
     });
-    let start_cooldown_at_start = effective_attributes.is_some_and(|attrs| {
-        attrs[12] & SPELL_ATTR12_START_COOLDOWN_ON_CAST_START_LIKE_CPP != 0
-    });
+    let start_cooldown_at_start = effective_attributes
+        .is_some_and(|attrs| attrs[12] & SPELL_ATTR12_START_COOLDOWN_ON_CAST_START_LIKE_CPP != 0);
     let reset_swing_at_start = !turret_ai
         && effective_attributes.is_some_and(|attrs| {
             attrs[7] & SPELL_ATTR7_RESET_SWING_TIMER_AT_SPELL_START_LIKE_CPP != 0
@@ -123,14 +122,11 @@ pub(crate) fn start_creature_noninstant_cast_on_manager_like_cpp(
         canonical_caster.record_swing();
     }
 
-    let current_spell = wow_entities::CurrentSpellRef::new(
-        spell_id_u32,
-        Some(command.caster_guid),
-        Some(cast_id),
-    )
-    .with_cast_time_ms(command.cast_time_ms)
-    .with_state(wow_constants::SpellState::Preparing)
-    .with_interruptible(true);
+    let current_spell =
+        wow_entities::CurrentSpellRef::new(spell_id_u32, Some(command.caster_guid), Some(cast_id))
+            .with_cast_time_ms(command.cast_time_ms)
+            .with_state(wow_constants::SpellState::Preparing)
+            .with_interruptible(true);
     canonical_caster
         .unit_mut()
         .set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, current_spell);
@@ -235,7 +231,10 @@ pub(crate) fn advance_pending_creature_noninstant_casts_on_manager_like_cpp(
                     });
                 let cc_interrupted = caster.unit().has_unit_state(
                     (UnitState::STUNNED | UnitState::CONFUSED | UnitState::FLEEING).bits(),
-                ) || caster.unit().unit_flags_like_cpp().contains(UnitFlags::SILENCED);
+                ) || caster
+                    .unit()
+                    .unit_flags_like_cpp()
+                    .contains(UnitFlags::SILENCED);
                 if !current_matches
                     || cc_interrupted
                     || !caster.is_alive()

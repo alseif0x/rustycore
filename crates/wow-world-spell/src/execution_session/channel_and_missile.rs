@@ -431,11 +431,12 @@ pub(super) fn start_channeled_spell_like_cpp<H: SpellExecutionHostLikeCpp>(
             spell_state.represented_mechanic_immunity_mask_like_cpp(hub, spell_id) as i32,
         )
     };
-    let interrupt_immunities = (school_immunities != 0 || mechanic_immunities != 0)
-        .then_some(SpellChannelStartInterruptImmunities {
+    let interrupt_immunities = (school_immunities != 0 || mechanic_immunities != 0).then_some(
+        SpellChannelStartInterruptImmunities {
             school_immunities,
             immunities: mechanic_immunities,
-        });
+        },
+    );
     let pkt = SpellChannelStartPkt {
         caster_guid,
         spell_id,
@@ -500,7 +501,13 @@ fn remove_area_dynamic_object_for_player_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .active_area_spells
                 .iter()
                 .find(|area| area.dynamic_object_guid == dyn_guid)
-                .map(|area| (area.spell_id, area.caster_guid, area.applied_targets.clone()))
+                .map(|area| {
+                    (
+                        area.spell_id,
+                        area.caster_guid,
+                        area.applied_targets.clone(),
+                    )
+                })
         })
         .flatten();
     if let Some((spell_id, caster_guid, applied)) = strip_info

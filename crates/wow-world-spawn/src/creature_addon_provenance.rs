@@ -1,13 +1,16 @@
 //! Creature-addon Aura visual resolution and Map-owned Cast provenance.
 
-use super::*;
+use tracing::{debug, warn};
+use wow_core::ObjectGuid;
+
+use crate::creature_loaded_grid;
 
 /// Resolve the bounded C++ `SpellInfo::GetSpellXSpellVisualId` domain used by
 /// production Creature addon auras. The audited 3.4.3 effective data has at
 /// most one row per addon spell, all at difficulty 0 and without caster
 /// conditions. If future data leaves that proven domain, return 0 instead of
 /// guessing through a missing UnitCondition/visual-override authority.
-pub(crate) fn creature_addon_spell_x_spell_visual_id_like_cpp(
+pub fn creature_addon_spell_x_spell_visual_id_like_cpp(
     store: &wow_data::SpellXSpellVisualStore,
     spell_id: u32,
     difficulty_id: u8,
@@ -33,7 +36,7 @@ pub(crate) fn creature_addon_spell_x_spell_visual_id_like_cpp(
     i32::try_from(row.id).unwrap_or(0)
 }
 
-pub(super) fn resolve_addon_visuals_like_cpp(
+pub fn resolve_addon_visuals_like_cpp(
     addon: Option<&mut wow_entities::CreatureAddonLifecycleRecordLikeCpp>,
     store: &wow_data::SpellXSpellVisualStore,
     difficulty_id: u8,
@@ -47,7 +50,7 @@ pub(super) fn resolve_addon_visuals_like_cpp(
     }
 }
 
-pub(super) fn settle_resolved_loaded_grid_creature_like_cpp(
+pub fn settle_resolved_loaded_grid_creature_like_cpp(
     map: &mut wow_map::Map,
     resolved: Result<
         creature_loaded_grid::CreatureLoadedGridResolvedLikeCpp,

@@ -24,8 +24,8 @@ use wow_entities::{Creature, MapObjectRecord, Player};
 use wow_map::MapManager;
 
 use super::{
-    apply_smart_become_personal_clone_for_player_like_cpp, apply_smart_create_conversation_like_cpp,
-    reconcile_removed_personal_clones_like_cpp,
+    apply_smart_become_personal_clone_for_player_like_cpp,
+    apply_smart_create_conversation_like_cpp, reconcile_removed_personal_clones_like_cpp,
 };
 use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
 use crate::smart_script_runtime::{
@@ -72,22 +72,74 @@ fn p2_98_create_conversation_enforces_actors_privacy_and_locale_durations() {
     let p1 = spawn_player(&mut mgr, 101, Position::new(5.0, 6.0, 0.0, 1.0));
     let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
         [
-            ConversationLineEntryLikeCpp { id: 1, additional_duration_ms: 1_200, next_conversation_line_id: 2, ..Default::default() },
-            ConversationLineEntryLikeCpp { id: 2, additional_duration_ms: 800, next_conversation_line_id: 0, ..Default::default() },
+            ConversationLineEntryLikeCpp {
+                id: 1,
+                additional_duration_ms: 1_200,
+                next_conversation_line_id: 2,
+                ..Default::default()
+            },
+            ConversationLineEntryLikeCpp {
+                id: 2,
+                additional_duration_ms: 800,
+                next_conversation_line_id: 0,
+                ..Default::default()
+            },
         ],
         [
-            ConversationLineTemplateLikeCpp { id: 1, ui_camera_id: 10, actor_idx: 0, flags: 0, chat_type: 0 },
-            ConversationLineTemplateLikeCpp { id: 2, ui_camera_id: 11, actor_idx: 1, flags: 1, chat_type: 0 },
+            ConversationLineTemplateLikeCpp {
+                id: 1,
+                ui_camera_id: 10,
+                actor_idx: 0,
+                flags: 0,
+                chat_type: 0,
+            },
+            ConversationLineTemplateLikeCpp {
+                id: 2,
+                ui_camera_id: 11,
+                actor_idx: 1,
+                flags: 1,
+                chat_type: 0,
+            },
         ],
         [
-            ConversationActorRowLikeCpp { conversation_id: 10, conversation_actor_id: 1, idx: 0, active_player_object: 1, ..Default::default() },
-            ConversationActorRowLikeCpp { conversation_id: 10, conversation_actor_id: 2, idx: 1, creature_id: 500, ..Default::default() },
-            ConversationActorRowLikeCpp { conversation_id: 11, conversation_actor_id: 1, idx: 0, active_player_object: 1, ..Default::default() },
+            ConversationActorRowLikeCpp {
+                conversation_id: 10,
+                conversation_actor_id: 1,
+                idx: 0,
+                active_player_object: 1,
+                ..Default::default()
+            },
+            ConversationActorRowLikeCpp {
+                conversation_id: 10,
+                conversation_actor_id: 2,
+                idx: 1,
+                creature_id: 500,
+                ..Default::default()
+            },
+            ConversationActorRowLikeCpp {
+                conversation_id: 11,
+                conversation_actor_id: 1,
+                idx: 0,
+                active_player_object: 1,
+                ..Default::default()
+            },
         ],
         [
-            ConversationTemplateRowLikeCpp { id: 10, first_line_id: 1, texture_kit_id: 77, flags: 0, script_name: String::new() },
+            ConversationTemplateRowLikeCpp {
+                id: 10,
+                first_line_id: 1,
+                texture_kit_id: 77,
+                flags: 0,
+                script_name: String::new(),
+            },
             // Missing actor idx 1 without AllowWithoutSpawnedActor -> rejected.
-            ConversationTemplateRowLikeCpp { id: 11, first_line_id: 1, texture_kit_id: 0, flags: 0, script_name: String::new() },
+            ConversationTemplateRowLikeCpp {
+                id: 11,
+                first_line_id: 1,
+                texture_kit_id: 0,
+                flags: 0,
+                script_name: String::new(),
+            },
             // Missing actors with AllowWithoutSpawnedActor -> accepted.
             ConversationTemplateRowLikeCpp {
                 id: 12,
@@ -110,16 +162,49 @@ fn p2_98_create_conversation_enforces_actors_privacy_and_locale_durations() {
         stored: vec![p1],
     };
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
-    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 11, &target, &catalogs, &[], &mut summary);
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        11,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
     assert_eq!(summary.state_mutations, 0);
 
-    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 10, &target, &catalogs, &[], &mut summary);
-    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 12, &target, &catalogs, &[], &mut summary);
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        10,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        12,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
     assert_eq!(summary.state_mutations, 2);
     assert_eq!(summary.visibility_dirty_maps, vec![(0, 0)]);
 
     let map = mgr.find_map(0, 0).unwrap().map();
-    let conv_guids = map.nearby_cell_guids_like_cpp(5.0, 6.0, 10.0).grid.conversations;
+    let conv_guids = map
+        .nearby_cell_guids_like_cpp(5.0, 6.0, 10.0)
+        .grid
+        .conversations;
     assert_eq!(conv_guids.len(), 2);
     for g in conv_guids {
         map.with_conversation_like_cpp(g, |c| {
@@ -161,7 +246,8 @@ fn p2_98_personal_clone_replaces_for_owner_resumes_action_list_and_cleans_up() {
         target_o: 0.0,
     };
     let store = Arc::new(SmartScriptStore::from_rows(vec![al1]));
-    let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
+    let catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
     let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
     state.start_clone_timed_action_list_like_cpp((0, 0, orig), 9802, 9802, 1, 2, Some(p1), &store);
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
@@ -175,14 +261,40 @@ fn p2_98_personal_clone_replaces_for_owner_resumes_action_list_and_cleans_up() {
 
     // Invalid summon_type rejected.
     apply_smart_become_personal_clone_for_player_like_cpp(
-        &mut mgr, &mut state, 0, 0, orig, 0, 10_000, 9802, 0, &pos_target,
-        Position::new(20.0, 3.0, 0.0, 0.0), Some(p1), &catalogs, &[], &mut summary,
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        orig,
+        0,
+        10_000,
+        9802,
+        0,
+        &pos_target,
+        Position::new(20.0, 3.0, 0.0, 0.0),
+        Some(p1),
+        &catalogs,
+        &[],
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, 0);
 
     apply_smart_become_personal_clone_for_player_like_cpp(
-        &mut mgr, &mut state, 0, 0, orig, 1, 10_000, 9802, 0, &pos_target,
-        Position::new(20.0, 3.0, 0.0, 0.0), Some(p1), &catalogs, &[], &mut summary,
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        orig,
+        1,
+        10_000,
+        9802,
+        0,
+        &pos_target,
+        Position::new(20.0, 3.0, 0.0, 0.0),
+        Some(p1),
+        &catalogs,
+        &[],
+        &mut summary,
     );
     assert_eq!(summary.state_mutations, 1);
     let ((_, _, clone_guid), (tracked_orig, tracked_owner)) = state.personal_clone_entries()[0];
@@ -193,24 +305,61 @@ fn p2_98_personal_clone_replaces_for_owner_resumes_action_list_and_cleans_up() {
         let o = map.get_typed_creature(orig).unwrap();
         let c = map.get_typed_creature(clone_guid).unwrap();
         assert_eq!(c.position().x, 20.0);
-        assert!(o.unit().world().smooth_phasing_like_cpp().unwrap().is_being_replaced_for_seer_like_cpp(p1));
-        assert!(!o.unit().world().smooth_phasing_like_cpp().unwrap().is_being_replaced_for_seer_like_cpp(p2));
-        assert!(c.unit().world().smooth_phasing_like_cpp().unwrap().is_replacing_like_cpp(orig));
+        assert!(
+            o.unit()
+                .world()
+                .smooth_phasing_like_cpp()
+                .unwrap()
+                .is_being_replaced_for_seer_like_cpp(p1)
+        );
+        assert!(
+            !o.unit()
+                .world()
+                .smooth_phasing_like_cpp()
+                .unwrap()
+                .is_being_replaced_for_seer_like_cpp(p2)
+        );
+        assert!(
+            c.unit()
+                .world()
+                .smooth_phasing_like_cpp()
+                .unwrap()
+                .is_replacing_like_cpp(orig)
+        );
     }
-    let resumed = state
-        .get_mut(0, 0, clone_guid)
-        .unwrap()
-        .on_update(1, &SmartEventContext::default(), Some(&store));
-    assert!(matches!(resumed.as_slice(), [SmartActionOutput::SetFaction { faction_id: 35, .. }]));
+    let resumed = state.get_mut(0, 0, clone_guid).unwrap().on_update(
+        1,
+        &SmartEventContext::default(),
+        Some(&store),
+    );
+    assert!(matches!(
+        resumed.as_slice(),
+        [SmartActionOutput::SetFaction { faction_id: 35, .. }]
+    ));
 
     // Removing the clone clears smooth-phasing replacement on the original.
-    mgr.find_map_mut(0, 0).unwrap().map_mut().remove_from_map_like_cpp(clone_guid, true).unwrap();
+    mgr.find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .remove_from_map_like_cpp(clone_guid, true)
+        .unwrap();
     summary.visibility_dirty_maps.clear();
     reconcile_removed_personal_clones_like_cpp(&mut mgr, &mut state, &mut summary);
     assert!(state.personal_clones_is_empty());
     assert_eq!(summary.visibility_dirty_maps, vec![(0, 0)]);
-    let o = mgr.find_map(0, 0).unwrap().map().get_typed_creature(orig).unwrap();
-    assert!(!o.unit().world().smooth_phasing_like_cpp().unwrap().is_being_replaced_for_seer_like_cpp(p1));
+    let o = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(orig)
+        .unwrap();
+    assert!(
+        !o.unit()
+            .world()
+            .smooth_phasing_like_cpp()
+            .unwrap()
+            .is_being_replaced_for_seer_like_cpp(p1)
+    );
 }
 
 #[test]
@@ -226,10 +375,30 @@ fn p2_98_equip_and_load_equipment_resolve_closest_creature() {
         stored: Vec::new(),
     };
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
-    apply_smart_equip_like_cpp(&mut mgr, 0, 0, src, 0, 0b001, [12345, 0, 0], &target, None, &[], &mut summary);
+    apply_smart_equip_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        src,
+        0,
+        0b001,
+        [12345, 0, 0],
+        &target,
+        None,
+        &[],
+        &mut summary,
+    );
     assert_eq!(summary.state_mutations, 1);
     assert_eq!(
-        mgr.find_map(0, 0).unwrap().map().get_typed_creature(near).unwrap().unit().data().virtual_items[0].item_id,
+        mgr.find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(near)
+            .unwrap()
+            .unit()
+            .data()
+            .virtual_items[0]
+            .item_id,
         12345
     );
 
@@ -238,16 +407,39 @@ fn p2_98_equip_and_load_equipment_resolve_closest_creature() {
         2,
         CreatureEquipmentInfoLikeCpp {
             items: [
-                CreatureEquipmentItemLikeCpp { item_id: 54321, appearance_mod_id: 0, item_visual: 0 },
+                CreatureEquipmentItemLikeCpp {
+                    item_id: 54321,
+                    appearance_mod_id: 0,
+                    item_visual: 0,
+                },
                 CreatureEquipmentItemLikeCpp::default(),
                 CreatureEquipmentItemLikeCpp::default(),
             ],
         },
     )]);
-    apply_smart_load_equipment_like_cpp(&mut mgr, 0, 0, src, 2, true, &target, Some(&eq_store), &[], &mut summary);
+    apply_smart_load_equipment_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        src,
+        2,
+        true,
+        &target,
+        Some(&eq_store),
+        &[],
+        &mut summary,
+    );
     assert_eq!(summary.state_mutations, 2);
     assert_eq!(
-        mgr.find_map(0, 0).unwrap().map().get_typed_creature(near).unwrap().unit().data().virtual_items[0].item_id,
+        mgr.find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(near)
+            .unwrap()
+            .unit()
+            .data()
+            .virtual_items[0]
+            .item_id,
         54321
     );
 }
@@ -262,14 +454,47 @@ fn p2_101_conversation_line_conditions_filter_lines_before_accumulating_duration
     let p1 = spawn_player(&mut mgr, 301, Position::new(2.0, 2.0, 0.0, 0.0));
     let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
         [
-            ConversationLineEntryLikeCpp { id: 101, additional_duration_ms: 1_000, next_conversation_line_id: 102, ..Default::default() },
-            ConversationLineEntryLikeCpp { id: 102, additional_duration_ms: 700, next_conversation_line_id: 103, ..Default::default() },
-            ConversationLineEntryLikeCpp { id: 103, additional_duration_ms: 500, next_conversation_line_id: 0, ..Default::default() },
+            ConversationLineEntryLikeCpp {
+                id: 101,
+                additional_duration_ms: 1_000,
+                next_conversation_line_id: 102,
+                ..Default::default()
+            },
+            ConversationLineEntryLikeCpp {
+                id: 102,
+                additional_duration_ms: 700,
+                next_conversation_line_id: 103,
+                ..Default::default()
+            },
+            ConversationLineEntryLikeCpp {
+                id: 103,
+                additional_duration_ms: 500,
+                next_conversation_line_id: 0,
+                ..Default::default()
+            },
         ],
         [
-            ConversationLineTemplateLikeCpp { id: 101, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0 },
-            ConversationLineTemplateLikeCpp { id: 102, ui_camera_id: 2, actor_idx: 0, flags: 0, chat_type: 0 },
-            ConversationLineTemplateLikeCpp { id: 103, ui_camera_id: 3, actor_idx: 0, flags: 0, chat_type: 0 },
+            ConversationLineTemplateLikeCpp {
+                id: 101,
+                ui_camera_id: 1,
+                actor_idx: 0,
+                flags: 0,
+                chat_type: 0,
+            },
+            ConversationLineTemplateLikeCpp {
+                id: 102,
+                ui_camera_id: 2,
+                actor_idx: 0,
+                flags: 0,
+                chat_type: 0,
+            },
+            ConversationLineTemplateLikeCpp {
+                id: 103,
+                ui_camera_id: 3,
+                actor_idx: 0,
+                flags: 0,
+                chat_type: 0,
+            },
         ],
         [],
         [ConversationTemplateRowLikeCpp {
@@ -321,11 +546,24 @@ fn p2_101_conversation_line_conditions_filter_lines_before_accumulating_duration
         stored: vec![p1],
     };
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
-    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 20, &target, &catalogs, &[], &mut summary);
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        20,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
     assert_eq!(summary.state_mutations, 1);
 
     let map = mgr.find_map(0, 0).unwrap().map();
-    let conv_guids = map.nearby_cell_guids_like_cpp(2.0, 2.0, 10.0).grid.conversations;
+    let conv_guids = map
+        .nearby_cell_guids_like_cpp(2.0, 2.0, 10.0)
+        .grid
+        .conversations;
     assert_eq!(conv_guids.len(), 1);
     let conv_guid = *conv_guids.iter().next().unwrap();
     map.with_conversation_like_cpp(conv_guid, |c| {
@@ -371,21 +609,24 @@ fn p2_105_conversation_line_conditions_evaluate_player_unit_aura_quest_and_achie
             .gameplay_state_mut()
             .quests
             .replace_rewarded_quest_ids_like_cpp(BTreeSet::from([5001]));
-        player.gameplay_state_mut().quests.replace_statuses_like_cpp(
-            BTreeMap::from([(
-                5002,
-                PlayerQuestStatusRecord {
-                    quest_id: 5002,
-                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: Vec::new(),
-                    slot: 0,
-                },
-            )]),
-            true,
-        );
+        player
+            .gameplay_state_mut()
+            .quests
+            .replace_statuses_like_cpp(
+                BTreeMap::from([(
+                    5002,
+                    PlayerQuestStatusRecord {
+                        quest_id: 5002,
+                        status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                        explored: false,
+                        accept_time_secs: 0,
+                        end_time_secs: 0,
+                        objective_counts: Vec::new(),
+                        slot: 0,
+                    },
+                )]),
+                true,
+            );
         // Completed achievements are stored with `completed_at: None` — must still match!
         player
             .gameplay_state_mut()
@@ -415,12 +656,16 @@ fn p2_105_conversation_line_conditions_evaluate_player_unit_aura_quest_and_achie
             applied_at: Instant::now(),
         });
         // Hidden/applied aura with effect index 1 set (`1 << 1 = 2`).
-        player.unit_mut().subsystems_mut().auras.add_applied(AppliedAuraRef {
-            spell_id: 60_002,
-            caster_guid: p1,
-            slot: 1,
-            effect_mask: 1 << 1,
-        });
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(AppliedAuraRef {
+                spell_id: 60_002,
+                caster_guid: p1,
+                slot: 1,
+                effect_mask: 1 << 1,
+            });
     }
 
     let line_ids: Vec<u32> = (201..=214).collect();
@@ -519,8 +764,16 @@ fn p2_105_conversation_line_conditions_evaluate_player_unit_aura_quest_and_achie
         .next()
         .unwrap();
     map.with_conversation_like_cpp(conv_guid, |c| {
-        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
-        assert_eq!(kept, vec![201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 214]);
+        let kept: Vec<i32> = c
+            .data()
+            .lines
+            .iter()
+            .map(|l| l.conversation_line_id)
+            .collect();
+        assert_eq!(
+            kept,
+            vec![201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 214]
+        );
         assert_eq!(c.last_line_end_time(0), Some(1_100));
     })
     .unwrap();
@@ -538,7 +791,12 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
     let npc = spawn_creature(&mut mgr, 9822, 1, Position::ZERO);
     let p1 = spawn_player(&mut mgr, 303, Position::new(2.0, 2.0, 0.0, 0.0));
     {
-        let player = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(p1).unwrap();
+        let player = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(p1)
+            .unwrap();
         player.unit_mut().add_unit_state(0x0010);
         player.set_inebriation_like_cpp(100); // drunken_state == 3 (Smashed)
         let gs = player.gameplay_state_mut();
@@ -552,34 +810,45 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
             profession_slot: 0,
             state: PlayerSkillLoadState::Unchanged,
         });
-        gs.reputation.insert_faction_like_cpp(PlayerFactionStateLikeCpp {
-            reputation_list_id: 1,
-            faction_id: 72,
-            standing: 42_000, // Exalted (7)
-            ..Default::default()
-        });
+        gs.reputation
+            .insert_faction_like_cpp(PlayerFactionStateLikeCpp {
+                reputation_list_id: 1,
+                faction_id: 72,
+                standing: 42_000, // Exalted (7)
+                ..Default::default()
+            });
         // Standing 0 (Neutral=3), overridden by forced reaction Hostile (1).
-        gs.reputation.insert_faction_like_cpp(PlayerFactionStateLikeCpp {
-            reputation_list_id: 2,
-            faction_id: 930,
-            standing: 0,
-            ..Default::default()
-        });
-        gs.reputation.set_forced_reaction_like_cpp(930, Some(ReputationRankLikeCpp::Hostile));
+        gs.reputation
+            .insert_faction_like_cpp(PlayerFactionStateLikeCpp {
+                reputation_list_id: 2,
+                faction_id: 930,
+                standing: 0,
+                ..Default::default()
+            });
+        gs.reputation
+            .set_forced_reaction_like_cpp(930, Some(ReputationRankLikeCpp::Hostile));
         // Forced-only faction without faction entry.
-        gs.reputation.set_forced_reaction_like_cpp(1090, Some(ReputationRankLikeCpp::Honored));
+        gs.reputation
+            .set_forced_reaction_like_cpp(1090, Some(ReputationRankLikeCpp::Honored));
     }
 
     let line_ids: Vec<u32> = (301..=310).collect();
     let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
-        line_ids.iter().enumerate().map(|(i, &id)| ConversationLineEntryLikeCpp {
-            id,
-            additional_duration_ms: 100,
-            next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
-            ..Default::default()
-        }),
+        line_ids
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| ConversationLineEntryLikeCpp {
+                id,
+                additional_duration_ms: 100,
+                next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
+                ..Default::default()
+            }),
         line_ids.iter().map(|&id| ConversationLineTemplateLikeCpp {
-            id, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0,
+            id,
+            ui_camera_id: 1,
+            actor_idx: 0,
+            flags: 0,
+            chat_type: 0,
         }),
         [],
         [ConversationTemplateRowLikeCpp {
@@ -589,7 +858,9 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
             flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
             script_name: String::new(),
         }],
-        |_| false, |_| false, |_| true,
+        |_| false,
+        |_| false,
+        |_| true,
     ));
     let mut conds = ConditionEntriesByTypeStore::default();
     let mut add = |entry: i32, ty: ConditionType, v1: u32, v2: u32| {
@@ -607,11 +878,31 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
     add(303, ConditionType::DrunkenState, 2, 0);
     add(304, ConditionType::SceneInProgress, 77, 0);
     add(305, ConditionType::Skill, 171, 450);
-    add(306, ConditionType::ReputationRank, 72, 1 << (ReputationRankLikeCpp::Exalted as u32));
-    add(307, ConditionType::ReputationRank, 930, 1 << (ReputationRankLikeCpp::Hostile as u32));
-    add(308, ConditionType::ReputationRank, 1090, 1 << (ReputationRankLikeCpp::Honored as u32));
+    add(
+        306,
+        ConditionType::ReputationRank,
+        72,
+        1 << (ReputationRankLikeCpp::Exalted as u32),
+    );
+    add(
+        307,
+        ConditionType::ReputationRank,
+        930,
+        1 << (ReputationRankLikeCpp::Hostile as u32),
+    );
+    add(
+        308,
+        ConditionType::ReputationRank,
+        1090,
+        1 << (ReputationRankLikeCpp::Honored as u32),
+    );
     // Negatives:
-    add(309, ConditionType::ReputationRank, 930, 1 << (ReputationRankLikeCpp::Neutral as u32));
+    add(
+        309,
+        ConditionType::ReputationRank,
+        930,
+        1 << (ReputationRankLikeCpp::Neutral as u32),
+    );
     add(310, ConditionType::Item, 6948, 1);
 
     let catalogs = CreatureTextCatalogsLikeCpp::default()
@@ -625,17 +916,40 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
         stored: vec![p1],
     };
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
-    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 22, &target, &catalogs, &[], &mut summary);
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        22,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
     let map = mgr.find_map(0, 0).unwrap().map();
-    let conv_guid = *map.nearby_cell_guids_like_cpp(2.0, 2.0, 10.0).grid.conversations.iter().next().unwrap();
+    let conv_guid = *map
+        .nearby_cell_guids_like_cpp(2.0, 2.0, 10.0)
+        .grid
+        .conversations
+        .iter()
+        .next()
+        .unwrap();
     map.with_conversation_like_cpp(conv_guid, |c| {
-        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
+        let kept: Vec<i32> = c
+            .data()
+            .lines
+            .iter()
+            .map(|l| l.conversation_line_id)
+            .collect();
         assert_eq!(kept, vec![301, 302, 303, 304, 305, 306, 307, 308]);
-    }).unwrap();
+    })
+    .unwrap();
 }
 
 #[test]
-fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and_quest_objectives() {
+fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and_quest_objectives()
+{
     use wow_constants::conditions::{ConditionSourceType, ConditionType};
     use wow_core::guid::HighGuid;
     use wow_data::quest::{
@@ -656,10 +970,25 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
     // Spawn a Hunter pet on the map and attach it to p1.
     let pet_guid = ObjectGuid::create_world_object(HighGuid::Pet, 0, 1, 0, 0, 1500, 901);
     let mut pet = Pet::new(p1, PetType::Hunter);
-    pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
-    pet.creature_mut().unit_mut().world_mut().object_mut().set_entry(1500);
-    pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
-    pet.creature_mut().unit_mut().world_mut().relocate(Position::new(3.0, 2.0, 0.0, 0.0));
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(pet_guid);
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(1500);
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .set_map(0, 0)
+        .unwrap();
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .relocate(Position::new(3.0, 2.0, 0.0, 0.0));
     mgr.find_map_mut(0, 0)
         .unwrap()
         .map_mut()
@@ -672,10 +1001,18 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
     let mut eq_item = Item::new(0);
     eq_item.object_mut().create(eq_item_guid);
     eq_item.object_mut().set_entry(40_100);
-    eq_item.set_gems(vec![SocketedGem { item_id: 40_101, ..Default::default() }]);
+    eq_item.set_gems(vec![SocketedGem {
+        item_id: 40_101,
+        ..Default::default()
+    }]);
 
     {
-        let player = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(p1).unwrap();
+        let player = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(p1)
+            .unwrap();
         player.store_top_level_item(0, eq_item_guid).unwrap();
         let inv = player.inventory_runtime_mut_like_cpp();
         inv.store_item_object_like_cpp(eq_item);
@@ -804,14 +1141,21 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
 
     let line_ids: Vec<u32> = (401..=408).collect();
     let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
-        line_ids.iter().enumerate().map(|(i, &id)| ConversationLineEntryLikeCpp {
-            id,
-            additional_duration_ms: 100,
-            next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
-            ..Default::default()
-        }),
+        line_ids
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| ConversationLineEntryLikeCpp {
+                id,
+                additional_duration_ms: 100,
+                next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
+                ..Default::default()
+            }),
         line_ids.iter().map(|&id| ConversationLineTemplateLikeCpp {
-            id, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0,
+            id,
+            ui_camera_id: 1,
+            actor_idx: 0,
+            flags: 0,
+            chat_type: 0,
         }),
         [],
         [ConversationTemplateRowLikeCpp {
@@ -821,7 +1165,9 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
             flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
             script_name: String::new(),
         }],
-        |_| false, |_| false, |_| true,
+        |_| false,
+        |_| false,
+        |_| true,
     ));
     let mut conds = ConditionEntriesByTypeStore::default();
     let mut add = |entry: i32, ty: ConditionType, v1: u32, v3: u32| {
@@ -837,11 +1183,21 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
     add(401, ConditionType::ItemEquipped, 40_100, 0); // equipped Item object
     add(402, ConditionType::ItemEquipped, 40_101, 0); // socketed gem on equipped Item
     add(403, ConditionType::ItemEquipped, 40_102, 0); // lightweight equipment slot record
-    add(404, ConditionType::PetType, 1 << (PetType::Hunter as u32), 0); // active Hunter pet
+    add(
+        404,
+        ConditionType::PetType,
+        1 << (PetType::Hunter as u32),
+        0,
+    ); // active Hunter pet
     add(405, ConditionType::QuestObjectiveProgress, 88_001, 4); // matching counter == 4
     // Negatives:
     add(406, ConditionType::ItemEquipped, 40_103, 0); // bag slot (not equipped)
-    add(407, ConditionType::PetType, 1 << (PetType::Summon as u32), 0); // wrong pet type
+    add(
+        407,
+        ConditionType::PetType,
+        1 << (PetType::Summon as u32),
+        0,
+    ); // wrong pet type
     add(408, ConditionType::QuestObjectiveProgress, 88_001, 5); // mismatched counter
 
     let catalogs = CreatureTextCatalogsLikeCpp::default()
@@ -876,7 +1232,12 @@ fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and
         .next()
         .unwrap();
     map.with_conversation_like_cpp(conv_guid, |c| {
-        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
+        let kept: Vec<i32> = c
+            .data()
+            .lines
+            .iter()
+            .map(|l| l.conversation_line_id)
+            .collect();
         assert_eq!(kept, vec![401, 402, 403, 404, 405]);
     })
     .unwrap();

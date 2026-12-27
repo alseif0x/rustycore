@@ -9,7 +9,9 @@ use rand::Rng;
 use wow_core::{ObjectGuid, Position};
 
 use super::action_output::{FlagMutationOp, SmartActionOutput, SmartEventContext, SmartTargetSpec};
-use super::engine::{ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range};
+use super::engine::{
+    ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range,
+};
 use super::types::{
     SmartActionType, SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore,
     SmartScriptType, SmartTargetType, smart_event_flags,
@@ -245,7 +247,9 @@ impl SmartScriptRuntime {
             }),
             SmartActionType::Die => out.push(SmartActionOutput::Die { target }),
             SmartActionType::KillUnit => out.push(SmartActionOutput::KillUnit { target }),
-            SmartActionType::SetInCombatWithZone => out.push(SmartActionOutput::SetInCombatWithZone),
+            SmartActionType::SetInCombatWithZone => {
+                out.push(SmartActionOutput::SetInCombatWithZone)
+            }
             SmartActionType::CallForHelp => out.push(SmartActionOutput::CallForHelp {
                 radius: p[0] as f32,
                 with_emote: p[1] != 0,
@@ -266,9 +270,9 @@ impl SmartScriptRuntime {
             }),
             SmartActionType::AttackStop => out.push(SmartActionOutput::AttackStop),
             SmartActionType::AttackStart => out.push(SmartActionOutput::AttackStart { target }),
-            SmartActionType::SetVisibility => out.push(SmartActionOutput::SetVisibility {
-                visible: p[0] != 0,
-            }),
+            SmartActionType::SetVisibility => {
+                out.push(SmartActionOutput::SetVisibility { visible: p[0] != 0 })
+            }
             SmartActionType::AddItem => out.push(SmartActionOutput::AddItem {
                 item_id: p[0],
                 count: p[1].max(1),
@@ -520,11 +524,9 @@ impl SmartScriptRuntime {
             SmartActionType::SetImmuneNpc => {
                 out.push(SmartActionOutput::SetImmuneNpc { immune: p[0] != 0 })
             }
-            SmartActionType::SetUninteractible => {
-                out.push(SmartActionOutput::SetUninteractible {
-                    uninteractible: p[0] != 0,
-                })
-            }
+            SmartActionType::SetUninteractible => out.push(SmartActionOutput::SetUninteractible {
+                uninteractible: p[0] != 0,
+            }),
             // C++ SmartScript.cpp:1098 checks `apply == 1` strictly (not `!= 0`).
             SmartActionType::SetIngamePhaseId => out.push(SmartActionOutput::SetIngamePhaseId {
                 phase_id: p[0],
@@ -725,11 +727,13 @@ impl SmartScriptRuntime {
                 credit_type: p[4],
                 target,
             }),
-            SmartActionType::SummonCreatureGroup => out.push(SmartActionOutput::SummonCreatureGroup {
-                group: p[0] as u8,
-                attack_invoker: p[1] != 0,
-                invoker: ctx.invoker,
-            }),
+            SmartActionType::SummonCreatureGroup => {
+                out.push(SmartActionOutput::SummonCreatureGroup {
+                    group: p[0] as u8,
+                    attack_invoker: p[1] != 0,
+                    invoker: ctx.invoker,
+                })
+            }
             SmartActionType::ScenePlay => out.push(SmartActionOutput::ScenePlay {
                 scene_id: p[0],
                 target,
@@ -738,10 +742,12 @@ impl SmartScriptRuntime {
                 scene_id: p[0],
                 target,
             }),
-            SmartActionType::CreateConversation => out.push(SmartActionOutput::CreateConversation {
-                conversation_id: p[0],
-                target,
-            }),
+            SmartActionType::CreateConversation => {
+                out.push(SmartActionOutput::CreateConversation {
+                    conversation_id: p[0],
+                    target,
+                })
+            }
             SmartActionType::BecomePersonalCloneForPlayer => {
                 // C++ `SmartScript.cpp:2494`: unconditionally truncate trailing action-list rows
                 // (`event_id > e.event_id`), including while executing inside `update_action_list`.

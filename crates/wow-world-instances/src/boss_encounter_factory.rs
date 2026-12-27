@@ -16,10 +16,10 @@ use crate::boss_encounters::{
 use crate::boss_encounters_dungeons::WotlkDungeonBossEncounterLikeCpp;
 use crate::boss_encounters_early_5man::WotlkEarly5ManBossLikeCpp;
 use crate::boss_encounters_frozen_toc5::WotlkFrozenToc5BossLikeCpp;
-use crate::boss_encounters_late_5man::WotlkLate5ManBossLikeCpp;
-use crate::boss_encounters_mid_5man::WotlkMid5ManBossLikeCpp;
 use crate::boss_encounters_icc_extra::WotlkIccExtraBossLikeCpp;
 use crate::boss_encounters_icc_ulduar::WotlkWingBossEncounterLikeCpp;
+use crate::boss_encounters_late_5man::WotlkLate5ManBossLikeCpp;
+use crate::boss_encounters_mid_5man::WotlkMid5ManBossLikeCpp;
 use crate::boss_encounters_naxx_extra::WotlkNaxxExtraBossLikeCpp;
 use crate::boss_encounters_naxx_toc::WotlkNaxxTocBossEncounterLikeCpp;
 use crate::boss_encounters_ulduar_extra::WotlkUlduarExtraBossLikeCpp;
@@ -63,7 +63,9 @@ impl WotlkAnyBossEncounterLikeCpp {
         npc_entry: u32,
         difficulty: RaidDifficultyLikeCpp,
     ) -> Option<Self> {
-        if let Some(b) = WotlkBossEncounterLikeCpp::for_creature_entry_like_cpp(npc_entry, difficulty) {
+        if let Some(b) =
+            WotlkBossEncounterLikeCpp::for_creature_entry_like_cpp(npc_entry, difficulty)
+        {
             return Some(Self::CoreRaid(Box::new(b)));
         }
         if let Some(b) =
@@ -71,19 +73,20 @@ impl WotlkAnyBossEncounterLikeCpp {
         {
             return Some(Self::Tier2Raid(Box::new(b)));
         }
-        if let Some(b) =
-            WotlkWingBossEncounterLikeCpp::for_creature_like_cpp(npc_entry, difficulty)
+        if let Some(b) = WotlkWingBossEncounterLikeCpp::for_creature_like_cpp(npc_entry, difficulty)
         {
             return Some(Self::IccUlduarWing(Box::new(b)));
         }
-        if let Some(b) = WotlkNaxxTocBossEncounterLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)
+        if let Some(b) =
+            WotlkNaxxTocBossEncounterLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)
         {
             return Some(Self::NaxxToc(Box::new(b)));
         }
         if let Some(b) = WotlkIccExtraBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
             return Some(Self::IccExtra(Box::new(b)));
         }
-        if let Some(b) = WotlkUlduarExtraBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
+        if let Some(b) = WotlkUlduarExtraBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)
+        {
             return Some(Self::UlduarExtra(Box::new(b)));
         }
         if let Some(b) = WotlkNaxxExtraBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
@@ -92,9 +95,10 @@ impl WotlkAnyBossEncounterLikeCpp {
         if let Some(b) = WotlkVoaBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
             return Some(Self::Voa(Box::new(b)));
         }
-        if let Some(b) =
-            WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(npc_entry, difficulty.is_heroic())
-        {
+        if let Some(b) = WotlkDungeonBossEncounterLikeCpp::for_creature_like_cpp(
+            npc_entry,
+            difficulty.is_heroic(),
+        ) {
             return Some(Self::DungeonCore(Box::new(b)));
         }
         if let Some(b) = WotlkFrozenToc5BossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
@@ -126,9 +130,10 @@ impl WotlkAnyBossEncounterLikeCpp {
                 WotlkNaxxTocBossEncounterLikeCpp::Thaddius { .. } => {
                     (INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, BOSS_ID_THADDIUS_LIKE_CPP)
                 }
-                WotlkNaxxTocBossEncounterLikeCpp::FourHorsemen { .. } => {
-                    (INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, BOSS_ID_FOUR_HORSEMEN_LIKE_CPP)
-                }
+                WotlkNaxxTocBossEncounterLikeCpp::FourHorsemen { .. } => (
+                    INSTANCE_MAP_NAXXRAMAS_LIKE_CPP,
+                    BOSS_ID_FOUR_HORSEMEN_LIKE_CPP,
+                ),
                 WotlkNaxxTocBossEncounterLikeCpp::Sapphiron { .. } => {
                     (INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, BOSS_ID_SAPPHIRON_LIKE_CPP)
                 }
@@ -483,7 +488,8 @@ mod tests {
         impl InstanceLockPersistencePortLikeCpp for CountingPort {
             fn load_all_like_cpp<'a>(
                 &'a self,
-            ) -> PersistenceFutureLikeCpp<'a, InstanceLockPersistenceLoadOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'a, InstanceLockPersistenceLoadOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     InstanceLockPersistenceLoadOutcomeLikeCpp::Loaded {
                         shared_rows: Vec::new(),
@@ -507,10 +513,22 @@ mod tests {
         )
         .unwrap();
         let _ = tel_n.on_engage_like_cpp();
-        assert!(!tel_n.tick_like_cpp(1_000, 60).iter().any(|a| matches!(a, BossEncounterActionLikeCpp::CastSpell { spell_id: SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP, .. })));
-        assert!(has_spell(&tel_n.tick_like_cpp(1_000, 49), SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP));
+        assert!(!tel_n.tick_like_cpp(1_000, 60).iter().any(|a| matches!(
+            a,
+            BossEncounterActionLikeCpp::CastSpell {
+                spell_id: SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP,
+                ..
+            }
+        )));
+        assert!(has_spell(
+            &tel_n.tick_like_cpp(1_000, 49),
+            SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP
+        ));
         assert!(tel_n.is_shielded_or_split_like_cpp());
-        assert!(has_spell(&tel_n.on_telestra_clones_cleared_like_cpp(), SPELL_TELESTRA_SPAWN_BACK_IN_LIKE_CPP));
+        assert!(has_spell(
+            &tel_n.on_telestra_clones_cleared_like_cpp(),
+            SPELL_TELESTRA_SPAWN_BACK_IN_LIKE_CPP
+        ));
         assert!(!tel_n.is_shielded_or_split_like_cpp());
 
         let mut tel_h = WotlkEarly5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -519,9 +537,15 @@ mod tests {
         )
         .unwrap();
         let _ = tel_h.on_engage_like_cpp();
-        assert!(has_spell(&tel_h.tick_like_cpp(1_000, 64), SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP));
+        assert!(has_spell(
+            &tel_h.tick_like_cpp(1_000, 64),
+            SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP
+        ));
         let _ = tel_h.on_telestra_clones_cleared_like_cpp();
-        assert!(has_spell(&tel_h.tick_like_cpp(1_000, 34), SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP));
+        assert!(has_spell(
+            &tel_h.tick_like_cpp(1_000, 34),
+            SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP
+        ));
 
         // Skadi dismounts after 3 harpoon hits.
         let mut skadi = WotlkEarly5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -534,7 +558,10 @@ mod tests {
         assert!(skadi.on_skadi_harpoon_hit_like_cpp().is_empty());
         assert!(!skadi.on_skadi_harpoon_hit_like_cpp().is_empty());
         assert_eq!(skadi.phase, 2);
-        assert!(has_spell(&skadi.tick_like_cpp(8_000, 80), SPELL_SKADI_CRUSH_LIKE_CPP));
+        assert!(has_spell(
+            &skadi.tick_like_cpp(8_000, 80),
+            SPELL_SKADI_CRUSH_LIKE_CPP
+        ));
 
         // Every other early 5-man boss resolves via the unified factory and triggers key mechanics.
         for npc in [
@@ -549,11 +576,13 @@ mod tests {
             NPC_KRIKTHIR_LIKE_CPP,
             NPC_HADRONOX_LIKE_CPP,
         ] {
-            assert!(WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(
-                npc,
-                RaidDifficultyLikeCpp::Heroic10,
-            )
-            .is_some());
+            assert!(
+                WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(
+                    npc,
+                    RaidDifficultyLikeCpp::Heroic10,
+                )
+                .is_some()
+            );
         }
         let mut anom = WotlkEarly5ManBossLikeCpp::for_npc_entry_like_cpp(
             NPC_ANOMALUS_LIKE_CPP,
@@ -561,7 +590,10 @@ mod tests {
         )
         .unwrap();
         let _ = anom.on_engage_like_cpp();
-        assert!(has_spell(&anom.tick_like_cpp(1_000, 49), SPELL_ANOMALUS_RIFT_SHIELD_LIKE_CPP));
+        assert!(has_spell(
+            &anom.tick_like_cpp(1_000, 49),
+            SPELL_ANOMALUS_RIFT_SHIELD_LIKE_CPP
+        ));
         assert!(anom.is_shielded_or_split_like_cpp());
         anom.on_anomalus_rift_destroyed_like_cpp();
         assert!(!anom.is_shielded_or_split_like_cpp());
@@ -571,14 +603,20 @@ mod tests {
         )
         .unwrap();
         let _ = skar.on_engage_like_cpp();
-        assert!(has_spell(&skar.on_skarvald_partner_died_like_cpp(true), SPELL_SKARVALD_SUMMON_GHOST_LIKE_CPP));
+        assert!(has_spell(
+            &skar.on_skarvald_partner_died_like_cpp(true),
+            SPELL_SKARVALD_SUMMON_GHOST_LIKE_CPP
+        ));
         assert!(skar.on_skarvald_partner_died_like_cpp(false).is_empty());
 
         // Persistence bridge: InProgress does NOT persist; Done persists once; duplicate Done is a no-op.
         let map_id = INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP;
         let instance_id = 57_491;
         instance_script_clear_like_cpp(map_id, instance_id);
-        assert!(instance_script_register_for_map_like_cpp(map_id, instance_id));
+        assert!(instance_script_register_for_map_like_cpp(
+            map_id,
+            instance_id
+        ));
         let port = CountingPort(AtomicUsize::new(0));
         let mut kele = WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(
             NPC_PRINCE_KELESETH_UK_LIKE_CPP,
@@ -587,17 +625,31 @@ mod tests {
         .unwrap();
 
         let engage_actions = kele.on_engage_like_cpp();
-        let (s1, p1) = apply_and_persist_boss_encounter_actions_like_cpp(instance_id, 0, engage_actions, &port).await;
+        let (s1, p1) = apply_and_persist_boss_encounter_actions_like_cpp(
+            instance_id,
+            0,
+            engage_actions,
+            &port,
+        )
+        .await;
         assert!(s1.maps_to_persist.is_empty() && p1.is_empty() && !s1.remaining_actions.is_empty());
         assert_eq!(port.0.load(Ordering::SeqCst), 0);
 
         let death_actions = kele.on_death_like_cpp();
-        let (s2, p2) = apply_and_persist_boss_encounter_actions_like_cpp(instance_id, 0, death_actions.clone(), &port).await;
+        let (s2, p2) = apply_and_persist_boss_encounter_actions_like_cpp(
+            instance_id,
+            0,
+            death_actions.clone(),
+            &port,
+        )
+        .await;
         assert_eq!(s2.maps_to_persist, vec![map_id]);
         assert_eq!(p2.len(), 1);
         assert_eq!(port.0.load(Ordering::SeqCst), 1);
 
-        let (s3, p3) = apply_and_persist_boss_encounter_actions_like_cpp(instance_id, 0, death_actions, &port).await;
+        let (s3, p3) =
+            apply_and_persist_boss_encounter_actions_like_cpp(instance_id, 0, death_actions, &port)
+                .await;
         assert!(s3.maps_to_persist.is_empty() && p3.is_empty());
         assert_eq!(port.0.load(Ordering::SeqCst), 1);
         instance_script_clear_like_cpp(map_id, instance_id);
@@ -640,8 +692,14 @@ mod tests {
         )
         .unwrap();
         let _ = vol.on_engage_like_cpp();
-        assert!(has_spell(&vol.tick_like_cpp(1_000, 65), SPELL_VOLAZJ_INSANITY_LIKE_CPP));
-        assert!(has_spell(&vol.tick_like_cpp(1_000, 32), SPELL_VOLAZJ_INSANITY_LIKE_CPP));
+        assert!(has_spell(
+            &vol.tick_like_cpp(1_000, 65),
+            SPELL_VOLAZJ_INSANITY_LIKE_CPP
+        ));
+        assert!(has_spell(
+            &vol.tick_like_cpp(1_000, 32),
+            SPELL_VOLAZJ_INSANITY_LIKE_CPP
+        ));
 
         // Eregos Planar Shift at <60% and <20%.
         let mut ere = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -650,10 +708,16 @@ mod tests {
         )
         .unwrap();
         let _ = ere.on_engage_like_cpp();
-        assert!(has_spell(&ere.tick_like_cpp(1_000, 59), SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP));
+        assert!(has_spell(
+            &ere.tick_like_cpp(1_000, 59),
+            SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP
+        ));
         assert!(ere.is_shielded_like_cpp());
         ere.on_eregos_planar_shift_ended_like_cpp();
-        assert!(has_spell(&ere.tick_like_cpp(1_000, 19), SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP));
+        assert!(has_spell(
+            &ere.tick_like_cpp(1_000, 19),
+            SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP
+        ));
 
         // Novos drops Arcane Field after 4 Crystal Handlers die.
         let mut nov = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -661,7 +725,10 @@ mod tests {
             RaidDifficultyLikeCpp::Normal10,
         )
         .unwrap();
-        assert!(has_spell(&nov.on_engage_like_cpp(), SPELL_NOVOS_ARCANE_FIELD_LIKE_CPP));
+        assert!(has_spell(
+            &nov.on_engage_like_cpp(),
+            SPELL_NOVOS_ARCANE_FIELD_LIKE_CPP
+        ));
         assert!(nov.is_shielded_like_cpp());
         for _ in 0..3 {
             assert!(nov.on_novos_crystal_handler_died_like_cpp().is_empty());
@@ -677,9 +744,15 @@ mod tests {
         )
         .unwrap();
         let _ = tha.on_engage_like_cpp();
-        assert!(has_spell(&tha.tick_like_cpp(20_000, 80), SPELL_THARON_DECAY_FLESH_LIKE_CPP));
+        assert!(has_spell(
+            &tha.tick_like_cpp(20_000, 80),
+            SPELL_THARON_DECAY_FLESH_LIKE_CPP
+        ));
         assert_eq!(tha.phase, 2);
-        assert!(has_spell(&tha.tick_like_cpp(20_000, 50), SPELL_THARON_RETURN_FLESH_LIKE_CPP));
+        assert!(has_spell(
+            &tha.tick_like_cpp(20_000, 50),
+            SPELL_THARON_RETURN_FLESH_LIKE_CPP
+        ));
         assert_eq!(tha.phase, 1);
     }
 
@@ -748,9 +821,15 @@ mod tests {
         )
         .unwrap();
         let _ = col.on_engage_like_cpp();
-        assert!(has_spell(&col.tick_like_cpp(1_000, 49), SPELL_COLOSSUS_EMERGE_LIKE_CPP));
+        assert!(has_spell(
+            &col.tick_like_cpp(1_000, 49),
+            SPELL_COLOSSUS_EMERGE_LIKE_CPP
+        ));
         assert!(col.is_shielded_like_cpp());
-        assert!(has_spell(&col.on_drakkari_elemental_merged_like_cpp(), SPELL_COLOSSUS_MERGE_LIKE_CPP));
+        assert!(has_spell(
+            &col.on_drakkari_elemental_merged_like_cpp(),
+            SPELL_COLOSSUS_MERGE_LIKE_CPP
+        ));
         assert!(!col.is_shielded_like_cpp());
 
         // Ichoron frenzy is suppressed while Drained (`boss_ichoron.cpp:189`).
@@ -760,10 +839,19 @@ mod tests {
         )
         .unwrap();
         let _ = ich.on_engage_like_cpp();
-        assert!(has_spell(&ich.on_ichoron_bubble_broken_like_cpp(), SPELL_ICHORON_DRAINED_LIKE_CPP));
-        assert!(!has_spell(&ich.tick_like_cpp(1_000, 20), SPELL_ICHORON_FRENZY_LIKE_CPP));
+        assert!(has_spell(
+            &ich.on_ichoron_bubble_broken_like_cpp(),
+            SPELL_ICHORON_DRAINED_LIKE_CPP
+        ));
+        assert!(!has_spell(
+            &ich.tick_like_cpp(1_000, 20),
+            SPELL_ICHORON_FRENZY_LIKE_CPP
+        ));
         let _ = ich.on_ichoron_reformed_like_cpp();
-        assert!(has_spell(&ich.tick_like_cpp(1_000, 20), SPELL_ICHORON_FRENZY_LIKE_CPP));
+        assert!(has_spell(
+            &ich.tick_like_cpp(1_000, 20),
+            SPELL_ICHORON_FRENZY_LIKE_CPP
+        ));
 
         // Cyanigosa Mana Destruction is heroic-only (`boss_cyanigosa.cpp:105`).
         let mut cya_n = WotlkLate5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -772,7 +860,10 @@ mod tests {
         )
         .unwrap();
         let _ = cya_n.on_engage_like_cpp();
-        assert!(!has_spell(&cya_n.tick_like_cpp(30_000, 90), SPELL_CYANIGOSA_MANA_DESTRUCTION_LIKE_CPP));
+        assert!(!has_spell(
+            &cya_n.tick_like_cpp(30_000, 90),
+            SPELL_CYANIGOSA_MANA_DESTRUCTION_LIKE_CPP
+        ));
 
         // Krystallus schedules Shatter 10s after Ground Slam.
         let mut kry = WotlkLate5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -781,8 +872,14 @@ mod tests {
         )
         .unwrap();
         let _ = kry.on_engage_like_cpp();
-        assert!(has_spell(&kry.tick_like_cpp(16_000, 90), SPELL_KRYSTALLUS_GROUND_SLAM_LIKE_CPP));
-        assert!(has_spell(&kry.tick_like_cpp(10_000, 80), SPELL_KRYSTALLUS_SHATTER_LIKE_CPP));
+        assert!(has_spell(
+            &kry.tick_like_cpp(16_000, 90),
+            SPELL_KRYSTALLUS_GROUND_SLAM_LIKE_CPP
+        ));
+        assert!(has_spell(
+            &kry.tick_like_cpp(10_000, 80),
+            SPELL_KRYSTALLUS_SHATTER_LIKE_CPP
+        ));
 
         // Volkhan tempers at 80/60/40% and shatters below 25% after 3 cycles.
         let mut vol = WotlkLate5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -791,7 +888,10 @@ mod tests {
         )
         .unwrap();
         let _ = vol.on_engage_like_cpp();
-        assert!(has_spell(&vol.tick_like_cpp(1_000, 24), SPELL_VOLKHAN_SHATTERING_STOMP_LIKE_CPP));
+        assert!(has_spell(
+            &vol.tick_like_cpp(1_000, 24),
+            SPELL_VOLKHAN_SHATTERING_STOMP_LIKE_CPP
+        ));
 
         // General Bjarngrim rotates Battle (1) -> Defensive (2) -> Berserker (3) every 20s.
         let mut bja = WotlkLate5ManBossLikeCpp::for_npc_entry_like_cpp(
@@ -800,9 +900,15 @@ mod tests {
         )
         .unwrap();
         let _ = bja.on_engage_like_cpp();
-        assert!(has_spell(&bja.tick_like_cpp(20_000, 90), SPELL_BJARNGRIM_DEFENSIVE_STANCE_LIKE_CPP));
+        assert!(has_spell(
+            &bja.tick_like_cpp(20_000, 90),
+            SPELL_BJARNGRIM_DEFENSIVE_STANCE_LIKE_CPP
+        ));
         assert_eq!(bja.phase, 2);
-        assert!(has_spell(&bja.tick_like_cpp(20_000, 80), SPELL_BJARNGRIM_BERSERKER_STANCE_LIKE_CPP));
+        assert!(has_spell(
+            &bja.tick_like_cpp(20_000, 80),
+            SPELL_BJARNGRIM_BERSERKER_STANCE_LIKE_CPP
+        ));
         assert_eq!(bja.phase, 3);
     }
 }

@@ -158,7 +158,11 @@ impl WintergraspStateLikeCpp {
     /// Max siege vehicles allowed for `team` (`4 * owned_workshops`, `BattlefieldWG.cpp`).
     #[must_use]
     pub fn max_vehicles_for_team_like_cpp(&self, team: BgTeamLikeCpp) -> u32 {
-        let owned = self.workshops.iter().filter(|&&owner| owner == team).count() as u32;
+        let owned = self
+            .workshops
+            .iter()
+            .filter(|&&owner| owner == team)
+            .count() as u32;
         owned * WG_VEHICLES_PER_WORKSHOP_LIKE_CPP
     }
 
@@ -386,13 +390,21 @@ mod tests {
         assert_eq!(wg.tick_like_cpp(WG_DEFAULT_NO_WAR_TIME_MS_LIKE_CPP), None);
         assert!(wg.war_time);
         assert_eq!(wg.timer_ms, WG_DEFAULT_BATTLE_TIME_MS_LIKE_CPP);
-        assert_eq!(wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Alliance), 16);
+        assert_eq!(
+            wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Alliance),
+            16
+        );
         assert_eq!(wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Horde), 8);
 
         // Horde captures Sunken Ring NE workshop -> 12 vs 12 vehicles; Keep workshops remain locked.
         assert!(!wg.capture_workshop_like_cpp(WgWorkshopLikeCpp::KeepWest, BgTeamLikeCpp::Horde));
-        assert!(wg.capture_workshop_like_cpp(WgWorkshopLikeCpp::SunkenRingNe, BgTeamLikeCpp::Horde));
-        assert_eq!(wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Alliance), 12);
+        assert!(
+            wg.capture_workshop_like_cpp(WgWorkshopLikeCpp::SunkenRingNe, BgTeamLikeCpp::Horde)
+        );
+        assert_eq!(
+            wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Alliance),
+            12
+        );
         assert_eq!(wg.max_vehicles_for_team_like_cpp(BgTeamLikeCpp::Horde), 12);
 
         // Destroying all 3 southern towers subtracts 10 minutes (600_000 ms) from battle timer.
@@ -406,7 +418,10 @@ mod tests {
         );
 
         // Titan Relic blocked until Vault Gate is breached; then Horde captures & becomes defender.
-        assert!(wg.activate_titan_relic_like_cpp(BgTeamLikeCpp::Horde).is_err());
+        assert!(
+            wg.activate_titan_relic_like_cpp(BgTeamLikeCpp::Horde)
+                .is_err()
+        );
         assert!(wg.breach_vault_gate_like_cpp());
         let outcome = wg
             .activate_titan_relic_like_cpp(BgTeamLikeCpp::Horde)

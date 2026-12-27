@@ -58,7 +58,9 @@ fn smart_scene_play_and_cancel_deliver_instance_packets_and_validate_package() {
         c.unit_mut().world_mut().object_mut().create(c_guid);
         c.unit_mut().world_mut().object_mut().set_entry(99_501);
         c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut().world_mut().relocate(Position::new(1.0, 0.0, 0.0, 0.0));
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(1.0, 0.0, 0.0, 0.0));
         mgr.create_world_map(0, 0)
             .map_mut()
             .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap())
@@ -86,10 +88,10 @@ fn smart_scene_play_and_cancel_deliver_instance_packets_and_validate_package() {
         target_o: 0.0,
     };
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
-        row(1, SmartActionType::ScenePlay, 77),   // valid -> instance 1
-        row(2, SmartActionType::ScenePlay, 78),   // missing SceneScriptPackage -> ignored
-        row(3, SmartActionType::ScenePlay, 999),  // missing template -> ignored
-        row(4, SmartActionType::ScenePlay, 77),   // valid -> instance 2
+        row(1, SmartActionType::ScenePlay, 77),  // valid -> instance 1
+        row(2, SmartActionType::ScenePlay, 78),  // missing SceneScriptPackage -> ignored
+        row(3, SmartActionType::ScenePlay, 999), // missing template -> ignored
+        row(4, SmartActionType::ScenePlay, 77),  // valid -> instance 2
         row(5, SmartActionType::SceneCancel, 77), // cancels 1 and 2
     ]));
     let mut interner = ScriptNameInternerLikeCpp::default();
@@ -143,8 +145,14 @@ fn smart_scene_play_and_cancel_deliver_instance_packets_and_validate_package() {
         spell: Default::default(),
         melee: Default::default(),
     };
-    let summary =
-        run_admitted_creature_smart_scripts_like_cpp(&out, &catalogs, &manager, &registry, |_| None, None);
+    let summary = run_admitted_creature_smart_scripts_like_cpp(
+        &out,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
+    );
     assert_eq!(summary.packets_delivered, 4);
     assert!(drain_packets(&p2.send_rx).is_empty());
 
@@ -291,7 +299,10 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     let mut categories = Vec::new();
     let mut misc = Vec::new();
     let mut db2_effects = Vec::new();
-    for (idx, (spell_id, scene_id)) in [(105_001, 77), (105_002, 78), (105_003, 999)].into_iter().enumerate() {
+    for (idx, (spell_id, scene_id)) in [(105_001, 77), (105_002, 78), (105_003, 999)]
+        .into_iter()
+        .enumerate()
+    {
         let row_id = (idx + 1) as u32;
         spell_store.insert(spell_id, mk_spell(spell_id, scene_id));
         categories.push(SpellCategoriesEntry {
@@ -414,7 +425,9 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     let active_scenes = |mgr: &Arc<Mutex<MapManager>>| {
         mgr.lock()
             .unwrap()
-            .with_player_like_cpp(handle, |p| p.gameplay_state().scenes.active_count_like_cpp())
+            .with_player_like_cpp(handle, |p| {
+                p.gameplay_state().scenes.active_count_like_cpp()
+            })
             .unwrap()
     };
 
@@ -442,7 +455,11 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_002, guid, 10_000, 1, 1).unwrap());
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_003, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
-    assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
+    assert!(
+        !pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
     assert_eq!(active_scenes(&manager), 0);
 
     // 2. Valid apply sends AuraUpdate + PlayScene (instance 1) and records active scene.
@@ -450,7 +467,10 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     let pkts = drain_packets(&send_rx);
     assert_eq!(
         pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
-        vec![ServerOpcodes::AuraUpdate as u16, ServerOpcodes::PlayScene as u16]
+        vec![
+            ServerOpcodes::AuraUpdate as u16,
+            ServerOpcodes::PlayScene as u16
+        ]
     );
     let mut r = WorldPacket::from_bytes(&pkts[1].1);
     assert_eq!(r.read_int32().unwrap(), 77);
@@ -459,7 +479,12 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     assert_eq!(r.read_int32().unwrap(), 500);
     assert_eq!(r.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
     assert_eq!(
-        (r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap()),
+        (
+            r.read_float().unwrap(),
+            r.read_float().unwrap(),
+            r.read_float().unwrap(),
+            r.read_float().unwrap()
+        ),
         (1.0, 2.0, 3.0, 0.5)
     );
     assert!(r.read_bit().unwrap());
@@ -491,10 +516,21 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
         .unwrap();
     with_cx!(cx => cx.remove_aura_like_cpp(slot_valid).unwrap());
     let pkts = drain_packets(&send_rx);
-    let aura_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16).unwrap();
-    let cancel_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::CancelScene as u16).unwrap();
+    let aura_pos = pkts
+        .iter()
+        .position(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+        .unwrap();
+    let cancel_pos = pkts
+        .iter()
+        .position(|(op, _)| *op == ServerOpcodes::CancelScene as u16)
+        .unwrap();
     assert!(aura_pos < cancel_pos);
-    assert_eq!(WorldPacket::from_bytes(&pkts[cancel_pos].1).read_int32().unwrap(), 1);
+    assert_eq!(
+        WorldPacket::from_bytes(&pkts[cancel_pos].1)
+            .read_int32()
+            .unwrap(),
+        1
+    );
     assert_eq!(active_scenes(&manager), 0);
 
     // 5. Re-apply (instance 2), complete client-side first, then remove aura -> no double CancelScene.
@@ -504,7 +540,9 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     let done = manager
         .lock()
         .unwrap()
-        .with_player_mut_like_cpp(handle, |p| p.gameplay_state_mut().scenes.complete_like_cpp(2))
+        .with_player_mut_like_cpp(handle, |p| {
+            p.gameplay_state_mut().scenes.complete_like_cpp(2)
+        })
         .unwrap();
     assert!(done.is_some());
     assert_eq!(active_scenes(&manager), 0);
@@ -524,8 +562,15 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
         .unwrap();
     with_cx!(cx => cx.remove_aura_like_cpp(slot_valid2).unwrap());
     let pkts = drain_packets(&send_rx);
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
-    assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::CancelScene as u16));
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+    );
+    assert!(
+        !pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CancelScene as u16)
+    );
 
     // 6. Non-vehicle transport GUID is forwarded; vehicle flag suppresses it (`SceneMgr.cpp:66-67`).
     let boat_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 176_231, 9);
@@ -548,9 +593,17 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
         .unwrap();
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
-    let play_boat = pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlayScene as u16).unwrap();
+    let play_boat = pkts
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+        .unwrap();
     let mut rb = WorldPacket::from_bytes(&play_boat.1);
-    let _ = (rb.read_int32(), rb.read_uint32(), rb.read_uint32(), rb.read_int32());
+    let _ = (
+        rb.read_int32(),
+        rb.read_uint32(),
+        rb.read_uint32(),
+        rb.read_int32(),
+    );
     assert_eq!(rb.read_packed_guid().unwrap(), boat_guid);
     let slot_boat = manager
         .lock()
@@ -572,14 +625,26 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
         .lock()
         .unwrap()
         .with_player_mut_like_cpp(handle, |p| {
-            p.gameplay_state_mut().transport.as_mut().unwrap().vehicle_id = Some(444);
+            p.gameplay_state_mut()
+                .transport
+                .as_mut()
+                .unwrap()
+                .vehicle_id = Some(444);
         })
         .unwrap();
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
-    let play_veh = pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlayScene as u16).unwrap();
+    let play_veh = pkts
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+        .unwrap();
     let mut rv = WorldPacket::from_bytes(&play_veh.1);
-    let _ = (rv.read_int32(), rv.read_uint32(), rv.read_uint32(), rv.read_int32());
+    let _ = (
+        rv.read_int32(),
+        rv.read_uint32(),
+        rv.read_uint32(),
+        rv.read_int32(),
+    );
     assert_eq!(rv.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
     let slot_veh = manager
         .lock()
@@ -604,12 +669,18 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     core.state = SessionState::Authed;
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
-    assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
+    assert!(
+        !pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
     assert_eq!(active_scenes(&manager), 1);
     let delayed_count = |mgr: &Arc<Mutex<MapManager>>| {
         mgr.lock()
             .unwrap()
-            .with_player_like_cpp(handle, |p| p.gameplay_state().scenes.delayed_count_like_cpp())
+            .with_player_like_cpp(handle, |p| {
+                p.gameplay_state().scenes.delayed_count_like_cpp()
+            })
             .unwrap()
     };
     assert_eq!(delayed_count(&manager), 1);
@@ -630,18 +701,28 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
         .unwrap();
     with_cx!(cx => cx.remove_aura_like_cpp(slot_off).unwrap());
     let pkts = drain_packets(&send_rx);
-    assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::CancelScene as u16));
+    assert!(
+        !pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CancelScene as u16)
+    );
     assert_eq!((active_scenes(&manager), delayed_count(&manager)), (0, 0));
     // Re-queue while offline, then flush via `trigger_delayed_scenes_for_core_like_cpp`.
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let _ = drain_packets(&send_rx);
     assert_eq!((active_scenes(&manager), delayed_count(&manager)), (1, 1));
-    assert_eq!(wow_world_core::session::trigger_delayed_scenes_for_core_like_cpp(&core), 1);
+    assert_eq!(
+        wow_world_core::session::trigger_delayed_scenes_for_core_like_cpp(&core),
+        1
+    );
     assert_eq!(delayed_count(&manager), 0);
     let flushed = drain_packets(&send_rx);
     assert_eq!(flushed.len(), 1);
     assert_eq!(flushed[0].0, ServerOpcodes::PlayScene as u16);
-    assert_eq!(WorldPacket::from_bytes(&flushed[0].1).read_int32().unwrap(), 77);
+    assert_eq!(
+        WorldPacket::from_bytes(&flushed[0].1).read_int32().unwrap(),
+        77
+    );
 }
 
 #[test]
@@ -674,7 +755,11 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
     use wow_world_quest::SessionQuestState;
     use wow_world_spell::SessionSpellState;
 
-    let specs = [(106_001_i32, 8_i32, -1_500_i32), (106_002, 9, -500), (106_003, 8, 1_500)];
+    let specs = [
+        (106_001_i32, 8_i32, -1_500_i32),
+        (106_002, 9, -500),
+        (106_003, 8, 1_500),
+    ];
     let mut spell_store = wow_world_test_support::spell_catalog::canonical_spell_store(
         specs.iter().map(|&(id, _, _)| (id as u32, 0u8)),
     );
@@ -784,7 +869,8 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
         let mut player = Box::new(Player::new(Some(1), false));
         player.unit_mut().world_mut().object_mut().create(guid);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO)
+            .unwrap();
         h
     };
     let (_input, packet_rx) = flume::bounded(8);
@@ -823,7 +909,9 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
         manager
             .lock()
             .unwrap()
-            .with_player_like_cpp(handle, |p| p.gameplay_state().category_cooldown_mods.clone())
+            .with_player_like_cpp(handle, |p| {
+                p.gameplay_state().category_cooldown_mods.clone()
+            })
             .unwrap()
     };
     let slot_of = |sid: i32| {
@@ -847,10 +935,12 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
         active.active_player_data_mask[0] = (1 << 0) | (1 << 18);
         active.category_cooldown_mods = entries
             .iter()
-            .map(|&(spell_category_id, mod_cooldown)| CategoryCooldownModValuesUpdate {
-                spell_category_id,
-                mod_cooldown,
-            })
+            .map(
+                |&(spell_category_id, mod_cooldown)| CategoryCooldownModValuesUpdate {
+                    spell_category_id,
+                    mod_cooldown,
+                },
+            )
             .collect();
         UpdateObject::full_player_values_update(
             guid,
@@ -890,14 +980,21 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
     let pkts = drain_packets(&send_rx);
     assert_eq!(
         pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
-        vec![ServerOpcodes::AuraUpdate as u16, ServerOpcodes::UpdateObject as u16]
+        vec![
+            ServerOpcodes::AuraUpdate as u16,
+            ServerOpcodes::UpdateObject as u16
+        ]
     );
     assert_eq!(pkts[1].1, expected_payload(&[(8, 1_500)]));
 
     // 2. Refresh is a no-op (`AURA_EFFECT_HANDLE_REAL` only).
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_001, guid, 10_000, 1, 1).unwrap());
     assert_eq!(current_mods(), vec![(8, 1_500)]);
-    assert!(!drain_packets(&send_rx).iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+    assert!(
+        !drain_packets(&send_rx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+    );
 
     // 3. Apply cat 9 (-500) and cat 8 (+1500): add does NOT erase 0 (`Player.cpp:28618`).
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_002, guid, 10_000, 1, 1).unwrap());
@@ -905,7 +1002,10 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_003, guid, 10_000, 1, 1).unwrap());
     assert_eq!(current_mods(), vec![(8, 0), (9, 500)]);
     let pkts = drain_packets(&send_rx);
-    assert_eq!(pkts.last().unwrap().1, expected_payload(&[(8, 0), (9, 500)]));
+    assert_eq!(
+        pkts.last().unwrap().1,
+        expected_payload(&[(8, 0), (9, 500)])
+    );
 
     // 4. Remove cat 8 (+1500) -> 0 + 1500 = 1500; remove cat 8 (-1500) -> shift-removes index 0 leaving [(9, 500)].
     let s3 = slot_of(106_003);
@@ -917,8 +1017,14 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
     with_cx!(cx => cx.remove_aura_like_cpp(s1).unwrap());
     assert_eq!(current_mods(), vec![(9, 500)]);
     let pkts = drain_packets(&send_rx);
-    let aura_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16).unwrap();
-    let upd_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::UpdateObject as u16).unwrap();
+    let aura_pos = pkts
+        .iter()
+        .position(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+        .unwrap();
+    let upd_pos = pkts
+        .iter()
+        .position(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+        .unwrap();
     assert!(aura_pos < upd_pos);
     assert_eq!(pkts[upd_pos].1, expected_payload(&[(9, 500)]));
 
@@ -926,11 +1032,18 @@ fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
     let s2 = slot_of(106_002);
     with_cx!(cx => cx.remove_aura_like_cpp(s2).unwrap());
     assert!(current_mods().is_empty());
-    assert_eq!(drain_packets(&send_rx).last().unwrap().1, expected_payload(&[]));
+    assert_eq!(
+        drain_packets(&send_rx).last().unwrap().1,
+        expected_payload(&[])
+    );
 
     // 6. Not logged in still mutates canonical state without emitting UpdateObject.
     core.state = SessionState::Authed;
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_001, guid, 10_000, 1, 1).unwrap());
     assert_eq!(current_mods(), vec![(8, 1_500)]);
-    assert!(!drain_packets(&send_rx).iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+    assert!(
+        !drain_packets(&send_rx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+    );
 }

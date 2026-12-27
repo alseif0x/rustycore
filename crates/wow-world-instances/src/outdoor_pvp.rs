@@ -61,7 +61,8 @@ impl OutdoorPvpHellfireStateLikeCpp {
             None
         };
         if self.controller != prev {
-            self.controller.map(|team| (team, Self::buff_spell_for_team(team)))
+            self.controller
+                .map(|team| (team, Self::buff_spell_for_team(team)))
         } else {
             None
         }
@@ -130,8 +131,7 @@ impl OutdoorPvpZangarmarshStateLikeCpp {
 
     /// Attempt to capture Twin Spire Graveyard with a Field Scout Battle Standard.
     pub fn capture_graveyard_with_standard_like_cpp(&mut self, team: BgTeamLikeCpp) -> bool {
-        if !self.can_issue_battle_standard_like_cpp(team)
-            || self.graveyard_controller == Some(team)
+        if !self.can_issue_battle_standard_like_cpp(team) || self.graveyard_controller == Some(team)
         {
             return false;
         }
@@ -371,11 +371,7 @@ impl OutdoorPvpManagerLikeCpp {
     /// Resolve the active OutdoorPvP zone-control aura spell ID for a player in `zone_id`
     /// (`HandlePlayerEnterZone` across all 5 zones + linked dungeons/raids).
     #[must_use]
-    pub fn zone_buff_for_player_like_cpp(
-        &self,
-        zone_id: u32,
-        team: BgTeamLikeCpp,
-    ) -> Option<u32> {
+    pub fn zone_buff_for_player_like_cpp(&self, zone_id: u32, team: BgTeamLikeCpp) -> Option<u32> {
         if OPVP_HP_BUFF_ZONES_LIKE_CPP.contains(&zone_id) && self.hellfire.controller == Some(team)
         {
             return Some(OutdoorPvpHellfireStateLikeCpp::buff_spell_for_team(team));
@@ -412,8 +408,10 @@ mod tests {
 
         // 1. Hellfire Peninsula: 3 towers -> Alliance buff 32071 across zone & Ramparts (3562).
         assert_eq!(
-            mgr.hellfire
-                .set_tower_owner_like_cpp(HpTowerLikeCpp::BrokenHill, Some(BgTeamLikeCpp::Alliance)),
+            mgr.hellfire.set_tower_owner_like_cpp(
+                HpTowerLikeCpp::BrokenHill,
+                Some(BgTeamLikeCpp::Alliance)
+            ),
             None
         );
         assert_eq!(
@@ -424,7 +422,10 @@ mod tests {
         assert_eq!(
             mgr.hellfire
                 .set_tower_owner_like_cpp(HpTowerLikeCpp::Stadium, Some(BgTeamLikeCpp::Alliance)),
-            Some((BgTeamLikeCpp::Alliance, OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP))
+            Some((
+                BgTeamLikeCpp::Alliance,
+                OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP
+            ))
         );
         assert_eq!(
             mgr.zone_buff_for_player_like_cpp(3562, BgTeamLikeCpp::Alliance),
@@ -438,10 +439,16 @@ mod tests {
         // 2. Zangarmarsh: must hold both beacons before capturing Twin Spire Graveyard -> 33779 in SSC (3607).
         mgr.zangarmarsh
             .set_beacon_owner_like_cpp(ZmBeaconLikeCpp::East, Some(BgTeamLikeCpp::Horde));
-        assert!(!mgr.zangarmarsh.capture_graveyard_with_standard_like_cpp(BgTeamLikeCpp::Horde));
+        assert!(
+            !mgr.zangarmarsh
+                .capture_graveyard_with_standard_like_cpp(BgTeamLikeCpp::Horde)
+        );
         mgr.zangarmarsh
             .set_beacon_owner_like_cpp(ZmBeaconLikeCpp::West, Some(BgTeamLikeCpp::Horde));
-        assert!(mgr.zangarmarsh.capture_graveyard_with_standard_like_cpp(BgTeamLikeCpp::Horde));
+        assert!(
+            mgr.zangarmarsh
+                .capture_graveyard_with_standard_like_cpp(BgTeamLikeCpp::Horde)
+        );
         assert_eq!(
             mgr.zone_buff_for_player_like_cpp(3607, BgTeamLikeCpp::Horde),
             Some(OPVP_ZM_SPELL_CAPTURE_BUFF_LIKE_CPP)
@@ -483,7 +490,8 @@ mod tests {
         );
 
         // 4. Nagrand / Halaa: kill all 15 Alliance guards -> Horde captures -> 33795 + 15 guards respawned.
-        mgr.nagrand = OutdoorPvpNagrandStateLikeCpp::controlled_by_like_cpp(BgTeamLikeCpp::Alliance);
+        mgr.nagrand =
+            OutdoorPvpNagrandStateLikeCpp::controlled_by_like_cpp(BgTeamLikeCpp::Alliance);
         assert!(!mgr.nagrand.capture_halaa_like_cpp(BgTeamLikeCpp::Horde));
         for i in 0..OPVP_NA_GUARDS_MAX_LIKE_CPP {
             let became_defenseless = mgr.nagrand.record_guard_killed_like_cpp();

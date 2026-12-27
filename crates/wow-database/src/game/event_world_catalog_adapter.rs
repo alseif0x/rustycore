@@ -5,14 +5,14 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use wow_persistence::{
     CreatureEquipmentIdPersistenceRowLikeCpp, GameEventArenaSeasonPersistenceRowLikeCpp,
-    GameEventConditionPersistenceRowLikeCpp,
-    GameEventDataPersistenceRowLikeCpp, GameEventModelEquipPersistenceRowLikeCpp,
-    GameEventNpcFlagPersistenceRowLikeCpp, GameEventNpcVendorPersistenceRowLikeCpp,
-    GameEventObjectGuidPersistenceRowLikeCpp, GameEventPoolPersistenceRowLikeCpp,
-    GameEventPrerequisitePersistenceRowLikeCpp, GameEventQuestConditionPersistenceRowLikeCpp,
-    GameEventQuestRelationPersistenceRowLikeCpp, GameEventWorldCatalogLoadOutcomeLikeCpp,
-    GameEventWorldCatalogPersistencePortLikeCpp, GameEventWorldCatalogPrefixLikeCpp,
-    GameEventWorldCatalogSuffixLikeCpp, PersistenceFutureLikeCpp,
+    GameEventConditionPersistenceRowLikeCpp, GameEventDataPersistenceRowLikeCpp,
+    GameEventModelEquipPersistenceRowLikeCpp, GameEventNpcFlagPersistenceRowLikeCpp,
+    GameEventNpcVendorPersistenceRowLikeCpp, GameEventObjectGuidPersistenceRowLikeCpp,
+    GameEventPoolPersistenceRowLikeCpp, GameEventPrerequisitePersistenceRowLikeCpp,
+    GameEventQuestConditionPersistenceRowLikeCpp, GameEventQuestRelationPersistenceRowLikeCpp,
+    GameEventWorldCatalogLoadOutcomeLikeCpp, GameEventWorldCatalogPersistencePortLikeCpp,
+    GameEventWorldCatalogPrefixLikeCpp, GameEventWorldCatalogSuffixLikeCpp,
+    PersistenceFutureLikeCpp,
 };
 
 use crate::{SqlResult, WorldDatabase, WorldStatements};

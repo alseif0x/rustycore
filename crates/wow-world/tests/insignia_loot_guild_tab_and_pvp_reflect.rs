@@ -69,7 +69,15 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
         SPELL_REMOVE_INSIGNIA,
         1,
         [0; 15],
-        db2_eff(1, SPELL_REMOVE_INSIGNIA, SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 1),
+        db2_eff(
+            1,
+            SPELL_REMOVE_INSIGNIA,
+            SPELL_EFFECT_SKIN_PLAYER_CORPSE,
+            0,
+            0,
+            0,
+            1,
+        ),
     )]);
     let map_store = Arc::new(MapStore::from_entries(vec![
         map_entry(30, MAP_BATTLEGROUND),
@@ -138,18 +146,28 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
     {
         let mut mgr = manager.lock().unwrap();
         let mut victim = Box::new(Player::new(Some(147_02), false));
-        victim.unit_mut().world_mut().object_mut().create(victim_guid);
+        victim
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(victim_guid);
         victim.unit_mut().set_level(70);
         victim.unit_mut().set_health(0);
         victim.unit_mut().set_death_state(DeathState::Dead);
         let vh = mgr.install_detached_player_like_cpp(victim).unwrap();
-        mgr.attach_player_like_cpp(vh, MapKey::new(30, 1), Position::new(101.0, 100.0, 10.0, 0.0))
-            .unwrap();
+        mgr.attach_player_like_cpp(
+            vh,
+            MapKey::new(30, 1),
+            Position::new(101.0, 100.0, 10.0, 0.0),
+        )
+        .unwrap();
 
         let mut corpse = Corpse::new_at(CorpseType::ResurrectablePvp, 100);
         corpse.world_mut().object_mut().create(corpse_guid);
         corpse.world_mut().set_map(30, 1).unwrap();
-        corpse.world_mut().relocate(Position::new(101.0, 100.0, 10.0, 0.0));
+        corpse
+            .world_mut()
+            .relocate(Position::new(101.0, 100.0, 10.0, 0.0));
         corpse.set_owner_guid(victim_guid);
         mgr.find_map_mut(30, 1)
             .unwrap()
@@ -159,13 +177,24 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
     }
 
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
-    let target_data = SpellTargetData { unit: victim_guid, ..Default::default() };
-    exec_spell(&mut session, &catalogs, SPELL_REMOVE_INSIGNIA, victim_guid, target_data).await;
+    let target_data = SpellTargetData {
+        unit: victim_guid,
+        ..Default::default()
+    };
+    exec_spell(
+        &mut session,
+        &catalogs,
+        SPELL_REMOVE_INSIGNIA,
+        victim_guid,
+        target_data,
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut session).await;
 
     let pkts = drain_opcodes(&send_rx);
     assert!(
-        pkts.iter().any(|(op, _)| *op == ServerOpcodes::LootResponse as u16),
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::LootResponse as u16),
         "SkinPlayerCorpse in AV must deliver SMSG_LOOT_RESPONSE"
     );
     let active_bones = LootSessionHostLikeCpp::loot(&session).active_loot_guid_like_cpp();
@@ -178,7 +207,11 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
         wow_world_loot::loot_type_for_client_like_cpp(cached.loot_type),
         LOOT_TYPE_SKINNING_LIKE_CPP
     );
-    assert!((411..=1235).contains(&cached.coins), "unexpected lvl-70 insignia gold: {}", cached.coins);
+    assert!(
+        (411..=1235).contains(&cached.coins),
+        "unexpected lvl-70 insignia gold: {}",
+        cached.coins
+    );
     assert!(
         cached.items.iter().any(|it| it.item_id == ITEM_AV_TROPHY),
         "Alterac Valley insignia loot must roll PLAYER_CORPSE_LOOT_ENTRY = 1"
@@ -194,10 +227,15 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
 
     let after_money_pkts = drain_opcodes(&send_rx);
     assert!(
-        after_money_pkts.iter().any(|(op, _)| *op == ServerOpcodes::LootMoneyNotify as u16),
+        after_money_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::LootMoneyNotify as u16),
         "CMSG_LOOT_MONEY on LOOT_INSIGNIA must emit SMSG_LOOT_MONEY_NOTIFY"
     );
-    assert_eq!(read_player_money(&manager, 30, 1, looter_guid), 500 + u64::from(expected_coins));
+    assert_eq!(
+        read_player_money(&manager, 30, 1, looter_guid),
+        500 + u64::from(expected_coins)
+    );
 
     // Mark remaining item taken & send CMSG_LOOT_RELEASE -> clears CORPSE_DYNFLAG_LOOTABLE.
     if let Some(loot) = LootSessionHostLikeCpp::loot_mut(&mut session)
@@ -247,7 +285,11 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
     {
         let mut mgr = manager.lock().unwrap();
         let mut victim = Box::new(Player::new(Some(147_04), false));
-        victim.unit_mut().world_mut().object_mut().create(wsg_victim);
+        victim
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(wsg_victim);
         victim.unit_mut().set_level(80);
         victim.unit_mut().set_health(0);
         victim.unit_mut().set_death_state(DeathState::Dead);
@@ -258,7 +300,9 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
         let mut corpse = Corpse::new_at(CorpseType::ResurrectablePvp, 100);
         corpse.world_mut().object_mut().create(wsg_corpse);
         corpse.world_mut().set_map(489, 2).unwrap();
-        corpse.world_mut().relocate(Position::new(50.0, 50.0, 0.0, 0.0));
+        corpse
+            .world_mut()
+            .relocate(Position::new(50.0, 50.0, 0.0, 0.0));
         corpse.set_owner_guid(wsg_victim);
         mgr.find_map_mut(489, 2)
             .unwrap()
@@ -266,15 +310,28 @@ async fn p2_147_skin_player_corpse_delivers_loot_insignia_gold_av_items_money_an
             .add_corpse_to_map_like_cpp(corpse)
             .unwrap();
     }
-    let wsg_target = SpellTargetData { unit: wsg_victim, ..Default::default() };
-    exec_spell(&mut wsg_sess, &catalogs, SPELL_REMOVE_INSIGNIA, wsg_victim, wsg_target).await;
+    let wsg_target = SpellTargetData {
+        unit: wsg_victim,
+        ..Default::default()
+    };
+    exec_spell(
+        &mut wsg_sess,
+        &catalogs,
+        SPELL_REMOVE_INSIGNIA,
+        wsg_victim,
+        wsg_target,
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut wsg_sess).await;
     let wsg_bones = LootSessionHostLikeCpp::loot(&wsg_sess).active_loot_guid_like_cpp();
     let wsg_cached = LootSessionHostLikeCpp::loot(&wsg_sess)
         .cached_loot_for_owner_like_cpp(wsg_bones)
         .expect("WSG insignia cached");
     assert!(wsg_cached.coins > 0);
-    assert!(wsg_cached.items.is_empty(), "WSG must NOT roll AV/WG PLAYER_CORPSE_LOOT_ENTRY = 1");
+    assert!(
+        wsg_cached.items.is_empty(),
+        "WSG must NOT roll AV/WG PLAYER_CORPSE_LOOT_ENTRY = 1"
+    );
 }
 
 #[tokio::test]
@@ -287,13 +344,29 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
             SPELL_UNLOCK_TAB_1,
             1,
             [0; 15],
-            db2_eff(10, SPELL_UNLOCK_TAB_1, SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 0, 1, 0, 1),
+            db2_eff(
+                10,
+                SPELL_UNLOCK_TAB_1,
+                SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB,
+                0,
+                1,
+                0,
+                1,
+            ),
         ),
         (
             SPELL_UNLOCK_TAB_7,
             1,
             [0; 15],
-            db2_eff(11, SPELL_UNLOCK_TAB_7, SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 0, 7, 0, 1),
+            db2_eff(
+                11,
+                SPELL_UNLOCK_TAB_7,
+                SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB,
+                0,
+                7,
+                0,
+                1,
+            ),
         ),
     ]);
     let map_store = Arc::new(MapStore::from_entries(vec![map_entry(0, MAP_COMMON)]));
@@ -301,9 +374,11 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     let player_registry = Arc::new(PlayerRegistry::new());
     let guild_registry = Arc::new(GuildRegistry::new());
-    let port_outcome = Arc::new(Mutex::new(GuildPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
-        reason: "simulated rollback".into(),
-    }));
+    let port_outcome = Arc::new(Mutex::new(
+        GuildPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+            reason: "simulated rollback".into(),
+        },
+    ));
     let tab_commits = Arc::new(Mutex::new(Vec::new()));
     let guild_port = Arc::new(MockGuildPort {
         outcome: Arc::clone(&port_outcome),
@@ -344,8 +419,28 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
         None,
         None,
     );
-    register_player_on_directory(&player_registry, gm_guid, "GuildMaster", 0, 0, 1, gm_handle, gm_stx, gm_rtx);
-    register_player_on_directory(&player_registry, member_guid, "GuildMember", 0, 0, 1, mem_handle, mem_stx, mem_rtx);
+    register_player_on_directory(
+        &player_registry,
+        gm_guid,
+        "GuildMaster",
+        0,
+        0,
+        1,
+        gm_handle,
+        gm_stx,
+        gm_rtx,
+    );
+    register_player_on_directory(
+        &player_registry,
+        member_guid,
+        "GuildMember",
+        0,
+        0,
+        1,
+        mem_handle,
+        mem_stx,
+        mem_rtx,
+    );
 
     let guild_id = guild_registry
         .create_guild(
@@ -390,16 +485,42 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
     // 1. Non-leader denied without DB call.
-    exec_spell(&mut mem_sess, &catalogs, SPELL_UNLOCK_TAB_1, member_guid, SpellTargetData::default()).await;
+    exec_spell(
+        &mut mem_sess,
+        &catalogs,
+        SPELL_UNLOCK_TAB_1,
+        member_guid,
+        SpellTargetData::default(),
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut mem_sess).await;
     assert!(tab_commits.lock().unwrap().is_empty());
-    assert_eq!(guild_registry.get_by_player(&gm_guid).unwrap().bank_tabs_count, 0);
+    assert_eq!(
+        guild_registry
+            .get_by_player(&gm_guid)
+            .unwrap()
+            .bank_tabs_count,
+        0
+    );
 
     // 2. DefinitelyRolledBack: DB called, NO tab added, NO copper deducted, NO broadcast!
-    exec_spell(&mut gm_sess, &catalogs, SPELL_UNLOCK_TAB_1, gm_guid, SpellTargetData::default()).await;
+    exec_spell(
+        &mut gm_sess,
+        &catalogs,
+        SPELL_UNLOCK_TAB_1,
+        gm_guid,
+        SpellTargetData::default(),
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut gm_sess).await;
     assert_eq!(tab_commits.lock().unwrap().len(), 1);
-    assert_eq!(guild_registry.get_by_player(&gm_guid).unwrap().bank_tabs_count, 0);
+    assert_eq!(
+        guild_registry
+            .get_by_player(&gm_guid)
+            .unwrap()
+            .bank_tabs_count,
+        0
+    );
     assert_eq!(read_player_money(&manager, 0, 0, gm_guid), 5_000_000);
     assert!(drain_opcodes(&gm_realm).is_empty());
     assert!(drain_opcodes(&mem_realm).is_empty());
@@ -408,16 +529,36 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
     *port_outcome.lock().unwrap() = GuildPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
         reason: "connection dropped during commit".into(),
     };
-    exec_spell(&mut gm_sess, &catalogs, SPELL_UNLOCK_TAB_1, gm_guid, SpellTargetData::default()).await;
+    exec_spell(
+        &mut gm_sess,
+        &catalogs,
+        SPELL_UNLOCK_TAB_1,
+        gm_guid,
+        SpellTargetData::default(),
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut gm_sess).await;
     assert_eq!(tab_commits.lock().unwrap().len(), 2);
-    assert_eq!(guild_registry.get_by_player(&gm_guid).unwrap().bank_tabs_count, 0);
+    assert_eq!(
+        guild_registry
+            .get_by_player(&gm_guid)
+            .unwrap()
+            .bank_tabs_count,
+        0
+    );
     assert_eq!(read_player_money(&manager, 0, 0, gm_guid), 5_000_000);
     assert!(drain_opcodes(&gm_realm).is_empty());
 
     // 4. Committed on tab 0 (100g = 1_000_000c): DB commit + gold deduction + TabAdded + Permissions!
     *port_outcome.lock().unwrap() = GuildPersistenceOutcomeLikeCpp::Committed;
-    exec_spell(&mut gm_sess, &catalogs, SPELL_UNLOCK_TAB_1, gm_guid, SpellTargetData::default()).await;
+    exec_spell(
+        &mut gm_sess,
+        &catalogs,
+        SPELL_UNLOCK_TAB_1,
+        gm_guid,
+        SpellTargetData::default(),
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut gm_sess).await;
 
     let commits = tab_commits.lock().unwrap().clone();
@@ -425,31 +566,66 @@ async fn p2_147_unlock_guild_vault_tab_commit_fence_rollback_unknown_and_broadca
     assert_eq!(commits[2].0, guild_id);
     assert_eq!(commits[2].1, 0);
     assert_eq!(commits[2].2.unwrap().event_type, 9);
-    assert_eq!(guild_registry.get_by_player(&gm_guid).unwrap().bank_tabs_count, 1);
+    assert_eq!(
+        guild_registry
+            .get_by_player(&gm_guid)
+            .unwrap()
+            .bank_tabs_count,
+        1
+    );
     assert_eq!(read_player_money(&manager, 0, 0, gm_guid), 4_000_000);
     let gm_pkts = drain_opcodes(&gm_realm);
     let mem_pkts = drain_opcodes(&mem_realm);
     assert!(
-        gm_pkts.iter().any(|(op, body)| *op == ServerOpcodes::GuildEventTabAdded as u16 && body.is_empty()),
+        gm_pkts
+            .iter()
+            .any(|(op, body)| *op == ServerOpcodes::GuildEventTabAdded as u16 && body.is_empty()),
         "GM must receive empty SMSG_GUILD_EVENT_TAB_ADDED on REALM"
     );
     assert!(
-        gm_pkts.iter().any(|(op, _)| *op == ServerOpcodes::GuildPermissionsQueryResults as u16),
+        gm_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::GuildPermissionsQueryResults as u16),
         "GM must receive SMSG_GUILD_PERMISSIONS_QUERY_RESULTS after unlocking tab"
     );
     assert!(
-        mem_pkts.iter().any(|(op, body)| *op == ServerOpcodes::GuildEventTabAdded as u16 && body.is_empty()),
+        mem_pkts
+            .iter()
+            .any(|(op, body)| *op == ServerOpcodes::GuildEventTabAdded as u16 && body.is_empty()),
         "online guild member must receive SMSG_GUILD_EVENT_TAB_ADDED broadcast on REALM"
     );
 
     // 5. Committed on free 7th tab (tab_index = 6) with 0 copper!
     for tab in 1..6u8 {
-        guild_registry.buy_bank_tab_like_cpp(gm_guid, tab, 1_700_000_020).unwrap();
+        guild_registry
+            .buy_bank_tab_like_cpp(gm_guid, tab, 1_700_000_020)
+            .unwrap();
     }
-    manager.lock().unwrap().find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(gm_guid).unwrap().set_money(0);
-    exec_spell(&mut gm_sess, &catalogs, SPELL_UNLOCK_TAB_7, gm_guid, SpellTargetData::default()).await;
+    manager
+        .lock()
+        .unwrap()
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .get_typed_player_mut(gm_guid)
+        .unwrap()
+        .set_money(0);
+    exec_spell(
+        &mut gm_sess,
+        &catalogs,
+        SPELL_UNLOCK_TAB_7,
+        gm_guid,
+        SpellTargetData::default(),
+    )
+    .await;
     drain_outer_post_cast_signals_like_cpp(&mut gm_sess).await;
-    assert_eq!(guild_registry.get_by_player(&gm_guid).unwrap().bank_tabs_count, 7);
+    assert_eq!(
+        guild_registry
+            .get_by_player(&gm_guid)
+            .unwrap()
+            .bank_tabs_count,
+        7
+    );
     assert_eq!(read_player_money(&manager, 0, 0, gm_guid), 0);
     assert!(
         drain_opcodes(&mem_realm)
@@ -473,14 +649,110 @@ async fn p2_147_pvp_spell_reflect_charge_drop_deflect_and_secondary_combat_auras
     only_defends_attrs[7] = SPELL_ATTR7_REFLECTION_ONLY_DEFENDS as i32;
 
     let (spell_store, misc_store) = build_spell_store(vec![
-        (SPELL_FIREBALL, 4, [0; 15], db2_eff(20, SPELL_FIREBALL, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 6)),
-        (SPELL_ONLY_DEFENDS, 4, only_defends_attrs, db2_eff(21, SPELL_ONLY_DEFENDS, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 6)),
-        (SPELL_AOE_FLAMESTRIKE, 4, [0; 15], db2_eff(22, SPELL_AOE_FLAMESTRIKE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 15)),
-        (AURA_SPELL_REFLECT, 1, [0; 15], db2_eff(23, AURA_SPELL_REFLECT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_REFLECT_SPELLS, 100, 0, 1)),
-        (AURA_DEFLECT_100, 1, [0; 15], db2_eff(24, AURA_DEFLECT_100, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_DEFLECT_SPELLS, 100, 0, 1)),
-        (AURA_DMG_TAKEN_MINUS_25, 1, [0; 15], db2_eff(25, AURA_DMG_TAKEN_MINUS_25, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -25, 127, 1)),
-        (AURA_AOE_AVOID_MINUS_50, 1, [0; 15], db2_eff(26, AURA_AOE_AVOID_MINUS_50, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE, -50, 127, 1)),
-        (AURA_DETAUNT, 1, [0; 15], db2_eff(27, AURA_DETAUNT, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_DETAUNT, 0, 0, 1)),
+        (
+            SPELL_FIREBALL,
+            4,
+            [0; 15],
+            db2_eff(20, SPELL_FIREBALL, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 6),
+        ),
+        (
+            SPELL_ONLY_DEFENDS,
+            4,
+            only_defends_attrs,
+            db2_eff(
+                21,
+                SPELL_ONLY_DEFENDS,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                6,
+            ),
+        ),
+        (
+            SPELL_AOE_FLAMESTRIKE,
+            4,
+            [0; 15],
+            db2_eff(
+                22,
+                SPELL_AOE_FLAMESTRIKE,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                200,
+                0,
+                15,
+            ),
+        ),
+        (
+            AURA_SPELL_REFLECT,
+            1,
+            [0; 15],
+            db2_eff(
+                23,
+                AURA_SPELL_REFLECT,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_REFLECT_SPELLS,
+                100,
+                0,
+                1,
+            ),
+        ),
+        (
+            AURA_DEFLECT_100,
+            1,
+            [0; 15],
+            db2_eff(
+                24,
+                AURA_DEFLECT_100,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_DEFLECT_SPELLS,
+                100,
+                0,
+                1,
+            ),
+        ),
+        (
+            AURA_DMG_TAKEN_MINUS_25,
+            1,
+            [0; 15],
+            db2_eff(
+                25,
+                AURA_DMG_TAKEN_MINUS_25,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+                -25,
+                127,
+                1,
+            ),
+        ),
+        (
+            AURA_AOE_AVOID_MINUS_50,
+            1,
+            [0; 15],
+            db2_eff(
+                26,
+                AURA_AOE_AVOID_MINUS_50,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE,
+                -50,
+                127,
+                1,
+            ),
+        ),
+        (
+            AURA_DETAUNT,
+            1,
+            [0; 15],
+            db2_eff(
+                27,
+                AURA_DETAUNT,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_DETAUNT,
+                0,
+                0,
+                1,
+            ),
+        ),
     ]);
     let map_store = Arc::new(MapStore::from_entries(vec![map_entry(0, MAP_COMMON)]));
 
@@ -489,112 +761,389 @@ async fn p2_147_pvp_spell_reflect_charge_drop_deflect_and_secondary_combat_auras
     let caster_guid = ObjectGuid::create_player(1, 147_31);
     let victim_guid = ObjectGuid::create_player(1, 147_32);
     let (mut caster_sess, c_stx, caster_rx, c_rtx, _c_realm, c_handle) = make_session(
-        147_31, caster_guid, 0, 0, 1, 80, 0, Position::new(10.0, 0.0, 0.0, 0.0),
-        Arc::clone(&manager), Arc::clone(&spell_store), Arc::clone(&misc_store), Arc::clone(&map_store), None, None,
+        147_31,
+        caster_guid,
+        0,
+        0,
+        1,
+        80,
+        0,
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        Arc::clone(&manager),
+        Arc::clone(&spell_store),
+        Arc::clone(&misc_store),
+        Arc::clone(&map_store),
+        None,
+        None,
     );
     let (_victim_sess, v_stx, victim_rx, v_rtx, _v_realm, v_handle) = make_session(
-        147_32, victim_guid, 0, 0, 2, 80, 0, Position::new(15.0, 0.0, 0.0, std::f32::consts::PI),
-        Arc::clone(&manager), Arc::clone(&spell_store), Arc::clone(&misc_store), Arc::clone(&map_store), None, None,
+        147_32,
+        victim_guid,
+        0,
+        0,
+        2,
+        80,
+        0,
+        Position::new(15.0, 0.0, 0.0, std::f32::consts::PI),
+        Arc::clone(&manager),
+        Arc::clone(&spell_store),
+        Arc::clone(&misc_store),
+        Arc::clone(&map_store),
+        None,
+        None,
     );
-    register_player_on_directory(&player_registry, caster_guid, "Mage", 0, 0, 1, c_handle, c_stx, c_rtx);
-    register_player_on_directory(&player_registry, victim_guid, "Warrior", 0, 0, 2, v_handle, v_stx, v_rtx);
+    register_player_on_directory(
+        &player_registry,
+        caster_guid,
+        "Mage",
+        0,
+        0,
+        1,
+        c_handle,
+        c_stx,
+        c_rtx,
+    );
+    register_player_on_directory(
+        &player_registry,
+        victim_guid,
+        "Warrior",
+        0,
+        0,
+        2,
+        v_handle,
+        v_stx,
+        v_rtx,
+    );
     caster_sess.set_player_registry(Arc::clone(&player_registry));
 
-    let make_aura = |slot: u8, spell_id: i32, caster: ObjectGuid, amount: i32, misc: i32| AuraApplicationLikeCpp {
-        spell_id,
-        difficulty_id: 0,
-        caster_guid: caster,
-        slot,
-        duration_total: 10_000,
-        duration_remaining: 10_000,
-        stack_count: 1,
-        aura_flags: 0,
-        effect_mask: 1,
-        aura_interrupt_flags: 0,
-        aura_interrupt_flags2: 0,
-        represented_effect: None,
-        represented_amount: amount,
-        represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp { effect_index: 0, amount }],
-        represented_misc_value: Some(misc),
-        represented_multiplier: 1.0,
-        applied_at: Instant::now(),
+    let make_aura = |slot: u8, spell_id: i32, caster: ObjectGuid, amount: i32, misc: i32| {
+        AuraApplicationLikeCpp {
+            spell_id,
+            difficulty_id: 0,
+            caster_guid: caster,
+            slot,
+            duration_total: 10_000,
+            duration_remaining: 10_000,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: amount,
+            represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp {
+                effect_index: 0,
+                amount,
+            }],
+            represented_misc_value: Some(misc),
+            represented_multiplier: 1.0,
+            applied_at: Instant::now(),
+        }
     };
 
     {
         let mut mgr = manager.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         let victim = map.get_typed_player_mut(victim_guid).unwrap();
-        victim.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(make_aura(3, AURA_SPELL_REFLECT, victim_guid, 100, 0));
-        assert!(victim.unit_mut().subsystems_mut().auras.set_aura_persistence_metadata(
-            3,
-            AuraPersistenceMetadata {
-                item_guid: ObjectGuid::EMPTY,
-                cast_item_id: 0,
-                cast_item_level: 0,
-                recalculate_mask: 0,
-                charges: 1,
-                base_amounts: Vec::new(),
-            },
-        ));
+        victim
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(make_aura(
+                3,
+                AURA_SPELL_REFLECT,
+                victim_guid,
+                100,
+                0,
+            ));
+        assert!(
+            victim
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .set_aura_persistence_metadata(
+                    3,
+                    AuraPersistenceMetadata {
+                        item_guid: ObjectGuid::EMPTY,
+                        cast_item_id: 0,
+                        cast_item_level: 0,
+                        recalculate_mask: 0,
+                        charges: 1,
+                        base_amounts: Vec::new(),
+                    },
+                )
+        );
         let caster = map.get_typed_player_mut(caster_guid).unwrap();
-        caster.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(make_aura(1, AURA_SPELL_REFLECT, caster_guid, 100, 0));
+        caster
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(make_aura(
+                1,
+                AURA_SPELL_REFLECT,
+                caster_guid,
+                100,
+                0,
+            ));
     }
 
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
     let item_gen = catalogs.id_generators.item.as_ref();
 
     // 1. SPELL_ATTR7_REFLECTION_ONLY_DEFENDS -> Deflect, 0 damage, charge preserved.
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_ONLY_DEFENDS), caster_guid, victim_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
-    assert_eq!(spell_miss_reasons(&drain_opcodes(&caster_rx), SPELL_ONLY_DEFENDS), vec![SPELL_MISS_DEFLECT_LIKE_CPP]);
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_player(caster_guid).unwrap().unit().data().health, 10_000);
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_player(victim_guid).unwrap().unit().data().health, 10_000);
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_ONLY_DEFENDS),
+        caster_guid,
+        victim_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        spell_miss_reasons(&drain_opcodes(&caster_rx), SPELL_ONLY_DEFENDS),
+        vec![SPELL_MISS_DEFLECT_LIKE_CPP]
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(caster_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
+        10_000
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(victim_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
+        10_000
+    );
 
     // 2. Fireball reflected -> victim untouched, caster -200 HP (no double reflect!),
     //    victim reflect slot 3 dropped + SMSG_AURA_UPDATE sent to BOTH caster & victim!
     let _ = drain_opcodes(&victim_rx);
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_FIREBALL), caster_guid, victim_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_FIREBALL),
+        caster_guid,
+        victim_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
     let c_pkts = drain_opcodes(&caster_rx);
     let v_pkts = drain_opcodes(&victim_rx);
-    assert_eq!(spell_miss_reasons(&c_pkts, SPELL_FIREBALL), vec![SPELL_MISS_REFLECT_LIKE_CPP]);
-    assert!(c_pkts.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
-    assert!(v_pkts.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
-    assert!(c_pkts.iter().any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16));
+    assert_eq!(
+        spell_miss_reasons(&c_pkts, SPELL_FIREBALL),
+        vec![SPELL_MISS_REFLECT_LIKE_CPP]
+    );
+    assert!(
+        c_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+    );
+    assert!(
+        v_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+    );
+    assert!(
+        c_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16)
+    );
     {
         let mgr = manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        assert_eq!(map.get_typed_player(victim_guid).unwrap().unit().data().health, 10_000);
-        assert_eq!(map.get_typed_player(caster_guid).unwrap().unit().data().health, 9_800);
-        assert!(!map.get_typed_player(victim_guid).unwrap().unit().subsystems().auras.runtime_applications_like_cpp().contains_key(&3));
+        assert_eq!(
+            map.get_typed_player(victim_guid)
+                .unwrap()
+                .unit()
+                .data()
+                .health,
+            10_000
+        );
+        assert_eq!(
+            map.get_typed_player(caster_guid)
+                .unwrap()
+                .unit()
+                .data()
+                .health,
+            9_800
+        );
+        assert!(
+            !map.get_typed_player(victim_guid)
+                .unwrap()
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .contains_key(&3)
+        );
     }
 
     // 3. Second Fireball hits! -25% damage taken (87) -> 150 dmg (10_000 -> 9_850).
     {
         let mut mgr = manager.lock().unwrap();
-        mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(victim_guid).unwrap().unit_mut().subsystems_mut().auras
-            .insert_runtime_application_like_cpp(make_aura(4, AURA_DMG_TAKEN_MINUS_25, victim_guid, -25, 127));
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(victim_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(make_aura(
+                4,
+                AURA_DMG_TAKEN_MINUS_25,
+                victim_guid,
+                -25,
+                127,
+            ));
     }
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_FIREBALL), caster_guid, victim_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_player(victim_guid).unwrap().unit().data().health, 9_850);
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_FIREBALL),
+        caster_guid,
+        victim_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(victim_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
+        9_850
+    );
 
     // 4. AoE Flamestrike + SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE (229, -50%) -> 200 * 0.75 * 0.50 = 75 dmg (9_850 -> 9_775).
     {
         let mut mgr = manager.lock().unwrap();
-        mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(victim_guid).unwrap().unit_mut().subsystems_mut().auras
-            .insert_runtime_application_like_cpp(make_aura(5, AURA_AOE_AVOID_MINUS_50, victim_guid, -50, 127));
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(victim_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(make_aura(
+                5,
+                AURA_AOE_AVOID_MINUS_50,
+                victim_guid,
+                -50,
+                127,
+            ));
     }
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_AOE_FLAMESTRIKE), caster_guid, victim_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_player(victim_guid).unwrap().unit().data().health, 9_775);
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_AOE_FLAMESTRIKE),
+        caster_guid,
+        victim_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(victim_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
+        9_775
+    );
 
     // 5. DeflectSpells (287) on facing player -> Deflect, 0 damage!
     {
         let mut mgr = manager.lock().unwrap();
-        mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(victim_guid).unwrap().unit_mut().subsystems_mut().auras
-            .insert_runtime_application_like_cpp(make_aura(6, AURA_DEFLECT_100, victim_guid, 100, 0));
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(victim_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(make_aura(
+                6,
+                AURA_DEFLECT_100,
+                victim_guid,
+                100,
+                0,
+            ));
     }
     let _ = drain_opcodes(&caster_rx);
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_FIREBALL), caster_guid, victim_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
-    assert_eq!(spell_miss_reasons(&drain_opcodes(&caster_rx), SPELL_FIREBALL), vec![SPELL_MISS_DEFLECT_LIKE_CPP]);
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_player(victim_guid).unwrap().unit().data().health, 9_775);
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_FIREBALL),
+        caster_guid,
+        victim_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        spell_miss_reasons(&drain_opcodes(&caster_rx), SPELL_FIREBALL),
+        vec![SPELL_MISS_DEFLECT_LIKE_CPP]
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(victim_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
+        9_775
+    );
 
     // 6. Creature SPELL_AURA_MOD_DETAUNT (221) -> ThreatTauntState::Detaunt!
     let boss_guid = ObjectGuid::create_creature_like_cpp(1, 0, 147_50, 147_50);
@@ -607,17 +1156,68 @@ async fn p2_147_pvp_spell_reflect_charge_drop_deflect_and_secondary_combat_auras
         boss.unit_mut().world_mut().set_map(0, 0).unwrap();
         boss.unit_mut().set_max_health(50_000);
         boss.unit_mut().set_health(50_000);
-        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(boss).unwrap()).unwrap();
-        map.get_typed_player_mut(caster_guid).unwrap().unit_mut().subsystems_mut().auras
+        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(boss).unwrap())
+            .unwrap();
+        map.get_typed_player_mut(caster_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras
             .insert_runtime_application_like_cpp(make_aura(7, AURA_DETAUNT, boss_guid, 0, 0));
     }
-    wow_world_application::apply_damage_from_caster_like_cpp(&mut caster_sess, item_gen, Some(SPELL_FIREBALL), caster_guid, boss_guid, 200, ObjectGuid::EMPTY, 0).await.unwrap();
-    let taunt_state = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(boss_guid).unwrap().unit().subsystems().combat.threat_ref(caster_guid).unwrap().taunt_state;
+    wow_world_application::apply_damage_from_caster_like_cpp(
+        &mut caster_sess,
+        item_gen,
+        Some(SPELL_FIREBALL),
+        caster_guid,
+        boss_guid,
+        200,
+        ObjectGuid::EMPTY,
+        0,
+    )
+    .await
+    .unwrap();
+    let taunt_state = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(boss_guid)
+        .unwrap()
+        .unit()
+        .subsystems()
+        .combat
+        .threat_ref(caster_guid)
+        .unwrap()
+        .taunt_state;
     assert_eq!(taunt_state, ThreatTauntState::Detaunt);
 
     // 7. Critical Block (253) & Rage from Damage Dealt (213) exact arithmetic parity.
-    assert_eq!(melee_outcome_damage_with_block_crit_like_cpp(RepresentedMeleeOutcomeLikeCpp::Block, 100, 80, 80, 1.0, CREATURE_BLOCK_PERCENT_LIKE_CPP, false), (70, 30, 100));
-    assert_eq!(melee_outcome_damage_with_block_crit_like_cpp(RepresentedMeleeOutcomeLikeCpp::Block, 100, 80, 80, 1.0, CREATURE_BLOCK_PERCENT_LIKE_CPP, true), (40, 60, 100));
+    assert_eq!(
+        melee_outcome_damage_with_block_crit_like_cpp(
+            RepresentedMeleeOutcomeLikeCpp::Block,
+            100,
+            80,
+            80,
+            1.0,
+            CREATURE_BLOCK_PERCENT_LIKE_CPP,
+            false
+        ),
+        (70, 30, 100)
+    );
+    assert_eq!(
+        melee_outcome_damage_with_block_crit_like_cpp(
+            RepresentedMeleeOutcomeLikeCpp::Block,
+            100,
+            80,
+            80,
+            1.0,
+            CREATURE_BLOCK_PERCENT_LIKE_CPP,
+            true
+        ),
+        (40, 60, 100)
+    );
     assert_eq!(reward_rage_from_damage_dealt_like_cpp(20, 0, 1.0), 200);
     assert_eq!(reward_rage_from_damage_dealt_like_cpp(20, 25, 1.0), 250);
 }

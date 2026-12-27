@@ -151,7 +151,11 @@ fn resolve_effects<'a>(
     spell_store
         .effects_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store)
         .filter(|e| !e.is_empty())
-        .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+        .or_else(|| {
+            spell_store
+                .get(spell_id)
+                .map(|info| info.effects.as_slice())
+        })
 }
 
 fn effect_amount_for_app(

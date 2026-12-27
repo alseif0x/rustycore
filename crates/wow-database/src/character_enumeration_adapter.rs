@@ -131,9 +131,11 @@ impl MariaDbCharacterEnumerationPersistenceAdapterLikeCpp {
 
         // C++ `HandleCharEnumOpcode` runs `CHAR_SEL_ENUM_CUSTOMIZATIONS` /
         // `CHAR_SEL_UNDELETE_ENUM_CUSTOMIZATIONS` and groups pairs per GUID.
-        let mut customization_statement = self
-            .character_db
-            .prepare(character_enumeration_customizations_statement_like_cpp(deleted));
+        let mut customization_statement =
+            self.character_db
+                .prepare(character_enumeration_customizations_statement_like_cpp(
+                    deleted,
+                ));
         customization_statement.set_u32(0, request.account_id);
         if let Ok(mut customizations) = self.character_db.query(&customization_statement).await {
             if !customizations.is_empty() {

@@ -17,9 +17,8 @@ use wow_loot::{CreatureLoot, LootEntry, LootStoreKind, loot_is_looted_like_cpp};
 use wow_packet::packets::item::ItemInstance;
 use wow_packet::packets::loot::{
     LOOT_ERROR_ALREADY_PICKPOCKETED_LIKE_CPP, LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP,
-    LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP,
-    LOOT_TYPE_PICKPOCKETING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP,
-    LootItemData, LootResponse,
+    LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_PICKPOCKETING_LIKE_CPP,
+    LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP, LootItemData, LootResponse,
 };
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::{
@@ -140,10 +139,7 @@ fn install_and_send_personal_loot_like_cpp<H: LootSessionHostLikeCpp>(
     });
 }
 
-fn mark_item_loot_generated_like_cpp<H: LootSessionHostLikeCpp>(
-    host: &H,
-    item_guid: ObjectGuid,
-) {
+fn mark_item_loot_generated_like_cpp<H: LootSessionHostLikeCpp>(host: &H, item_guid: ObjectGuid) {
     let _ = host.core().mutate_canonical_player_like_cpp(|player| {
         if let Some(item) = player
             .inventory_runtime_mut_like_cpp()
@@ -353,7 +349,8 @@ pub async fn deliver_profession_loot_signal_like_cpp<H: LootSessionHostLikeCpp>(
                 return;
             }
             let map_difficulty_id = host.core().current_map_difficulty_id_like_cpp() as u8;
-            let resolved_diff = resolved_creature_difficulty_store_like_cpp(host, creature_difficulty);
+            let resolved_diff =
+                resolved_creature_difficulty_store_like_cpp(host, creature_difficulty);
             let skin_loot_id = host
                 .core()
                 .with_represented_creature_like_cpp(creature_guid, |c| {
@@ -362,7 +359,11 @@ pub async fn deliver_profession_loot_signal_like_cpp<H: LootSessionHostLikeCpp>(
                 .filter(|&id| id != 0)
                 .or_else(|| {
                     resolved_diff
-                        .map(|store| store.get_like_cpp(creature_entry, map_difficulty_id).skin_loot_id)
+                        .map(|store| {
+                            store
+                                .get_like_cpp(creature_entry, map_difficulty_id)
+                                .skin_loot_id
+                        })
                         .filter(|&id| id != 0)
                 })
                 .unwrap_or(0);
@@ -552,7 +553,10 @@ fn resolved_creature_difficulty_store_like_cpp<'a, H: LootSessionHostLikeCpp>(
     }
     #[cfg(any(test, feature = "test-fixtures"))]
     {
-        host.hub_ref().catalogs.creature_difficulty_store_like_cpp.as_deref()
+        host.hub_ref()
+            .catalogs
+            .creature_difficulty_store_like_cpp
+            .as_deref()
     }
     #[cfg(not(any(test, feature = "test-fixtures")))]
     {

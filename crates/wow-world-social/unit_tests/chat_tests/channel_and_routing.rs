@@ -715,7 +715,8 @@ async fn channel_join_say_list_and_leave_route_through_channel_registry_like_cpp
     host.core.directory.channel_registry = Some(Arc::clone(&channel_reg));
 
     // Pre-join Bob directly in the shared channel registry on the same faction (Alliance = 1).
-    let _ = channel_reg.join_channel_like_cpp(1, 1, 0, 0, "RaidChat", "", bob, "Bob".to_string(), 1);
+    let _ =
+        channel_reg.join_channel_like_cpp(1, 1, 0, 0, "RaidChat", "", bob, "Bob".to_string(), 1);
 
     // Alice joins "RaidChat" via handler -> receives ChannelNotifyJoined; Bob gets UserlistAdd + ChannelNotify.
     let mut join_pkt = WorldPacket::new_empty();
@@ -758,8 +759,14 @@ async fn channel_join_say_list_and_leave_route_through_channel_registry_like_cpp
     host.chat_cx_with_policy(&policy)
         .handle_chat_channel_message_with_policy_like_cpp(say_pkt)
         .await;
-    assert_eq!(chat_text(&alice_rx.try_recv().expect("alice chat")), "pulling now");
-    assert_eq!(chat_text(&bob_rx.try_recv().expect("bob chat")), "pulling now");
+    assert_eq!(
+        chat_text(&alice_rx.try_recv().expect("alice chat")),
+        "pulling now"
+    );
+    assert_eq!(
+        chat_text(&bob_rx.try_recv().expect("bob chat")),
+        "pulling now"
+    );
 
     // Alice lists members -> ChannelList.
     let mut list_writer = WorldPacket::new_empty();

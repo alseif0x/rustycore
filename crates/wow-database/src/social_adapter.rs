@@ -18,9 +18,12 @@ const LOAD_CONTACTS_SQL: &str = "SELECT CAST(cs.friend AS SIGNED), c.account, cs
      WHERE cs.guid = ? AND (cs.flags & ?) <> 0 AND c.deleteinfos_name IS NULL \
      LIMIT 255";
 const LOAD_FRIEND_SQL: &str = "SELECT CAST(guid AS SIGNED), account, race, class, level, zone FROM characters WHERE name = ? LIMIT 1";
-const LOAD_IGNORE_SQL: &str = "SELECT CAST(guid AS SIGNED), account FROM characters WHERE name = ? LIMIT 1";
-const LOAD_FRIEND_LISTERS_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ? AND (flags & 1) <> 0";
-const LOAD_ALL_SOCIAL_LISTERS_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ?";
+const LOAD_IGNORE_SQL: &str =
+    "SELECT CAST(guid AS SIGNED), account FROM characters WHERE name = ? LIMIT 1";
+const LOAD_FRIEND_LISTERS_SQL: &str =
+    "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ? AND (flags & 1) <> 0";
+const LOAD_ALL_SOCIAL_LISTERS_SQL: &str =
+    "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ?";
 const SOCIAL_FLAG_FRIEND_LIKE_CPP: u32 = 0x01;
 const SOCIAL_FLAG_IGNORED_LIKE_CPP: u32 = 0x02;
 const PARTY_INVITE_IGNORE_SQL: &str = "SELECT COUNT(*) \

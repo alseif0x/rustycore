@@ -60,16 +60,16 @@ fn race_is_horde_like_cpp(race: u8) -> Option<bool> {
 /// WotLK 3.4.3 playable `(race, class)` combinations (`ObjectMgr::GetPlayerInfo`).
 fn is_valid_wotlk_race_class_combo_like_cpp(race: u8, class: u8) -> bool {
     match race {
-        1 => matches!(class, 1 | 2 | 4 | 5 | 6 | 8 | 9),       // Human
-        2 => matches!(class, 1 | 3 | 4 | 6 | 7 | 9),           // Orc
-        3 => matches!(class, 1 | 2 | 3 | 4 | 5 | 6),           // Dwarf
-        4 => matches!(class, 1 | 3 | 4 | 5 | 6 | 11),          // Night Elf
-        5 => matches!(class, 1 | 4 | 5 | 6 | 8 | 9),           // Undead
-        6 => matches!(class, 1 | 3 | 6 | 7 | 11),              // Tauren
-        7 => matches!(class, 1 | 4 | 6 | 8 | 9),               // Gnome
-        8 => matches!(class, 1 | 3 | 4 | 5 | 6 | 7 | 8),       // Troll
-        10 => matches!(class, 2 | 3 | 4 | 5 | 6 | 8 | 9),      // Blood Elf
-        11 => matches!(class, 1 | 2 | 3 | 5 | 6 | 7 | 8),      // Draenei
+        1 => matches!(class, 1 | 2 | 4 | 5 | 6 | 8 | 9), // Human
+        2 => matches!(class, 1 | 3 | 4 | 6 | 7 | 9),     // Orc
+        3 => matches!(class, 1 | 2 | 3 | 4 | 5 | 6),     // Dwarf
+        4 => matches!(class, 1 | 3 | 4 | 5 | 6 | 11),    // Night Elf
+        5 => matches!(class, 1 | 4 | 5 | 6 | 8 | 9),     // Undead
+        6 => matches!(class, 1 | 3 | 6 | 7 | 11),        // Tauren
+        7 => matches!(class, 1 | 4 | 6 | 8 | 9),         // Gnome
+        8 => matches!(class, 1 | 3 | 4 | 5 | 6 | 7 | 8), // Troll
+        10 => matches!(class, 2 | 3 | 4 | 5 | 6 | 8 | 9), // Blood Elf
+        11 => matches!(class, 1 | 2 | 3 | 5 | 6 | 7 | 8), // Draenei
         _ => false,
     }
 }
@@ -84,7 +84,15 @@ fn pick_random_character_name_like_cpp(race: u8, sex: u8) -> &'static str {
         "Theron",
     ];
     const FEMALE_NAMES: [&str; 10] = [
-        "Aelindra", "Brielle", "Caelia", "Daria", "Elara", "Freya", "Gwendolyn", "Isolde", "Lyra",
+        "Aelindra",
+        "Brielle",
+        "Caelia",
+        "Daria",
+        "Elara",
+        "Freya",
+        "Gwendolyn",
+        "Isolde",
+        "Lyra",
         "Seraphina",
     ];
     let pool = if sex == 1 { &FEMALE_NAMES } else { &MALE_NAMES };
@@ -149,7 +157,10 @@ impl CharacterHandlerCxLikeCpp<'_> {
         if let Some(port) = port
             && !updates.is_empty()
         {
-            match port.reorder_characters_like_cpp(account_id, updates.clone()).await {
+            match port
+                .reorder_characters_like_cpp(account_id, updates.clone())
+                .await
+            {
                 CharacterAdministrationMutationOutcomeLikeCpp::Applied => {}
                 CharacterAdministrationMutationOutcomeLikeCpp::Failed { reason } => {
                     warn!(
@@ -478,7 +489,11 @@ impl CharacterHandlerCxLikeCpp<'_> {
         info!(
             "Account {} applied {} change on character {:?} (name {} -> {})",
             self.hub.shared().core.account_id,
-            if request.faction_change { "faction" } else { "race" },
+            if request.faction_change {
+                "faction"
+            } else {
+                "race"
+            },
             request.guid,
             candidate.old_name,
             request.name

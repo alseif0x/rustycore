@@ -37,8 +37,10 @@ impl BroadcastTextLocaleStoreLikeCpp {
         if text.is_empty() && text1.is_empty() {
             return;
         }
-        self.entries
-            .insert((broadcast_text_id, locale.to_ascii_lowercase()), (text, text1));
+        self.entries.insert(
+            (broadcast_text_id, locale.to_ascii_lowercase()),
+            (text, text1),
+        );
     }
 
     #[must_use]

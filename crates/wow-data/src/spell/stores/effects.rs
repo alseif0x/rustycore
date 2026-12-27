@@ -444,8 +444,10 @@ impl SpellStore {
         effect_index: u32,
         resource_coefficient: f32,
     ) {
-        self.spell_effect_resource_coefficient_like_cpp
-            .insert((spell_id, difficulty_id, effect_index), resource_coefficient);
+        self.spell_effect_resource_coefficient_like_cpp.insert(
+            (spell_id, difficulty_id, effect_index),
+            resource_coefficient,
+        );
     }
 
     pub(super) fn hydrate_primary_effect(info: &mut SpellInfo) {

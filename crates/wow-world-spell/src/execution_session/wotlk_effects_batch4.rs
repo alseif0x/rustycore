@@ -38,8 +38,9 @@ pub struct PendingSpellSummonRequestLikeCpp {
     pub spell_id: i32,
 }
 
-static PENDING_SPELL_SUMMONS: LazyLock<Mutex<HashMap<ObjectGuid, PendingSpellSummonRequestLikeCpp>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static PENDING_SPELL_SUMMONS: LazyLock<
+    Mutex<HashMap<ObjectGuid, PendingSpellSummonRequestLikeCpp>>,
+> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Record a pending summon request for `target_guid` (`SPELL_EFFECT_SUMMON_PLAYER`).
 pub fn register_pending_spell_summon_like_cpp(
@@ -172,19 +173,16 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             if let Some(lock) = host.core().canonical_map_manager.as_ref()
                 && let Ok(mut mgr) = lock.lock()
             {
-                let caster_loc = host
-                    .core()
-                    .player_handle_like_cpp
-                    .and_then(|h| {
-                        mgr.with_player_like_cpp(h, |p| {
-                            (
-                                p.unit().world().map_id(),
-                                p.unit().world().instance_id(),
-                                p.unit().world().zone_id(),
-                                p.unit().world().position(),
-                            )
-                        })
-                    });
+                let caster_loc = host.core().player_handle_like_cpp.and_then(|h| {
+                    mgr.with_player_like_cpp(h, |p| {
+                        (
+                            p.unit().world().map_id(),
+                            p.unit().world().instance_id(),
+                            p.unit().world().zone_id(),
+                            p.unit().world().position(),
+                        )
+                    })
+                });
                 if let Some((map_id, instance_id, zone_id, position)) = caster_loc {
                     legacy_record = Some((map_id, position));
                     let mut installed = false;
@@ -229,7 +227,10 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 }
             } else if let Some((map_id, position)) =
                 host.core().mutate_canonical_player_like_cpp(|player| {
-                    (player.unit().world().map_id(), player.unit().world().position())
+                    (
+                        player.unit().world().map_id(),
+                        player.unit().world().position(),
+                    )
                 })
             {
                 legacy_record = Some((map_id, position));
@@ -332,7 +333,10 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .unwrap_or(0);
             let _ = host.core().mutate_canonical_player_like_cpp(|player| {
                 if remove_player_talent_like_cpp(player, active_group, talent_id) {
-                    debug!(spell_id, talent_id, active_group, "SPELL_EFFECT_REMOVE_TALENT removed");
+                    debug!(
+                        spell_id,
+                        talent_id, active_group, "SPELL_EFFECT_REMOVE_TALENT removed"
+                    );
                 }
             });
         }
@@ -342,7 +346,12 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             }
             let _ = host.core().mutate_canonical_player_like_cpp(|player| {
                 let next_xp = apply_give_xp_capped_like_cpp(player, base_points);
-                debug!(spell_id, delta = base_points, next_xp, "SPELL_EFFECT_GIVE_EXPERIENCE applied");
+                debug!(
+                    spell_id,
+                    delta = base_points,
+                    next_xp,
+                    "SPELL_EFFECT_GIVE_EXPERIENCE applied"
+                );
             });
         }
         effect_types::SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS => {
@@ -351,7 +360,12 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             }
             let _ = host.core().mutate_canonical_player_like_cpp(|player| {
                 let next_rest = apply_give_rested_xp_like_cpp(player, base_points);
-                debug!(spell_id, delta = base_points, next_rest, "SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS applied");
+                debug!(
+                    spell_id,
+                    delta = base_points,
+                    next_rest,
+                    "SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS applied"
+                );
             });
         }
         effect_types::SPELL_EFFECT_MODIFY_AURA_STACKS => {
@@ -377,7 +391,10 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                         ObjectGuid::EMPTY,
                         0,
                     );
-                    debug!(spell_id, aura_spell_id, delta, "SPELL_EFFECT_MODIFY_AURA_STACKS removed aura");
+                    debug!(
+                        spell_id,
+                        aura_spell_id, delta, "SPELL_EFFECT_MODIFY_AURA_STACKS removed aura"
+                    );
                 }
             });
         }

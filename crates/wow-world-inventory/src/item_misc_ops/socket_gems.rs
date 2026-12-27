@@ -12,10 +12,9 @@ use wow_constants::{InventoryResult, ItemFlags, ItemUpdateState};
 use wow_core::ObjectGuid;
 use wow_entities::{
     ApplyEnchantmentArgs, EQUIPMENT_SLOT_END, INVENTORY_SLOT_BAG_0, ITEM_DATA_BITS,
-    ITEM_DATA_DYNAMIC_FLAGS_BIT, ITEM_DATA_ENCHANTMENT_FIRST_BIT,
-    ITEM_DATA_ENCHANTMENT_PARENT_BIT, ITEM_DATA_GEMS_BIT, ITEM_DATA_PARENT_BIT, ItemDataUpdate,
-    ItemObjectUpdateLikeCpp, ItemValuesUpdate, PlayerInventoryItem, SocketedGem, TYPEID_ITEM,
-    UpdateMask,
+    ITEM_DATA_DYNAMIC_FLAGS_BIT, ITEM_DATA_ENCHANTMENT_FIRST_BIT, ITEM_DATA_ENCHANTMENT_PARENT_BIT,
+    ITEM_DATA_GEMS_BIT, ITEM_DATA_PARENT_BIT, ItemDataUpdate, ItemObjectUpdateLikeCpp,
+    ItemValuesUpdate, PlayerInventoryItem, SocketedGem, TYPEID_ITEM, UpdateMask,
 };
 use wow_packet::packets::item_extra::{SocketGems, SocketGemsSuccess};
 use wow_packet::packets::update::UpdateObject;
@@ -134,9 +133,7 @@ pub fn handle_socket_gems_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut 
 
     // C++ `ItemHandler.cpp:910-913`: reject duplicate non-empty gem GUIDs.
     let g = req.gem_items;
-    if (!g[0].is_empty() && (g[0] == g[1] || g[0] == g[2]))
-        || (!g[1].is_empty() && g[1] == g[2])
-    {
+    if (!g[0].is_empty() && (g[0] == g[1] || g[0] == g[2])) || (!g[1].is_empty() && g[1] == g[2]) {
         return;
     }
 
@@ -152,11 +149,11 @@ pub fn handle_socket_gems_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut 
     }) else {
         return;
     };
-    let target_is_equipped =
-        target_bag == INVENTORY_SLOT_BAG_0 && target_slot < EQUIPMENT_SLOT_END;
+    let target_is_equipped = target_bag == INVENTORY_SLOT_BAG_0 && target_slot < EQUIPMENT_SLOT_END;
 
     // Resolve each requested gem item & its DB2 GemProperties entry.
-    let mut gems: [Option<(u8, u8, PlayerInventoryItem, i32)>; MAX_GEM_SOCKETS] = [None, None, None];
+    let mut gems: [Option<(u8, u8, PlayerInventoryItem, i32)>; MAX_GEM_SOCKETS] =
+        [None, None, None];
     let mut gem_props: [Option<wow_data::GemPropertiesEntry>; MAX_GEM_SOCKETS] = [None, None, None];
     let mut any_gem = false;
 
@@ -206,15 +203,17 @@ pub fn handle_socket_gems_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut 
         let bonus = stats
             .and_then(|s| s.socket_bonus(target_inv_item.entry_id))
             .unwrap_or(0);
-        let prismatic = target_obj.data().enchantments
-            [EnchantmentSlot::EnhancementSocketPrismatic as usize]
-            .id
-            != 0;
+        let prismatic =
+            target_obj.data().enchantments[EnchantmentSlot::EnhancementSocketPrismatic as usize].id
+                != 0;
         (types, bonus, prismatic)
     };
 
     // C++ `ItemHandler.cpp:948-976`: socket existence (incl. first prismatic) & color match.
-    let first_prismatic = socket_types.iter().position(|&c| c == 0).unwrap_or(MAX_GEM_SOCKETS);
+    let first_prismatic = socket_types
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(MAX_GEM_SOCKETS);
     let has_gem_store = host.hub_ref().catalogs.gem_properties_store.is_some();
     for i in 0..MAX_GEM_SOCKETS {
         if gems[i].is_none() {
@@ -266,7 +265,9 @@ pub fn handle_socket_gems_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut 
                     let other_entry = if let Some((_, _, ref gem_j, _)) = gems[j] {
                         Some(gem_j.entry_id)
                     } else {
-                        old_gems.get(j).and_then(|og| u32::try_from(og.item_id).ok())
+                        old_gems
+                            .get(j)
+                            .and_then(|og| u32::try_from(og.item_id).ok())
                     };
                     if other_entry == Some(gem_i.entry_id) {
                         host.core().send_equip_error(
@@ -292,7 +293,9 @@ pub fn handle_socket_gems_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut 
                     let entry_j = if let Some((_, _, ref gem_j, _)) = gems[j] {
                         Some(gem_j.entry_id)
                     } else {
-                        old_gems.get(j).and_then(|og| u32::try_from(og.item_id).ok())
+                        old_gems
+                            .get(j)
+                            .and_then(|og| u32::try_from(og.item_id).ok())
                     };
                     if let Some(ej) = entry_j
                         && stats

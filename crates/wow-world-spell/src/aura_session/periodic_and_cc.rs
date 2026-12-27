@@ -237,9 +237,10 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
                 .catalogs
                 .spell_store()
                 .and_then(|s| {
-                    u32::try_from(spell_id)
-                        .ok()
-                        .and_then(|id| s.prevention_type_at_difficulty_like_cpp(id, diff, difficulties).ok())
+                    u32::try_from(spell_id).ok().and_then(|id| {
+                        s.prevention_type_at_difficulty_like_cpp(id, diff, difficulties)
+                            .ok()
+                    })
                 })
                 .unwrap_or(0);
             if desired_cc_flags.contains(UnitFlags::SILENCED)
@@ -490,7 +491,16 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
     let mut due_ticks: Vec<DuePeriodicTick> = Vec::new();
 
     // 1. Pre-resolve effective hasted periods OUTSIDE any entity mutation lock, then advance player timers.
-    let player_plans: Vec<(u8, i32, ObjectGuid, i32, u8, i32, bool, Vec<(wow_data::SpellEffectInfo, u32, f32)>)> = host
+    let player_plans: Vec<(
+        u8,
+        i32,
+        ObjectGuid,
+        i32,
+        u8,
+        i32,
+        bool,
+        Vec<(wow_data::SpellEffectInfo, u32, f32)>,
+    )> = host
         .hub_ref()
         .resolved_player_visible_auras_like_cpp()
         .map(|auras| auras.values().cloned().collect::<Vec<_>>())
@@ -585,7 +595,17 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                 return;
             }
             let auras = &mut player.unit_mut().subsystems_mut().auras;
-            for (slot, spell_id, caster_guid, duration_total, stacks, school_mask, extra_initial, effects) in &player_plans {
+            for (
+                slot,
+                spell_id,
+                caster_guid,
+                duration_total,
+                stacks,
+                school_mask,
+                extra_initial,
+                effects,
+            ) in &player_plans
+            {
                 for (eff, period_ms, bonus_coeff) in effects {
                     let (ticks, _) = auras.advance_periodic_aura_tick_with_options_like_cpp(
                         *slot,

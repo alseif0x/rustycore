@@ -30,14 +30,12 @@ use wow_data::{
     CreatureBaseStatsRecordLikeCpp, CreatureBaseStatsStoreLikeCpp,
     CreatureClassificationHealthRatesLikeCpp, CreatureDifficultyRecordLikeCpp,
     CreatureDifficultyStoreLikeCpp, CreatureModelInfoStoreLikeCpp,
-    CreatureTemplateLifecycleRecordLikeCpp, CreatureTemplateLifecycleStoreLikeCpp,
-    DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, EventScriptStepLikeCpp,
-    EventScriptStoreLikeCpp, ScriptCommandLikeCpp, SpellCastTimesStore,
-    SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore, SpellCooldownsEntry,
-    SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellEffectInfo, SpellInfo,
-    SpellInterruptsStore,
-    SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
-    SpellShapeshiftStore,
+    CreatureTemplateLifecycleRecordLikeCpp, CreatureTemplateLifecycleStoreLikeCpp, DifficultyStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, EventScriptStepLikeCpp, EventScriptStoreLikeCpp,
+    ScriptCommandLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry,
+    SpellCategoriesStore, SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry,
+    SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry,
+    SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
 };
 use wow_entities::{
     Creature, CreatureAiState, CreatureCombatLogStatsLikeCpp, MapObjectRecord,
@@ -194,7 +192,11 @@ fn map_scripts_execute_move_to_load_path_call_script_to_unit_and_triggered_cast(
         let map = mgr.create_world_map(u32::from(MAP_ID), INSTANCE_ID);
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player
             .unit_mut()
             .world_mut()
@@ -228,15 +230,12 @@ fn map_scripts_execute_move_to_load_path_call_script_to_unit_and_triggered_cast(
         src.set_ai_identity_runtime(128_11, 14, 0, 0);
         // Pre-arm cooldown on SPELL_ON_CD so ONLY triggered cast (0x02) bypasses it.
         let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
-        let _ = src.unit_mut().subsystems_mut().spells.history.start_cooldown(
-            now_ms,
-            SPELL_ON_CD,
-            0,
-            60_000,
-            0,
-            0,
-            false,
-        );
+        let _ = src
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .start_cooldown(now_ms, SPELL_ON_CD, 0, 60_000, 0, 0, false);
         map.map_mut()
             .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(src).unwrap())
             .unwrap();
@@ -347,7 +346,10 @@ fn map_scripts_execute_move_to_load_path_call_script_to_unit_and_triggered_cast(
 
     let mut spell_store =
         wow_world_test_support::spell_catalog::canonical_spell_store([(SPELL_ON_CD, 0)]);
-    spell_store.insert(SPELL_ON_CD as i32, damage_spell_info(SPELL_ON_CD as i32, 250));
+    spell_store.insert(
+        SPELL_ON_CD as i32,
+        damage_spell_info(SPELL_ON_CD as i32, 250),
+    );
     let spell_store = Arc::new(spell_store.hydrate_effective_core_db2_like_cpp(
         EffectiveCoreSpellDb2StoresLikeCpp::new(
             SpellCategoriesStore::from_entries([]),
@@ -465,7 +467,12 @@ fn map_scripts_execute_move_to_load_path_call_script_to_unit_and_triggered_cast(
         assert_eq!(src.state(), CreatureAiState::WalkingWaypoint);
         assert!(src.active_waypoint_generator_like_cpp().is_some());
 
-        let player_hp = map.get_typed_player(player_guid).unwrap().unit().data().health;
+        let player_hp = map
+            .get_typed_player(player_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health;
         assert_eq!(
             player_hp, 4_750,
             "non-triggered cast must be blocked by CD; triggered cast (0x02) must hit once for 250"
@@ -513,7 +520,11 @@ fn summon_temporary_creature_scales_melee_damage_school_and_combat_log_stats() {
     let summoner_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 128_30, 128_301);
     let mut summoner = Creature::new(false);
-    summoner.unit_mut().world_mut().object_mut().create(summoner_guid);
+    summoner
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(summoner_guid);
     summoner.unit_mut().world_mut().set_map(0, 128_200).unwrap();
     summoner
         .unit_mut()
@@ -646,8 +657,8 @@ fn creature_pending_casts_enforce_cooldowns_for_all_and_gcd_only_for_controlled_
     for sid in [SPELL_A, SPELL_B, SPELL_C] {
         spell_store.insert(sid as i32, damage_spell_info(sid as i32, 100));
     }
-    let spell_store = spell_store.hydrate_effective_core_db2_like_cpp(
-        EffectiveCoreSpellDb2StoresLikeCpp::new(
+    let spell_store =
+        spell_store.hydrate_effective_core_db2_like_cpp(EffectiveCoreSpellDb2StoresLikeCpp::new(
             SpellCategoriesStore::from_entries([
                 SpellCategoriesEntry {
                     id: 1,
@@ -745,14 +756,12 @@ fn creature_pending_casts_enforce_cooldowns_for_all_and_gcd_only_for_controlled_
             SpellCastingRequirementsStore::from_entries([]),
             SpellPowerStore::from_entries([]),
             SpellPowerDifficultyStore::from_entries([]),
-        ),
-    );
+        ));
     let difficulties = DifficultyStore::from_entries([]);
 
     let boss_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 128_81, 128_801);
-    let pet_guid =
-        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 128_82, 128_802);
+    let pet_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 128_82, 128_802);
     let victim_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 128_83, 128_803);
 
@@ -791,8 +800,8 @@ fn creature_pending_casts_enforce_cooldowns_for_all_and_gcd_only_for_controlled_
             .unwrap();
     }
 
-    let make_cast = |caster_guid: ObjectGuid, spell_id: u32, cast_flags: u32| {
-        SmartScriptPendingCastLikeCpp {
+    let make_cast =
+        |caster_guid: ObjectGuid, spell_id: u32, cast_flags: u32| SmartScriptPendingCastLikeCpp {
             map_id: 0,
             instance_id: 128_300,
             caster_guid,
@@ -801,8 +810,7 @@ fn creature_pending_casts_enforce_cooldowns_for_all_and_gcd_only_for_controlled_
             self_cast: false,
             invoker_cast: true,
             invoker_guid: Some(victim_guid),
-        }
-    };
+        };
 
     // --- Uncontrolled boss NPC ---
     assert_eq!(

@@ -82,10 +82,13 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
         if !target_guid.is_player() {
             continue;
         }
-        let Some((player_pos, player_phase)) = map_entry
-            .map()
-            .get_typed_player(target_guid)
-            .map(|p| (p.unit().world().position(), p.unit().world().phase_shift().clone()))
+        let Some((player_pos, player_phase)) =
+            map_entry.map().get_typed_player(target_guid).map(|p| {
+                (
+                    p.unit().world().position(),
+                    p.unit().world().phase_shift().clone(),
+                )
+            })
         else {
             continue;
         };
@@ -122,10 +125,17 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
             match actor.data {
                 ConversationActorDataLikeCpp::WorldObject { spawn_id } => {
                     let mut best_fit = None;
-                    for c_guid in map_entry.map().creature_spawn_id_store_guids_like_cpp(spawn_id) {
+                    for c_guid in map_entry
+                        .map()
+                        .creature_spawn_id_store_guids_like_cpp(spawn_id)
+                    {
                         if let Some(creature) = map_entry.map().get_typed_creature(c_guid) {
                             best_fit = Some(c_guid);
-                            if creature.unit().world().phase_shift().personal_guid_like_cpp()
+                            if creature
+                                .unit()
+                                .world()
+                                .phase_shift()
+                                .personal_guid_like_cpp()
                                 == target_guid
                             {
                                 break;
@@ -179,15 +189,18 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
         let battle_pet_counts: Vec<(u32, u32)> = creator_recipient
             .filter(|r| r.battlenet_account_id != 0)
             .and_then(|r| {
-                catalogs
-                    .battle_pet_account_registry
-                    .as_deref()
-                    .map(|reg| reg.battle_pet_counts_snapshot_like_cpp(r.battlenet_account_id, Some(target_guid)))
+                catalogs.battle_pet_account_registry.as_deref().map(|reg| {
+                    reg.battle_pet_counts_snapshot_like_cpp(
+                        r.battlenet_account_id,
+                        Some(target_guid),
+                    )
+                })
             })
             .unwrap_or_default();
         let line_extras = wow_world_core::session::ConversationLineConditionExtrasLikeCpp {
             can_be_game_master: creator_recipient.is_some_and(|r| r.can_be_game_master),
-            active_expansion: creator_recipient.map_or(catalogs.server_expansion, |r| r.active_expansion),
+            active_expansion: creator_recipient
+                .map_or(catalogs.server_expansion, |r| r.active_expansion),
             server_expansion: catalogs.server_expansion,
             battle_pet_counts: &battle_pet_counts,
             faction_store: catalogs.faction_store.as_deref(),
@@ -366,25 +379,28 @@ pub(crate) fn apply_smart_become_personal_clone_for_player_like_cpp(
     for player_guid in player_targets {
         let Some(clone_guid) =
             crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
-            map_guard,
-            map_id,
-            instance_id,
-            guid,
-            original_entry,
-            spawn_pos,
-            resolved_type,
-            duration_ms,
-            false,
-            None,
-            catalogs.summon_templates.as_ref(),
-        ) else {
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                original_entry,
+                spawn_pos,
+                resolved_type,
+                duration_ms,
+                false,
+                None,
+                catalogs.summon_templates.as_ref(),
+            )
+        else {
             continue;
         };
         if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
             let _ = map_entry
                 .map_mut()
                 .with_creature_mut_like_cpp(clone_guid, |clone| {
-                    clone.unit_mut().set_private_object_owner_like_cpp(player_guid);
+                    clone
+                        .unit_mut()
+                        .set_private_object_owner_like_cpp(player_guid);
                     clone
                         .unit_mut()
                         .world_mut()

@@ -20,7 +20,11 @@ impl Player {
     /// weapon from `can_dual_wield` or from the cached damage bounds alone.
     pub fn has_offhand_weapon_for_attack_like_cpp(&self) -> bool {
         // C++ `Player::GetWeaponForAttack(OFF_ATTACK, true)` -> `GetUseableItemByPos` -> `CanUseAttackType`.
-        if self.unit().unit_flags2_like_cpp().contains(wow_constants::UnitFlags2::DISARM_OFFHAND) {
+        if self
+            .unit()
+            .unit_flags2_like_cpp()
+            .contains(wow_constants::UnitFlags2::DISARM_OFFHAND)
+        {
             return false;
         }
         let inv = self.inventory_runtime_like_cpp();
@@ -36,7 +40,11 @@ impl Player {
             || t == InventoryType::Weapon2Hand as u8
             || t == InventoryType::Ranged as u8
             || t == InventoryType::RangedRight as u8;
-        is_weapon && inv.item_objects().get(&slot_item.guid).is_some_and(|item| !item.is_broken())
+        is_weapon
+            && inv
+                .item_objects()
+                .get(&slot_item.guid)
+                .is_some_and(|item| !item.is_broken())
     }
 
     /// C++ `Unit::IsInFeralForm` (`Unit.cpp:8807-8812`) for the Player-owned

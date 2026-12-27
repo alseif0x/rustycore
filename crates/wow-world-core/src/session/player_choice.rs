@@ -16,9 +16,7 @@ use std::sync::{Arc, LazyLock, RwLock};
 
 use wow_constants::shared::Locale;
 use wow_core::ObjectGuid;
-use wow_data::{
-    PlayerChoiceLikeCpp, PlayerChoiceLocaleLikeCpp, PlayerChoiceStoreLikeCpp,
-};
+use wow_data::{PlayerChoiceLikeCpp, PlayerChoiceLocaleLikeCpp, PlayerChoiceStoreLikeCpp};
 use wow_packet::ServerPacket;
 use wow_packet::packets::item::{ItemBonuses, ItemInstance};
 use wow_packet::packets::player_choice::{
@@ -373,8 +371,7 @@ pub fn send_player_choice_for_hub_like_cpp(
         if !updated {
             return false;
         }
-        let session_locale =
-            parse_session_locale_like_cpp(hub.core.session_locale_name_like_cpp());
+        let session_locale = parse_session_locale_like_cpp(hub.core.session_locale_name_like_cpp());
         let choice_locale = (session_locale != Locale::EnUS)
             .then(|| store.get_player_choice_locale_like_cpp(choice_id))
             .flatten();

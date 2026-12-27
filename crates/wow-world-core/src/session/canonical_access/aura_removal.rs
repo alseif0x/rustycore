@@ -661,7 +661,10 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             let on_vehicle = on_vehicle_unit
                 || gs.vehicle_seat_flags.is_some()
                 || gs.vehicle_seat_id.is_some()
-                || gs.transport.as_ref().is_some_and(|t| t.vehicle_id.is_some());
+                || gs
+                    .transport
+                    .as_ref()
+                    .is_some_and(|t| t.vehicle_id.is_some());
             let ignore_transport =
                 (playback_flags & wow_entities::SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP) != 0;
             let transport_guid = if on_vehicle || ignore_transport {

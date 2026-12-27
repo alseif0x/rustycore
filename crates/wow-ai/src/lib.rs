@@ -36,9 +36,9 @@ pub use escort_and_follower::{
 pub use smart_script::{
     FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventConditionEvaluatorLikeCpp,
     SmartEventConditionFilterLikeCpp, SmartEventContext, SmartEventType,
-    SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot, SmartReactState,
-    SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType, SmartTargetSpec,
-    SmartTargetType, smart_event_flags,
+    SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot, SmartReactState, SmartScriptHolder,
+    SmartScriptRuntime, SmartScriptStore, SmartScriptType, SmartTargetSpec, SmartTargetType,
+    smart_event_flags,
 };
 
 // ── CreatureAI::CanAIAttack ───────────────────────────────────────

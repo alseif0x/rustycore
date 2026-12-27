@@ -180,7 +180,11 @@ pub(super) fn collect_weapon_enchant_procs_like_cpp<H: SpellExecutionHostLikeCpp
         .filter(|&d| d > 0)
         .unwrap_or(hand_speed_ms);
     let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
-    let aura_options_store = hub.catalogs.spell_catalogs.spell_aura_options_store.as_deref();
+    let aura_options_store = hub
+        .catalogs
+        .spell_catalogs
+        .spell_aura_options_store
+        .as_deref();
 
     let mut triggered = Vec::new();
 
@@ -206,9 +210,7 @@ pub(super) fn collect_weapon_enchant_procs_like_cpp<H: SpellExecutionHostLikeCpp
             };
             let mut chance = u32::try_from(eff.spell_id)
                 .ok()
-                .and_then(|sid| {
-                    aura_options_store?.entry_for_spell_difficulty_like_cpp(sid, 0)
-                })
+                .and_then(|sid| aura_options_store?.entry_for_spell_difficulty_like_cpp(sid, 0))
                 .map_or(0.0_f32, |opt| f32::from(opt.proc_chance));
             if chance > 100.0 || chance <= 0.0 {
                 chance = weapon_proc_chance_like_cpp(hand_speed_ms, event.is_offhand_attack);
@@ -302,7 +304,8 @@ pub(super) fn collect_weapon_enchant_procs_like_cpp<H: SpellExecutionHostLikeCpp
             }
 
             // C++ `Player.cpp:8396`: apply `SpellModOp::ProcChance` (`18`).
-            chance = apply_player_spell_mod_like_cpp(host, spell_id, SpellModOp::ProcChance, chance);
+            chance =
+                apply_player_spell_mod_like_cpp(host, spell_id, SpellModOp::ProcChance, chance);
 
             // C++ `Player.cpp:8399-8400`: Shiv (5938) forces 100% temp-enchant poison proc.
             if is_shiv && e_slot == EnchantmentSlot::EnhancementTemporary {

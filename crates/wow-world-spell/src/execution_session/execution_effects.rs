@@ -110,8 +110,14 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             };
             let direct_effect_base_points =
                 super::combo_and_duration::calc_combo_scaled_effect_base_points_like_cpp(
-                    host, spell_info, spell_id, spell_difficulty_id, direct_effect_index,
-                    base_points_before_combo, caster_guid, metadata,
+                    host,
+                    spell_info,
+                    spell_id,
+                    spell_difficulty_id,
+                    direct_effect_index,
+                    base_points_before_combo,
+                    caster_guid,
+                    metadata,
                 );
             let direct_effect_target_data = effect_target_data_like_cpp
                 .iter()
@@ -121,14 +127,31 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             if resolved_multi_targets.effect_is_multi_target(direct_effect_index) {
                 let targets =
                     resolved_multi_targets.targets_for_effect(direct_effect_index, target_guid);
-                let (d, h, disp) = super::multi_target_dispatch::execute_multi_target_direct_effect_like_cpp(
-                    host, item_guid_generator, creature_spawn_catalogs, spell_info, spell_id,
-                    spell_difficulty_id, cast_id, spell_visual_id, caster_guid,
-                    direct_effect_type, direct_effect_index, direct_effect_base_points,
-                    direct_effect_misc_value_1, direct_effect_bonus_coefficient_from_ap,
-                    direct_effect_amplitude, direct_effect_target_data, target_data, metadata,
-                    last_weapon_damage_effect_index, &targets, script_state,
-                ).await?;
+                let (d, h, disp) =
+                    super::multi_target_dispatch::execute_multi_target_direct_effect_like_cpp(
+                        host,
+                        item_guid_generator,
+                        creature_spawn_catalogs,
+                        spell_info,
+                        spell_id,
+                        spell_difficulty_id,
+                        cast_id,
+                        spell_visual_id,
+                        caster_guid,
+                        direct_effect_type,
+                        direct_effect_index,
+                        direct_effect_base_points,
+                        direct_effect_misc_value_1,
+                        direct_effect_bonus_coefficient_from_ap,
+                        direct_effect_amplitude,
+                        direct_effect_target_data,
+                        target_data,
+                        metadata,
+                        last_weapon_damage_effect_index,
+                        &targets,
+                        script_state,
+                    )
+                    .await?;
                 proc_damage_dealt = proc_damage_dealt.saturating_add(d);
                 proc_heal_dealt = proc_heal_dealt.saturating_add(h);
                 proc_did_dispel |= disp;
@@ -136,9 +159,16 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             }
             let (prevent_default_effect, direct_effect_base_points) =
                 super::execution_effects_batches::run_direct_effect_spell_script_hooks_like_cpp(
-                    host, item_guid_generator, creature_spawn_catalogs, spell_id,
-                    direct_effect_index, caster_guid, target_guid, direct_effect_base_points,
-                    metadata.proc_chain_length_like_cpp, script_state,
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    spell_id,
+                    direct_effect_index,
+                    caster_guid,
+                    target_guid,
+                    direct_effect_base_points,
+                    metadata.proc_chain_length_like_cpp,
+                    script_state,
                 )
                 .await;
             if prevent_default_effect {

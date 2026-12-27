@@ -70,7 +70,10 @@ pub struct DestructibleBuildingTemplateDataLikeCpp {
 
 impl DestructibleBuildingTemplateDataLikeCpp {
     #[must_use]
-    pub const fn from_template_data(base_display_id: u32, data: &[u32; MAX_GAMEOBJECT_DATA]) -> Self {
+    pub const fn from_template_data(
+        base_display_id: u32,
+        data: &[u32; MAX_GAMEOBJECT_DATA],
+    ) -> Self {
         Self {
             base_display_id,
             credit_proxy_creature: data[GAMEOBJECT_DATA_DESTRUCTIBLE_CREDIT_PROXY_CREATURE],
@@ -140,7 +143,10 @@ pub struct DestructibleBuildingModifyOutcomeLikeCpp {
 impl GameObject {
     /// C++ `GameObject::Create` `GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING` branch
     /// (`GameObject.cpp:1063-1074`).
-    pub fn init_destructible_building_like_cpp(&mut self, template: &GameObjectTemplateLifecycleRecord) {
+    pub fn init_destructible_building_like_cpp(
+        &mut self,
+        template: &GameObjectTemplateLifecycleRecord,
+    ) {
         let tpl = DestructibleBuildingTemplateDataLikeCpp::from_template_data(
             template.display_id,
             &template.data,
@@ -164,11 +170,9 @@ impl GameObject {
         let max_hp = max_health.max(1);
         let threshold = damaged_threshold.min(max_hp);
         self.set_go_type(GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING as u8);
-        self.destructible_building_like_cpp = Some(GameObjectDestructibleBuildingStateLikeCpp::new(
-            max_hp,
-            threshold,
-            template,
-        ));
+        self.destructible_building_like_cpp = Some(
+            GameObjectDestructibleBuildingStateLikeCpp::new(max_hp, threshold, template),
+        );
         self.set_go_anim_progress_and_percent_health_like_cpp(u8::MAX);
         // C++ `GameObject.cpp:1070-1072`: `QuaternionData` defaults to `(0, 0, 0, 1)` and
         // `memcpy(&reinterpretId.x, &DestructibleModelRec, sizeof(float))`.
@@ -287,7 +291,8 @@ impl GameObject {
             };
         }
 
-        let updated_i64 = (i64::from(current_health) + i64::from(change)).clamp(0, i64::from(max_health));
+        let updated_i64 =
+            (i64::from(current_health) + i64::from(change)).clamp(0, i64::from(max_health));
         let next_health = updated_i64 as u32;
         if let Some(b) = self.destructible_building_like_cpp.as_mut() {
             b.health = next_health;
@@ -348,7 +353,14 @@ impl GameObject {
         wmo_displays: Option<DestructibleBuildingWmoDisplaysLikeCpp>,
     ) -> Option<u32> {
         self.ensure_destructible_state_initialized_like_cpp();
-        let (base_display_id, max_health, damaged_threshold, damaged_ev, destroyed_ev, rebuilding_ev) = {
+        let (
+            base_display_id,
+            max_health,
+            damaged_threshold,
+            damaged_ev,
+            destroyed_ev,
+            rebuilding_ev,
+        ) = {
             let b = self
                 .destructible_building_like_cpp
                 .as_ref()

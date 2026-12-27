@@ -17,9 +17,7 @@ use std::time::Instant;
 use wow_constants::unit::PowerType;
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
-use wow_entities::{
-    AuraApplicationLikeCpp, MapObjectRecord, Pet, PetType, ReactState,
-};
+use wow_entities::{AuraApplicationLikeCpp, MapObjectRecord, Pet, PetType, ReactState};
 use wow_packet::packets::update::UpdateObject;
 use wow_persistence::{
     CharacterPetPersistRowLikeCpp, ItemTemplateAddonCatalogRequestLikeCpp,
@@ -361,44 +359,46 @@ async fn handle_persist_and_init_pet_like_cpp<H: CreatureDamageHostLikeCpp>(
     level: u8,
 ) {
     let creature_family = resolve_pet_family_u16(host, entry);
-    let snapshot = host.core().with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
-        let creature = pet.creature();
-        let unit = creature.unit();
-        let power_type = if pet.pet_type() == PetType::Hunter {
-            PowerType::Focus
-        } else {
-            PowerType::Mana
-        };
-        let row = CharacterPetPersistRowLikeCpp {
-            pet_number,
-            entry,
-            owner_guid_low: player_guid.counter() as u64,
-            model_id: unit.data().display_id.max(0) as u32,
-            level: u16::from(level.max(1)),
-            exp: pet.pet_experience(),
-            react_state: creature.react_state() as u8,
-            slot,
-            name: unit.world().name().to_owned(),
-            renamed: 0,
-            cur_health: creature.current_health().min(u64::from(u32::MAX)) as u32,
-            cur_mana: unit.get_power(power_type).max(0) as u32,
-            abdata: String::new(),
-            save_time: unix_now().max(0) as u32,
-            created_by_spell,
-            pet_type,
-            specialization: pet.specialization(),
-        };
-        let spells: Vec<PetSpellPersistRowLikeCpp> = pet
-            .spells()
-            .iter()
-            .map(|(&spell_id, state)| PetSpellPersistRowLikeCpp {
-                spell_id,
-                active: state.active as u8,
-            })
-            .collect();
-        let msg = build_pet_spells_message_for_pet_like_cpp(pet, creature_family);
-        (row, spells, msg)
-    });
+    let snapshot = host
+        .core()
+        .with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
+            let creature = pet.creature();
+            let unit = creature.unit();
+            let power_type = if pet.pet_type() == PetType::Hunter {
+                PowerType::Focus
+            } else {
+                PowerType::Mana
+            };
+            let row = CharacterPetPersistRowLikeCpp {
+                pet_number,
+                entry,
+                owner_guid_low: player_guid.counter() as u64,
+                model_id: unit.data().display_id.max(0) as u32,
+                level: u16::from(level.max(1)),
+                exp: pet.pet_experience(),
+                react_state: creature.react_state() as u8,
+                slot,
+                name: unit.world().name().to_owned(),
+                renamed: 0,
+                cur_health: creature.current_health().min(u64::from(u32::MAX)) as u32,
+                cur_mana: unit.get_power(power_type).max(0) as u32,
+                abdata: String::new(),
+                save_time: unix_now().max(0) as u32,
+                created_by_spell,
+                pet_type,
+                specialization: pet.specialization(),
+            };
+            let spells: Vec<PetSpellPersistRowLikeCpp> = pet
+                .spells()
+                .iter()
+                .map(|(&spell_id, state)| PetSpellPersistRowLikeCpp {
+                    spell_id,
+                    active: state.active as u8,
+                })
+                .collect();
+            let msg = build_pet_spells_message_for_pet_like_cpp(pet, creature_family);
+            (row, spells, msg)
+        });
     let Some((row, spells, spells_msg)) = snapshot else {
         return;
     };
@@ -459,7 +459,8 @@ async fn handle_feed_pet_like_cpp<H: CreatureDamageHostLikeCpp>(
         .item_stats_store()
         .map_or(0, |s| s.food_type_like_cpp(food_entry));
     if food_type == 0
-        && let Some(port) = LootSessionHostLikeCpp::item_template_addon_catalog_persistence_port_like_cpp(host)
+        && let Some(port) =
+            LootSessionHostLikeCpp::item_template_addon_catalog_persistence_port_like_cpp(host)
         && let Ok(Some(db_food)) = port
             .load_item_template_addon_food_type_like_cpp(ItemTemplateAddonCatalogRequestLikeCpp {
                 item_entry: food_entry,
@@ -543,44 +544,46 @@ async fn handle_feed_pet_like_cpp<H: CreatureDamageHostLikeCpp>(
     }
 
     // 4. Trigger `Feed Pet Effect` aura (`1539`) onto the pet (`SpellEffects.cpp:3521-3524`).
-    let pet_update = host.core().with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
-        let unit = pet.creature_mut().unit_mut();
-        let max_hp = unit.data().max_health;
-        let heal = (max_hp.saturating_mul(benefit_pct.max(0) as u64)) / 100;
-        let next_hp = unit.data().health.saturating_add(heal).min(max_hp);
-        unit.set_health(next_hp);
-        let auras = &mut unit.subsystems_mut().auras;
-        let slot = auras
-            .runtime_applications_like_cpp()
-            .values()
-            .find(|a| a.spell_id == trigger_spell_id)
-            .map(|a| a.slot)
-            .unwrap_or_else(|| {
-                (0u8..64)
-                    .find(|s| !auras.runtime_applications_like_cpp().contains_key(s))
-                    .unwrap_or(0)
+    let pet_update = host
+        .core()
+        .with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
+            let unit = pet.creature_mut().unit_mut();
+            let max_hp = unit.data().max_health;
+            let heal = (max_hp.saturating_mul(benefit_pct.max(0) as u64)) / 100;
+            let next_hp = unit.data().health.saturating_add(heal).min(max_hp);
+            unit.set_health(next_hp);
+            let auras = &mut unit.subsystems_mut().auras;
+            let slot = auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|a| a.spell_id == trigger_spell_id)
+                .map(|a| a.slot)
+                .unwrap_or_else(|| {
+                    (0u8..64)
+                        .find(|s| !auras.runtime_applications_like_cpp().contains_key(s))
+                        .unwrap_or(0)
+                });
+            auras.insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
+                spell_id: trigger_spell_id,
+                difficulty_id: 0,
+                caster_guid: player_guid,
+                slot,
+                duration_total: 10_000,
+                duration_remaining: 10_000,
+                stack_count: 1,
+                aura_flags: 0x09,
+                effect_mask: 1,
+                aura_interrupt_flags: 0,
+                aura_interrupt_flags2: 0,
+                represented_effect: None,
+                represented_amount: benefit_pct,
+                represented_effect_amounts: Vec::new(),
+                represented_misc_value: None,
+                represented_multiplier: 1.0,
+                applied_at: Instant::now(),
             });
-        auras.insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
-            spell_id: trigger_spell_id,
-            difficulty_id: 0,
-            caster_guid: player_guid,
-            slot,
-            duration_total: 10_000,
-            duration_remaining: 10_000,
-            stack_count: 1,
-            aura_flags: 0x09,
-            effect_mask: 1,
-            aura_interrupt_flags: 0,
-            aura_interrupt_flags2: 0,
-            represented_effect: None,
-            represented_amount: benefit_pct,
-            represented_effect_amounts: Vec::new(),
-            represented_misc_value: None,
-            represented_multiplier: 1.0,
-            applied_at: Instant::now(),
+            unit.values_update()
         });
-        unit.values_update()
-    });
     if let Some(unit_update) = pet_update
         && let Some(pkt) = wow_world_core::entity_update_bridge::unit_values_update_to_update_object(
             pet_guid,
@@ -656,33 +659,35 @@ pub(crate) fn reward_active_pet_kill_xp_like_cpp<H: CreatureDamageHostLikeCpp>(
             .unwrap_or_else(|| u32::from(lvl.max(1)).saturating_mul(400))
     };
 
-    let result = host.core().with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
-        let outcome = pet.give_pet_xp_like_cpp(pet_xp, 80, owner_level, xp_for_level);
-        if !outcome.accepted {
-            return None;
-        }
-        let mut spells_msg = None;
-        if outcome.levels_gained > 0 {
-            let entry = pet.creature().entry();
-            let tpl = tpl_store.as_deref().and_then(|s| s.get(entry));
-            let family = tpl.map_or(0, |t| t.family.min(u32::from(u16::MAX)) as u16);
-            let new_level = pet.creature().level();
-            init_pet_stats_and_spells_for_level_like_cpp(
-                pet,
-                new_level,
-                &owner_snapshot,
-                tpl,
-                base_stats.as_deref(),
-                family_spells.as_deref(),
-                default_spells.as_deref(),
-                levelup_spells.as_deref(),
-                xp_for_level,
-                false,
-            );
-            spells_msg = Some(build_pet_spells_message_for_pet_like_cpp(pet, family));
-        }
-        Some((pet.creature().unit().values_update(), spells_msg))
-    });
+    let result = host
+        .core()
+        .with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
+            let outcome = pet.give_pet_xp_like_cpp(pet_xp, 80, owner_level, xp_for_level);
+            if !outcome.accepted {
+                return None;
+            }
+            let mut spells_msg = None;
+            if outcome.levels_gained > 0 {
+                let entry = pet.creature().entry();
+                let tpl = tpl_store.as_deref().and_then(|s| s.get(entry));
+                let family = tpl.map_or(0, |t| t.family.min(u32::from(u16::MAX)) as u16);
+                let new_level = pet.creature().level();
+                init_pet_stats_and_spells_for_level_like_cpp(
+                    pet,
+                    new_level,
+                    &owner_snapshot,
+                    tpl,
+                    base_stats.as_deref(),
+                    family_spells.as_deref(),
+                    default_spells.as_deref(),
+                    levelup_spells.as_deref(),
+                    xp_for_level,
+                    false,
+                );
+                spells_msg = Some(build_pet_spells_message_for_pet_like_cpp(pet, family));
+            }
+            Some((pet.creature().unit().values_update(), spells_msg))
+        });
 
     if let Some(Some((unit_update, spells_msg))) = result {
         let map_id = host.core().player_map_id_like_cpp();

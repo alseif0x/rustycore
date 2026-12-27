@@ -77,7 +77,7 @@ pub(super) fn marked_cells_in_grid_like_cpp(
     cells
 }
 
-pub(super) fn nearby_creature_guids_excluding(
+pub(crate) fn nearby_creature_guids_excluding(
     nearby: &NearbyCellGuids,
     excluded: ObjectGuid,
 ) -> Vec<ObjectGuid> {

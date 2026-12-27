@@ -19,7 +19,9 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use wow_constants::{ClientOpcodes, DeathState, PowerType, ServerOpcodes, unit::NPCFlags1, unit::NPCFlags2};
+use wow_constants::{
+    ClientOpcodes, DeathState, PowerType, ServerOpcodes, unit::NPCFlags1, unit::NPCFlags2,
+};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::area::{AreaTableEntry, AreaTableStore};
@@ -44,12 +46,12 @@ use wow_world_creature::deliver_creature_text_packets_like_cpp;
 use wow_world_instances::{
     BG_AB_CAPTURE_TIME_MS_LIKE_CPP, BG_AB_WS_OCCUPIED_BASES_ALLY_LIKE_CPP,
     BG_AB_WS_RESOURCES_ALLY_LIKE_CPP, BG_AFK_IDLE_DURATION_MS_LIKE_CPP,
-    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
-    BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
-    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP,
-    BG_RESURRECTION_INTERVAL_MS_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP,
-    BG_WS_WS_FLAG_CAPTURES_ALLIANCE_LIKE_CPP, BG_WS_WS_FLAG_STATE_HORDE_LIKE_CPP, BgTeamLikeCpp,
-    HpTowerLikeCpp, OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP, OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP,
+    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP, BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+    BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+    BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_RESURRECTION_INTERVAL_MS_LIKE_CPP,
+    BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, BG_WS_WS_FLAG_CAPTURES_ALLIANCE_LIKE_CPP,
+    BG_WS_WS_FLAG_STATE_HORDE_LIKE_CPP, BgTeamLikeCpp, HpTowerLikeCpp,
+    OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP, OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP,
     SPELL_BG_IDLE_LIKE_CPP, SPELL_BG_INACTIVE_LIKE_CPP, SPELL_SPIRIT_HEAL_LIKE_CPP,
     SPELL_SPIRIT_HEAL_MANA_LIKE_CPP, SPELL_SPIRIT_HEAL_PLAYER_AURA_LIKE_CPP,
     SPELL_WAITING_FOR_RESURRECT_LIKE_CPP, bg_match_clear_instance_like_cpp,
@@ -156,7 +158,10 @@ fn spawn_session_on_map(
         let mut player = Box::new(Player::new(Some(u64::from(account_id)), false));
         player.unit_mut().world_mut().object_mut().create(guid);
         player.unit_mut().world_mut().set_name(name);
-        player.unit_mut().world_mut().set_zone_and_area(zone_id, zone_id);
+        player
+            .unit_mut()
+            .world_mut()
+            .set_zone_and_area(zone_id, zone_id);
         player.set_zone_id_like_cpp(zone_id);
         player.set_area_id_like_cpp(zone_id);
         player.unit_mut().set_race(race);
@@ -280,8 +285,16 @@ fn spawn_spirit_healer_on_map(
     let map = mgr.find_map_mut(map_id, instance_id).unwrap();
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry_id);
-    creature.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry_id);
+    creature
+        .unit_mut()
+        .world_mut()
+        .set_map(map_id, instance_id)
+        .unwrap();
     creature.unit_mut().world_mut().relocate(pos);
     creature.unit_mut().world_mut().set_combat_reach(1.0);
     creature.unit_mut().set_level(80);
@@ -297,11 +310,7 @@ fn spawn_spirit_healer_on_map(
     guid
 }
 
-fn run_world_tick(
-    diff_ms: u32,
-    manager: &SharedCanonicalMapManager,
-    registry: &PlayerRegistry,
-) {
+fn run_world_tick(diff_ms: u32, manager: &SharedCanonicalMapManager, registry: &PlayerRegistry) {
     let hook = boss_encounter_post_lifecycle_hook_like_cpp(
         BossEncounterPostLifecycleConfigLikeCpp::default(),
     );
@@ -371,7 +380,11 @@ async fn wsg_and_ab_live_go_use_objectives_world_states_and_death_drop_match_cpp
         3277,
     )
     .expect("WSG InitWorldStates");
-    assert!(init_ws.world_states.contains(&(BG_WS_WS_FLAG_STATE_HORDE_LIKE_CPP as i32, 1)));
+    assert!(
+        init_ws
+            .world_states
+            .contains(&(BG_WS_WS_FLAG_STATE_HORDE_LIKE_CPP as i32, 1))
+    );
     assert!(init_ws.world_states.contains(&(1601, 3)));
 
     let pos = Position::new(1000.0, 1450.0, 345.0, 0.0);
@@ -514,13 +527,20 @@ async fn wsg_and_ab_live_go_use_objectives_world_states_and_death_drop_match_cpp
     );
     send_game_obj_use(&mut ab_ally, &catalogs, stables_go).await;
     let assault_ws = decode_world_state_updates(&drain_packets(&ab_rx));
-    assert!(assault_ws.contains(&(1769, 1)), "Stables Alliance-contested WS");
+    assert!(
+        assault_ws.contains(&(1769, 1)),
+        "Stables Alliance-contested WS"
+    );
 
     // Advance 62_000 ms through the real world-tick hook -> Stables occupied + resource tick WS!
     run_world_tick(BG_AB_CAPTURE_TIME_MS_LIKE_CPP + 2_000, &manager, &registry);
     let tick_ws = decode_world_state_updates(&drain_packets(&ab_rx));
     assert!(tick_ws.contains(&(BG_AB_WS_OCCUPIED_BASES_ALLY_LIKE_CPP, 1)));
-    assert!(tick_ws.iter().any(|&(id, val)| id == BG_AB_WS_RESOURCES_ALLY_LIKE_CPP && val > 0));
+    assert!(
+        tick_ws
+            .iter()
+            .any(|&(id, val)| id == BG_AB_WS_RESOURCES_ALLY_LIKE_CPP && val > 0)
+    );
 
     bg_match_clear_instance_like_cpp(BG_MAP_WARSONG_GULCH_LIKE_CPP, wsg_inst);
     bg_match_clear_instance_like_cpp(BG_MAP_ARATHI_BASIN_LIKE_CPP, ab_inst);
@@ -707,12 +727,34 @@ async fn report_pvp_afk_applies_idle_43680_promotes_inactive_43681_and_clears_on
         );
     }
 
-    let (mut r1, r1_rx, _) = spawn_session_on_map(&manager, &registry, 301, r1_g, "Rep1", 1, 489, inst_id, 3277, pos, true);
-    let (mut r2, r2_rx, _) = spawn_session_on_map(&manager, &registry, 302, r2_g, "Rep2", 1, 489, inst_id, 3277, pos, true);
-    let (mut r3, r3_rx, _) = spawn_session_on_map(&manager, &registry, 303, r3_g, "Rep3", 1, 489, inst_id, 3277, pos, true);
-    let (mut r4, r4_rx, _) = spawn_session_on_map(&manager, &registry, 304, r4_g, "Rep4", 1, 489, inst_id, 3277, pos, true);
-    let (_off, off_rx, _) = spawn_session_on_map(&manager, &registry, 305, off_g, "AfkDude", 1, 489, inst_id, 3277, pos, true);
-    let (off2, _off2_rx, _) = spawn_session_on_map(&manager, &registry, 306, off2_g, "ActiveDude", 1, 489, inst_id, 3277, pos, true);
+    let (mut r1, r1_rx, _) = spawn_session_on_map(
+        &manager, &registry, 301, r1_g, "Rep1", 1, 489, inst_id, 3277, pos, true,
+    );
+    let (mut r2, r2_rx, _) = spawn_session_on_map(
+        &manager, &registry, 302, r2_g, "Rep2", 1, 489, inst_id, 3277, pos, true,
+    );
+    let (mut r3, r3_rx, _) = spawn_session_on_map(
+        &manager, &registry, 303, r3_g, "Rep3", 1, 489, inst_id, 3277, pos, true,
+    );
+    let (mut r4, r4_rx, _) = spawn_session_on_map(
+        &manager, &registry, 304, r4_g, "Rep4", 1, 489, inst_id, 3277, pos, true,
+    );
+    let (_off, off_rx, _) = spawn_session_on_map(
+        &manager, &registry, 305, off_g, "AfkDude", 1, 489, inst_id, 3277, pos, true,
+    );
+    let (off2, _off2_rx, _) = spawn_session_on_map(
+        &manager,
+        &registry,
+        306,
+        off2_g,
+        "ActiveDude",
+        1,
+        489,
+        inst_id,
+        3277,
+        pos,
+        true,
+    );
 
     let send_afk = |offender: ObjectGuid| {
         let mut p = WorldPacket::new_empty();
@@ -724,9 +766,21 @@ async fn report_pvp_afk_applies_idle_43680_promotes_inactive_43681_and_clears_on
     // 3 distinct teammates report off_g -> 3rd triggers Idle (43680).
     (afk_h.handler)(&mut r1, &catalogs, send_afk(off_g)).await;
     (afk_h.handler)(&mut r2, &catalogs, send_afk(off_g)).await;
-    assert!(!has_aura(&manager, 489, inst_id, off_g, SPELL_BG_IDLE_LIKE_CPP));
+    assert!(!has_aura(
+        &manager,
+        489,
+        inst_id,
+        off_g,
+        SPELL_BG_IDLE_LIKE_CPP
+    ));
     (afk_h.handler)(&mut r3, &catalogs, send_afk(off_g)).await;
-    assert!(has_aura(&manager, 489, inst_id, off_g, SPELL_BG_IDLE_LIKE_CPP));
+    assert!(has_aura(
+        &manager,
+        489,
+        inst_id,
+        off_g,
+        SPELL_BG_IDLE_LIKE_CPP
+    ));
 
     // Check 3rd report returned Success with marks reset to 0 (`Player.cpp:22983`).
     let pkts3 = drain_packets(&r3_rx);
@@ -736,9 +790,16 @@ async fn report_pvp_afk_applies_idle_43680_promotes_inactive_43681_and_clears_on
         .unwrap();
     let mut wb3 = WorldPacket::from_bytes(b3);
     assert_eq!(wb3.read_packed_guid().unwrap(), off_g);
-    assert_eq!(wb3.read_uint8().unwrap(), ReportPvpPlayerAfkResultCode::Success as u8);
+    assert_eq!(
+        wb3.read_uint8().unwrap(),
+        ReportPvpPlayerAfkResultCode::Success as u8
+    );
     assert_eq!(wb3.read_uint8().unwrap(), 0);
-    let _ = (drain_packets(&r1_rx), drain_packets(&r2_rx), drain_packets(&off_rx));
+    let _ = (
+        drain_packets(&r1_rx),
+        drain_packets(&r2_rx),
+        drain_packets(&off_rx),
+    );
 
     // 4th report while offender already carries Idle (43680) -> GenericFailure.
     (afk_h.handler)(&mut r4, &catalogs, send_afk(off_g)).await;
@@ -758,18 +819,48 @@ async fn report_pvp_afk_applies_idle_43680_promotes_inactive_43681_and_clears_on
     (afk_h.handler)(&mut r1, &catalogs, send_afk(off2_g)).await;
     (afk_h.handler)(&mut r2, &catalogs, send_afk(off2_g)).await;
     (afk_h.handler)(&mut r3, &catalogs, send_afk(off2_g)).await;
-    assert!(has_aura(&manager, 489, inst_id, off2_g, SPELL_BG_IDLE_LIKE_CPP));
+    assert!(has_aura(
+        &manager,
+        489,
+        inst_id,
+        off2_g,
+        SPELL_BG_IDLE_LIKE_CPP
+    ));
     assert!(clear_bg_afk_idle_from_core_like_cpp(
         SessionHubHostLikeCpp::core(&off2),
         off2_g
     ));
-    assert!(!has_aura(&manager, 489, inst_id, off2_g, SPELL_BG_IDLE_LIKE_CPP));
+    assert!(!has_aura(
+        &manager,
+        489,
+        inst_id,
+        off2_g,
+        SPELL_BG_IDLE_LIKE_CPP
+    ));
 
     // Advance 60s -> off_g promotes from Idle (43680) to Inactive (43681); off2_g stays clean!
     run_world_tick(BG_AFK_IDLE_DURATION_MS_LIKE_CPP, &manager, &registry);
-    assert!(!has_aura(&manager, 489, inst_id, off_g, SPELL_BG_IDLE_LIKE_CPP));
-    assert!(has_aura(&manager, 489, inst_id, off_g, SPELL_BG_INACTIVE_LIKE_CPP));
-    assert!(!has_aura(&manager, 489, inst_id, off2_g, SPELL_BG_INACTIVE_LIKE_CPP));
+    assert!(!has_aura(
+        &manager,
+        489,
+        inst_id,
+        off_g,
+        SPELL_BG_IDLE_LIKE_CPP
+    ));
+    assert!(has_aura(
+        &manager,
+        489,
+        inst_id,
+        off_g,
+        SPELL_BG_INACTIVE_LIKE_CPP
+    ));
+    assert!(!has_aura(
+        &manager,
+        489,
+        inst_id,
+        off2_g,
+        SPELL_BG_INACTIVE_LIKE_CPP
+    ));
 
     reset_bg_afk_reports_for_tests_like_cpp();
     bg_match_clear_instance_like_cpp(BG_MAP_WARSONG_GULCH_LIKE_CPP, inst_id);
@@ -784,46 +875,112 @@ async fn outdoor_pvp_zone_buffs_sync_on_zone_enter_leave_and_controller_flip() {
     let registry = Arc::new(PlayerRegistry::new());
     registry.bind_canonical_map_manager(Arc::clone(&manager));
     let area_store = Arc::new(AreaTableStore::from_entries([
-        AreaTableEntry { id: 3483, continent_id: 530, parent_area_id: 0, area_bit: 0, exploration_level: 60, mount_flags: 0, flags: 0 },
-        AreaTableEntry { id: 12, continent_id: 0, parent_area_id: 0, area_bit: 1, exploration_level: 1, mount_flags: 0, flags: 0 },
+        AreaTableEntry {
+            id: 3483,
+            continent_id: 530,
+            parent_area_id: 0,
+            area_bit: 0,
+            exploration_level: 60,
+            mount_flags: 0,
+            flags: 0,
+        },
+        AreaTableEntry {
+            id: 12,
+            continent_id: 0,
+            parent_area_id: 0,
+            area_bit: 1,
+            exploration_level: 1,
+            mount_flags: 0,
+            flags: 0,
+        },
     ]));
 
     let ally_g = ObjectGuid::create_player(1, 203_401);
     let horde_g = ObjectGuid::create_player(1, 203_402);
     let pos = Position::new(-250.0, 2200.0, 45.0, 0.0);
-    let (mut ally, ally_rx, _) = spawn_session_on_map(&manager, &registry, 401, ally_g, "HpAlly", 1, 530, 0, 12, pos, true);
-    let (mut horde, horde_rx, _) = spawn_session_on_map(&manager, &registry, 402, horde_g, "HpHorde", 2, 530, 0, 12, pos, true);
+    let (mut ally, ally_rx, _) = spawn_session_on_map(
+        &manager, &registry, 401, ally_g, "HpAlly", 1, 530, 0, 12, pos, true,
+    );
+    let (mut horde, horde_rx, _) = spawn_session_on_map(
+        &manager, &registry, 402, horde_g, "HpHorde", 2, 530, 0, 12, pos, true,
+    );
     ally.set_area_table_store(Arc::clone(&area_store));
     horde.set_area_table_store(Arc::clone(&area_store));
 
     // Alliance captures all 3 Hellfire Peninsula towers -> controller = Alliance (32071).
     with_global_outdoor_pvp_mut_like_cpp(|rt| {
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::BrokenHill, Some(BgTeamLikeCpp::Alliance));
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::Overlook, Some(BgTeamLikeCpp::Alliance));
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::Stadium, Some(BgTeamLikeCpp::Alliance));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::BrokenHill, Some(BgTeamLikeCpp::Alliance));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::Overlook, Some(BgTeamLikeCpp::Alliance));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::Stadium, Some(BgTeamLikeCpp::Alliance));
     });
 
     // Alliance enters zone 3483 -> gains 32071 + AuraUpdate; Horde entering 3483 does not.
     update_zone_represented_like_cpp(&mut ally, 3483, 3483);
     update_zone_represented_like_cpp(&mut horde, 3483, 3483);
-    assert!(has_aura(&manager, 530, 0, ally_g, OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32));
-    assert!(!has_aura(&manager, 530, 0, horde_g, OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32));
-    assert!(drain_packets(&ally_rx).iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
+    assert!(has_aura(
+        &manager,
+        530,
+        0,
+        ally_g,
+        OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32
+    ));
+    assert!(!has_aura(
+        &manager,
+        530,
+        0,
+        horde_g,
+        OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32
+    ));
+    assert!(
+        drain_packets(&ally_rx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+    );
     let _ = drain_packets(&horde_rx);
 
     // Flip Hellfire control to Horde -> world tick removes 32071 from Ally & grants 32049 to Horde!
     with_global_outdoor_pvp_mut_like_cpp(|rt| {
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::BrokenHill, Some(BgTeamLikeCpp::Horde));
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::Overlook, Some(BgTeamLikeCpp::Horde));
-        rt.classic_tbc.hellfire.set_tower_owner_like_cpp(HpTowerLikeCpp::Stadium, Some(BgTeamLikeCpp::Horde));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::BrokenHill, Some(BgTeamLikeCpp::Horde));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::Overlook, Some(BgTeamLikeCpp::Horde));
+        rt.classic_tbc
+            .hellfire
+            .set_tower_owner_like_cpp(HpTowerLikeCpp::Stadium, Some(BgTeamLikeCpp::Horde));
     });
     run_world_tick(1_000, &manager, &registry);
-    assert!(!has_aura(&manager, 530, 0, ally_g, OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32));
-    assert!(has_aura(&manager, 530, 0, horde_g, OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP as i32));
+    assert!(!has_aura(
+        &manager,
+        530,
+        0,
+        ally_g,
+        OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP as i32
+    ));
+    assert!(has_aura(
+        &manager,
+        530,
+        0,
+        horde_g,
+        OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP as i32
+    ));
 
     // Horde leaves zone 3483 -> 32049 stripped immediately.
     update_zone_represented_like_cpp(&mut horde, 12, 12);
-    assert!(!has_aura(&manager, 530, 0, horde_g, OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP as i32));
+    assert!(!has_aura(
+        &manager,
+        530,
+        0,
+        horde_g,
+        OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP as i32
+    ));
 
     // Keep additional BG map IDs verified for non-empty InitWorldStates across all 6 WotLK BGs.
     for (map_id, inst) in [

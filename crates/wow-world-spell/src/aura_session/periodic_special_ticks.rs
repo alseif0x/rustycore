@@ -240,8 +240,12 @@ pub(super) async fn execute_periodic_health_funnel_tick_like_cpp<H: SpellExecuti
     host.core()
         .send_player_health_update_like_cpp(tick.caster_guid, caster_after_hp);
 
-    let gain_mult =
-        calc_periodic_value_multiplier_like_cpp(host, tick.spell_id, tick.caster_guid, tick.amplitude);
+    let gain_mult = calc_periodic_value_multiplier_like_cpp(
+        host,
+        tick.spell_id,
+        tick.caster_guid,
+        tick.amplitude,
+    );
     let heal = ((donated_hp as f32) * gain_mult).max(0.0) as u64;
     if heal == 0 {
         return;
@@ -253,7 +257,9 @@ pub(super) async fn execute_periodic_health_funnel_tick_like_cpp<H: SpellExecuti
                     return None;
                 }
                 let prev = player.unit().data().health;
-                let next = prev.saturating_add(heal).min(player.unit().data().max_health);
+                let next = prev
+                    .saturating_add(heal)
+                    .min(player.unit().data().max_health);
                 let eff = next.saturating_sub(prev);
                 player.unit_mut().set_health(next);
                 Some((next, heal.saturating_sub(eff)))
@@ -266,7 +272,9 @@ pub(super) async fn execute_periodic_health_funnel_tick_like_cpp<H: SpellExecuti
                     return None;
                 }
                 let prev = creature.unit().data().health;
-                let next = prev.saturating_add(heal).min(creature.unit().data().max_health);
+                let next = prev
+                    .saturating_add(heal)
+                    .min(creature.unit().data().max_health);
                 let eff = next.saturating_sub(prev);
                 creature.unit_mut().set_health(next);
                 Some((next, heal.saturating_sub(eff)))
@@ -378,8 +386,12 @@ pub(super) async fn execute_periodic_mana_leech_tick_like_cpp<H: SpellExecutionH
         return;
     };
 
-    let gain_mult =
-        calc_periodic_value_multiplier_like_cpp(host, tick.spell_id, tick.caster_guid, tick.amplitude);
+    let gain_mult = calc_periodic_value_multiplier_like_cpp(
+        host,
+        tick.spell_id,
+        tick.caster_guid,
+        tick.amplitude,
+    );
     let gain_amount = ((drained_amount as f32) * gain_mult).max(0.0) as i32;
     let gained_amount = if gain_amount > 0 {
         if caster_is_player {

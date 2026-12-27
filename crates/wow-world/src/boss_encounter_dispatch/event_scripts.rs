@@ -18,7 +18,9 @@ use wow_data::{EventScriptStepLikeCpp, ScriptCommandLikeCpp};
 use wow_entities::GoState;
 use wow_packet::ServerPacket;
 use wow_packet::packets::chat::{ChatMsg, ChatPkt, EmoteMessage};
-use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate, PlaySound, SetAiAnimKit, TriggerMovie};
+use wow_packet::packets::misc::{
+    AuraInfoLikeCpp, AuraUpdate, PlaySound, SetAiAnimKit, TriggerMovie,
+};
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
@@ -101,8 +103,13 @@ pub(super) fn dispatch_triggered_game_events_extras_like_cpp<'a>(
     now_secs: u64,
 ) -> Vec<(ObjectGuid, AchievementCriteriaUpdateOutcomeLikeCpp)> {
     let mut scenario_awarded = Vec::new();
-    let mut immediate_steps: Vec<(u16, u32, Option<ObjectGuid>, Option<ObjectGuid>, EventScriptStepLikeCpp)> =
-        Vec::new();
+    let mut immediate_steps: Vec<(
+        u16,
+        u32,
+        Option<ObjectGuid>,
+        Option<ObjectGuid>,
+        EventScriptStepLikeCpp,
+    )> = Vec::new();
     let mut delayed_steps: Vec<ScheduledEventScriptStepLikeCpp> = Vec::new();
 
     for ev in events {
@@ -230,7 +237,13 @@ pub(super) fn tick_scheduled_event_scripts_like_cpp<'a>(
     if diff_ms == 0 {
         return;
     }
-    let due: Vec<(u16, u32, Option<ObjectGuid>, Option<ObjectGuid>, EventScriptStepLikeCpp)> = {
+    let due: Vec<(
+        u16,
+        u32,
+        Option<ObjectGuid>,
+        Option<ObjectGuid>,
+        EventScriptStepLikeCpp,
+    )> = {
         let Ok(mut guard) = EVENT_SCRIPT_SCHEDULE_LIKE_CPP.lock() else {
             return;
         };
@@ -286,8 +299,13 @@ pub(super) fn dispatch_executed_spell_scripts_like_cpp<'a>(
     if store.is_empty() || executed_casts.is_empty() {
         return;
     }
-    let mut immediate_steps: Vec<(u16, u32, Option<ObjectGuid>, Option<ObjectGuid>, EventScriptStepLikeCpp)> =
-        Vec::new();
+    let mut immediate_steps: Vec<(
+        u16,
+        u32,
+        Option<ObjectGuid>,
+        Option<ObjectGuid>,
+        EventScriptStepLikeCpp,
+    )> = Vec::new();
     let mut delayed_steps: Vec<ScheduledEventScriptStepLikeCpp> = Vec::new();
 
     for cast in executed_casts.iter() {
@@ -395,7 +413,13 @@ fn remove_aura_by_spell_from_unit_like_cpp(
 fn execute_event_script_steps_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
-    steps: &[(u16, u32, Option<ObjectGuid>, Option<ObjectGuid>, EventScriptStepLikeCpp)],
+    steps: &[(
+        u16,
+        u32,
+        Option<ObjectGuid>,
+        Option<ObjectGuid>,
+        EventScriptStepLikeCpp,
+    )],
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     executed_casts: &mut Vec<SmartScriptExecutedCastLikeCpp>,
     dirty_maps: &mut Vec<(u16, u32)>,
@@ -430,9 +454,7 @@ fn execute_event_script_steps_like_cpp(
                         })
                         .unwrap_or_default();
                     if !text.is_empty() {
-                        let sender_guid = source_guid
-                            .or(target_guid)
-                            .unwrap_or(ObjectGuid::EMPTY);
+                        let sender_guid = source_guid.or(target_guid).unwrap_or(ObjectGuid::EMPTY);
                         let bytes = ChatPkt {
                             msg_type: script_chat_type_to_chat_msg_like_cpp(step.datalong),
                             language: 0,
@@ -459,11 +481,9 @@ fn execute_event_script_steps_like_cpp(
                         .or_else(|| target_guid.filter(ObjectGuid::is_creature));
                     if let Some(cg) = creature_guid {
                         if step.datalong2 == 0 {
-                            let _ = map_entry
-                                .map_mut()
-                                .with_creature_mut_like_cpp(cg, |c| {
-                                    c.unit_mut().set_emote_state_like_cpp(step.datalong);
-                                });
+                            let _ = map_entry.map_mut().with_creature_mut_like_cpp(cg, |c| {
+                                c.unit_mut().set_emote_state_like_cpp(step.datalong);
+                            });
                         } else if step.datalong != 0 {
                             let bytes = EmoteMessage {
                                 guid: cg,
@@ -531,9 +551,7 @@ fn execute_event_script_steps_like_cpp(
                 }
                 ScriptCommandLikeCpp::TempSummonCreature => {
                     if step.datalong != 0 {
-                        let summoner = source_guid
-                            .or(target_guid)
-                            .unwrap_or(ObjectGuid::EMPTY);
+                        let summoner = source_guid.or(target_guid).unwrap_or(ObjectGuid::EMPTY);
                         let pos = (step.x != 0.0 || step.y != 0.0 || step.z != 0.0)
                             .then_some(Position::new(step.x, step.y, step.z, step.o));
                         if summon_temporary_creature_with_type_like_cpp(
@@ -801,7 +819,9 @@ fn execute_event_script_steps_like_cpp(
                 ScriptCommandLikeCpp::Equip => {
                     if let Some(cg) = source_guid.filter(ObjectGuid::is_creature) {
                         let _ = map_entry.map_mut().with_creature_mut_like_cpp(cg, |c| {
-                            c.set_equipment_id_like_cpp(step.datalong.min(u32::from(u8::MAX)) as u8);
+                            c.set_equipment_id_like_cpp(
+                                    step.datalong.min(u32::from(u8::MAX)) as u8
+                                );
                         });
                     }
                 }

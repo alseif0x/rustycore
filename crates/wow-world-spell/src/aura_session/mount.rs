@@ -407,19 +407,20 @@ pub fn process_delayed_bg_restore_operations_like_cpp<H: AuraHostLikeCpp>(
                     .cloned()
             })
     {
-        mount_restored =
-            apply_represented_mounted_aura_like_cpp(host, mount_spell as i32, player_guid, &mount_effect)
-                .is_ok();
+        mount_restored = apply_represented_mounted_aura_like_cpp(
+            host,
+            mount_spell as i32,
+            player_guid,
+            &mount_effect,
+        )
+        .is_ok();
     }
 
     let mut taxi_restored = false;
     if taxi_path[0] != 0 && taxi_path[1] != 0 {
         let mut hub = host.hub_mut();
-        taxi_restored = wow_world_entities::continue_taxi_flight_like_cpp(
-            &mut hub,
-            taxi_path[0],
-            taxi_path[1],
-        );
+        taxi_restored =
+            wow_world_entities::continue_taxi_flight_like_cpp(&mut hub, taxi_path[0], taxi_path[1]);
     }
 
     (mount_restored, taxi_restored)

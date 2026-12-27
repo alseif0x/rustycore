@@ -44,9 +44,7 @@ use wow_world_core::session::directory::{
 };
 use wow_world_core::session::mailbox::DurableCreatureRuntimeCommandsLikeCpp;
 use wow_world_core::session::state::SessionFixtures;
-use wow_world_core::session::{
-    HubMut, SessionCatalogs, SessionCore, SessionWorldConfig,
-};
+use wow_world_core::session::{HubMut, SessionCatalogs, SessionCore, SessionWorldConfig};
 use wow_world_instances::InstanceState;
 use wow_world_inventory::InventoryState;
 use wow_world_lifecycle::SessionLifecycleState;
@@ -317,8 +315,7 @@ impl MailWorldFixture {
         go.world_mut().object_mut().set_entry(144111);
         go.set_go_type(GAMEOBJECT_TYPE_MAILBOX as u8);
         go.world_mut().set_map(0, 0).unwrap();
-        go.world_mut()
-            .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
+        go.world_mut().relocate(Position::new(10.0, 10.0, 0.0, 0.0));
         go.world_mut().object_mut().add_to_world();
 
         {
@@ -493,18 +490,29 @@ fn encode_send_mail(
 fn mail_opcodes_registered_in_dispatch_table_like_cpp() {
     let table = wow_world::session::registry::build_dispatch_table();
     let expected = [
-        (ClientOpcodes::QueryNextMailTime, "handle_query_next_mail_time"),
+        (
+            ClientOpcodes::QueryNextMailTime,
+            "handle_query_next_mail_time",
+        ),
         (ClientOpcodes::SendMail, "handle_send_mail"),
         (ClientOpcodes::MailGetList, "handle_get_mail_list"),
         (ClientOpcodes::MailMarkAsRead, "handle_mail_mark_as_read"),
         (ClientOpcodes::MailDelete, "handle_mail_delete"),
-        (ClientOpcodes::MailReturnToSender, "handle_mail_return_to_sender"),
+        (
+            ClientOpcodes::MailReturnToSender,
+            "handle_mail_return_to_sender",
+        ),
         (ClientOpcodes::MailTakeItem, "handle_mail_take_item"),
         (ClientOpcodes::MailTakeMoney, "handle_mail_take_money"),
-        (ClientOpcodes::MailCreateTextItem, "handle_mail_create_text_item"),
+        (
+            ClientOpcodes::MailCreateTextItem,
+            "handle_mail_create_text_item",
+        ),
     ];
     for (opcode, name) in expected {
-        let entry = table.get(opcode).unwrap_or_else(|| panic!("missing {opcode:?}"));
+        let entry = table
+            .get(opcode)
+            .unwrap_or_else(|| panic!("missing {opcode:?}"));
         assert_eq!(entry.handler_name, name);
         assert_eq!(entry.status, SessionStatus::LoggedIn);
         assert_eq!(entry.processing, PacketProcessing::ThreadUnsafe);
@@ -520,22 +528,48 @@ async fn send_mail_online_with_item_and_money_commits_and_delivers_like_cpp() {
     let item_guid = ObjectGuid::create_item(1, 7001);
     let item = make_item(item_guid, 2589, alice.guid, 5, false);
     world.with_player_mut(alice.guid, |p| {
-        assert!(p.trade_store_item_like_cpp(item, 7001, None, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START));
+        assert!(p.trade_store_item_like_cpp(
+            item,
+            7001,
+            None,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START
+        ));
     });
 
-    let pkt = encode_send_mail(world.mailbox_guid, "bob", "Linen", "Enjoy!", 500, 0, &[item_guid]);
+    let pkt = encode_send_mail(
+        world.mailbox_guid,
+        "bob",
+        "Linen",
+        "Enjoy!",
+        500,
+        0,
+        &[item_guid],
+    );
     alice.cx().handle_send_mail(pkt).await;
 
     let cmd = alice.find_mail_command_result().expect("MAIL_SEND result");
     assert_eq!(cmd.1, mail_response_type::MAIL_SEND);
     assert_eq!(cmd.2, mail_response_result::MAIL_OK);
-    assert_eq!(world.with_player(alice.guid, Player::money), 5_000 - 500 - MAIL_POSTAGE_COST_COPPER_LIKE_CPP);
-    assert!(world.with_player(alice.guid, |p| p.inventory_runtime_like_cpp().item_objects().get(&item_guid).is_none()));
+    assert_eq!(
+        world.with_player(alice.guid, Player::money),
+        5_000 - 500 - MAIL_POSTAGE_COST_COPPER_LIKE_CPP
+    );
+    assert!(world.with_player(alice.guid, |p| {
+        p.inventory_runtime_like_cpp()
+            .item_objects()
+            .get(&item_guid)
+            .is_none()
+    }));
     assert_eq!(world.port.sends.lock().unwrap().len(), 1);
 
     // Bob received SMSG_NOTIFY_RECEIVED_MAIL and has the mail + attached item on his canonical Player.
     let bob_pkts = bob.drain_packets();
-    assert!(bob_pkts.iter().any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail)));
+    assert!(
+        bob_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail))
+    );
     world.with_player(bob.guid, |p| {
         assert_eq!(p.mails_like_cpp().len(), 1);
         let m = &p.mails_like_cpp()[0];
@@ -579,13 +613,25 @@ async fn send_mail_rollback_does_not_mutate_sender_like_cpp() {
     });
 
     world.port.fail_commits.store(true, Ordering::SeqCst);
-    let pkt = encode_send_mail(world.mailbox_guid, "Bob", "Fail", "Body", 500, 0, &[item_guid]);
+    let pkt = encode_send_mail(
+        world.mailbox_guid,
+        "Bob",
+        "Fail",
+        "Body",
+        500,
+        0,
+        &[item_guid],
+    );
     alice.cx().handle_send_mail(pkt).await;
 
     let cmd = alice.find_mail_command_result().expect("MAIL_SEND error");
     assert_eq!(cmd.2, mail_response_result::MAIL_ERR_INTERNAL_ERROR);
     assert_eq!(world.with_player(alice.guid, Player::money), 5_000);
-    assert!(world.with_player(alice.guid, |p| p.inventory_runtime_like_cpp().item_objects().contains_key(&item_guid)));
+    assert!(world.with_player(alice.guid, |p| {
+        p.inventory_runtime_like_cpp()
+            .item_objects()
+            .contains_key(&item_guid)
+    }));
     assert!(world.with_player(bob.guid, |p| p.mails_like_cpp().is_empty()));
 }
 
@@ -599,7 +645,15 @@ async fn send_mail_validation_rejects_self_faction_cap_money_and_soulbound_like_
     // Self-send -> MAIL_ERR_CANNOT_SEND_TO_SELF
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Alice", "Self", "", 0, 0, &[]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Alice",
+            "Self",
+            "",
+            0,
+            0,
+            &[],
+        ))
         .await;
     assert_eq!(
         alice.find_mail_command_result().unwrap().2,
@@ -609,7 +663,15 @@ async fn send_mail_validation_rejects_self_faction_cap_money_and_soulbound_like_
     // Cross-faction -> MAIL_ERR_NOT_YOUR_TEAM
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Thrall", "Hi", "", 0, 0, &[]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Thrall",
+            "Hi",
+            "",
+            0,
+            0,
+            &[],
+        ))
         .await;
     assert_eq!(
         alice.find_mail_command_result().unwrap().2,
@@ -627,7 +689,15 @@ async fn send_mail_validation_rejects_self_faction_cap_money_and_soulbound_like_
     });
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Fullbob", "Hi", "", 0, 0, &[]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Fullbob",
+            "Hi",
+            "",
+            0,
+            0,
+            &[],
+        ))
         .await;
     assert_eq!(
         alice.find_mail_command_result().unwrap().2,
@@ -638,7 +708,15 @@ async fn send_mail_validation_rejects_self_faction_cap_money_and_soulbound_like_
     let _ally = world.spawn_player(304, 30, "Jaina", 1, 100);
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Jaina", "Gold", "", 200, 0, &[]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Jaina",
+            "Gold",
+            "",
+            200,
+            0,
+            &[],
+        ))
         .await;
     assert_eq!(
         alice.find_mail_command_result().unwrap().2,
@@ -658,7 +736,15 @@ async fn send_mail_validation_rejects_self_faction_cap_money_and_soulbound_like_
     });
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Jaina", "Bound", "", 0, 0, &[bound_guid]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Jaina",
+            "Bound",
+            "",
+            0,
+            0,
+            &[bound_guid],
+        ))
         .await;
     let cmd = alice.find_mail_command_result().unwrap();
     assert_eq!(cmd.2, mail_response_result::MAIL_ERR_EQUIP_ERROR);
@@ -683,7 +769,15 @@ async fn send_mail_offline_cross_account_uses_one_hour_delay_like_cpp() {
     let before = GameTime::now().as_secs() as i64;
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "uther", "Off", "Hi", 250, 0, &[]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "uther",
+            "Off",
+            "Hi",
+            250,
+            0,
+            &[],
+        ))
         .await;
     let cmd = alice.find_mail_command_result().unwrap();
     assert_eq!(cmd.2, mail_response_result::MAIL_OK);
@@ -738,7 +832,10 @@ async fn mail_take_money_enforces_max_money_and_credits_like_cpp() {
     assert_eq!(cmd2.1, mail_response_type::MAIL_MONEY_TAKEN);
     assert_eq!(cmd2.2, mail_response_result::MAIL_OK);
     assert_eq!(world.with_player(bob.guid, Player::money), 1_100);
-    assert_eq!(world.with_player(bob.guid, |p| p.mail_by_id_like_cpp(55).unwrap().money), 0);
+    assert_eq!(
+        world.with_player(bob.guid, |p| p.mail_by_id_like_cpp(55).unwrap().money),
+        0
+    );
     assert_eq!(world.port.take_moneys.lock().unwrap().len(), 1);
 }
 
@@ -762,9 +859,20 @@ async fn mail_take_item_with_cod_pays_sender_and_stores_item_like_cpp() {
     // Alice sends COD=750 item to Bob.
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Bob", "COD Cloth", "", 0, 750, &[item_guid]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Bob",
+            "COD Cloth",
+            "",
+            0,
+            750,
+            &[item_guid],
+        ))
         .await;
-    assert_eq!(alice.find_mail_command_result().unwrap().2, mail_response_result::MAIL_OK);
+    assert_eq!(
+        alice.find_mail_command_result().unwrap().2,
+        mail_response_result::MAIL_OK
+    );
     let _ = bob.drain_packets();
 
     let mail_id = world.with_player(bob.guid, |p| p.mails_like_cpp()[0].mail_id);
@@ -783,18 +891,37 @@ async fn mail_take_item_with_cod_pays_sender_and_stores_item_like_cpp() {
     assert_eq!(cmd.4, 7601);
     assert_eq!(cmd.5, 4);
     assert_eq!(world.with_player(bob.guid, Player::money), 2_000 - 750);
-    assert!(world.with_player(bob.guid, |p| p.inventory_runtime_like_cpp().item_objects().contains_key(&item_guid)));
-    assert_eq!(world.with_player(bob.guid, |p| p.mail_by_id_like_cpp(mail_id).unwrap().cod), 0);
+    assert!(world.with_player(bob.guid, |p| {
+        p.inventory_runtime_like_cpp()
+            .item_objects()
+            .contains_key(&item_guid)
+    }));
+    assert_eq!(
+        world.with_player(bob.guid, |p| p.mail_by_id_like_cpp(mail_id).unwrap().cod),
+        0
+    );
 
     // Alice received COD payment mail!
-    assert!(alice.drain_packets().iter().any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail)));
+    assert!(
+        alice
+            .drain_packets()
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail))
+    );
     world.with_player(alice.guid, |p| {
         assert_eq!(p.mails_like_cpp().len(), 1);
         let cod_mail = &p.mails_like_cpp()[0];
         assert_eq!(cod_mail.money, 750);
-        assert_eq!(cod_mail.checked_flags, mail_check_mask::MAIL_CHECK_MASK_COD_PAYMENT);
+        assert_eq!(
+            cod_mail.checked_flags,
+            mail_check_mask::MAIL_CHECK_MASK_COD_PAYMENT
+        );
     });
-    assert!(world.port.take_items.lock().unwrap()[0].cod_payment_mail.is_some());
+    assert!(
+        world.port.take_items.lock().unwrap()[0]
+            .cod_payment_mail
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -816,7 +943,15 @@ async fn mail_return_delete_mark_read_and_create_text_item_like_cpp() {
     // Send COD mail with body -> test mark_as_read, delete blocked on COD, create_text_item 8383, return_to_sender.
     alice
         .cx()
-        .handle_send_mail(encode_send_mail(world.mailbox_guid, "Bob", "Contract", "Read me!", 0, 300, &[item_guid]))
+        .handle_send_mail(encode_send_mail(
+            world.mailbox_guid,
+            "Bob",
+            "Contract",
+            "Read me!",
+            0,
+            300,
+            &[item_guid],
+        ))
         .await;
     let _ = alice.drain_packets();
     let _ = bob.drain_packets();
@@ -877,7 +1012,10 @@ async fn mail_return_delete_mark_read_and_create_text_item_like_cpp() {
     world.with_player(alice.guid, |p| {
         assert_eq!(p.mails_like_cpp().len(), 1);
         let returned = &p.mails_like_cpp()[0];
-        assert_ne!(returned.checked_flags & mail_check_mask::MAIL_CHECK_MASK_RETURNED, 0);
+        assert_ne!(
+            returned.checked_flags & mail_check_mask::MAIL_CHECK_MASK_RETURNED,
+            0
+        );
         assert_eq!(returned.cod, 0);
         assert_eq!(returned.items.len(), 1);
         assert_eq!(returned.items[0].item_guid, 7701);
@@ -918,7 +1056,11 @@ async fn mail_draft_delivers_auction_and_template_mail_like_cpp() {
         .expect("MailDraft send");
 
     assert!(mail_id >= 100);
-    assert!(bob.drain_packets().iter().any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail)));
+    assert!(
+        bob.drain_packets()
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::NotifyReceivedMail))
+    );
     world.with_player(bob.guid, |p| {
         let m = p.mail_by_id_like_cpp(mail_id).unwrap();
         assert_eq!(m.message_type, mail_message_type::MAIL_AUCTION);

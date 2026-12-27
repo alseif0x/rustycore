@@ -249,7 +249,11 @@ fn smart_row(
     }
 }
 
-fn build_test_spell_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellDurationStore>) {
+fn build_test_spell_stores() -> (
+    Arc<SpellStore>,
+    Arc<SpellMiscStore>,
+    Arc<SpellDurationStore>,
+) {
     let no_miss = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
     let store = wow_world_test_support::spell_catalog::canonical_spell_store([
         (SPELL_FIRE_DMG as u32, 0),
@@ -294,15 +298,63 @@ fn build_test_spell_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<Spell
             SpellEffectDb2Store::from_entries([
                 db2_eff(1, SPELL_FIRE_DMG, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 120, 0, 6),
                 db2_eff(2, SPELL_FROST_DMG, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 120, 0, 6),
-                db2_eff(3, SPELL_DUMMY_PING, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_DUMMY, 0, 0, 0),
+                db2_eff(
+                    3,
+                    SPELL_DUMMY_PING,
+                    SPELL_EFFECT_APPLY_AURA,
+                    SPELL_AURA_DUMMY,
+                    0,
+                    0,
+                    0,
+                ),
                 db2_eff(4, SPELL_DIRECT_HEAL_SMALL, SPELL_EFFECT_HEAL, 0, 50, 0, 21),
                 db2_eff(5, SPELL_DIRECT_HEAL_MATCH, SPELL_EFFECT_HEAL, 0, 250, 0, 21),
-                db2_eff(6, SPELL_HOT_MATCH, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_PERIODIC_HEAL, 200, 1_000, 21),
-                db2_eff(7, SPELL_CREATURE_CAST_FIRE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 50, 0, 6),
-                db2_eff(8, SPELL_DEFLECT_AURA, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_DEFLECT_SPELLS, 100, 0, 1),
-                db2_eff(9, SPELL_SMART_REACTION_HEAL, SPELL_EFFECT_HEAL, 0, 150, 0, 21),
+                db2_eff(
+                    6,
+                    SPELL_HOT_MATCH,
+                    SPELL_EFFECT_APPLY_AURA,
+                    SPELL_AURA_PERIODIC_HEAL,
+                    200,
+                    1_000,
+                    21,
+                ),
+                db2_eff(
+                    7,
+                    SPELL_CREATURE_CAST_FIRE,
+                    SPELL_EFFECT_SCHOOL_DAMAGE,
+                    0,
+                    50,
+                    0,
+                    6,
+                ),
+                db2_eff(
+                    8,
+                    SPELL_DEFLECT_AURA,
+                    SPELL_EFFECT_APPLY_AURA,
+                    SPELL_AURA_DEFLECT_SPELLS,
+                    100,
+                    0,
+                    1,
+                ),
+                db2_eff(
+                    9,
+                    SPELL_SMART_REACTION_HEAL,
+                    SPELL_EFFECT_HEAL,
+                    0,
+                    150,
+                    0,
+                    21,
+                ),
                 db2_eff(10, SPELL_SMART_GO_HEAL, SPELL_EFFECT_HEAL, 0, 180, 0, 21),
-                db2_eff(11, SPELL_SMART_RECEIVE_HEAL_RESPONSE, SPELL_EFFECT_HEAL, 0, 200, 0, 21),
+                db2_eff(
+                    11,
+                    SPELL_SMART_RECEIVE_HEAL_RESPONSE,
+                    SPELL_EFFECT_HEAL,
+                    0,
+                    200,
+                    0,
+                    21,
+                ),
             ]),
             SpellShapeshiftStore::from_entries([]),
             SpellInterruptsStore::from_entries([]),
@@ -324,17 +376,133 @@ fn ensure_live_smart_catalogs() {
         use SmartScriptType as S;
         use SmartTargetType as T;
         let smart_scripts = SmartScriptStore::from_rows(vec![
-            smart_row(CREATURE_FIRE_HIT_ENTRY, S::Creature, 0, E::SpellHit, [0, u32::from(SCHOOL_FIRE), 5_000, 5_000, 0], 0, A::SetFaction, [111, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_FIRE_HIT_ENTRY, S::Creature, 1, E::SpellHit, [0, u32::from(SCHOOL_FIRE), 5_000, 5_000, 0], 0, A::Cast, [SPELL_SMART_REACTION_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(CREATURE_DUMMY_HIT_ENTRY, S::Creature, 0, E::SpellHit, [SPELL_DUMMY_PING as u32, 0, 0, 0, 0], 0, A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(GO_SPELL_HIT_ENTRY, S::GameObject, 0, E::SpellHit, [SPELL_DUMMY_PING as u32, 0, 0, 0, 0], 0, A::GoSetGoState, [0, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(GO_SPELL_HIT_ENTRY, S::GameObject, 1, E::SpellHit, [SPELL_DUMMY_PING as u32, 0, 0, 0, 0], 0, A::Cast, [SPELL_SMART_GO_HEAL as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(CREATURE_HEAL_ENTRY, S::Creature, 0, E::ReceiveHeal, [100, 500, 3_000, 3_000, 0], 0, A::SetFaction, [111, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_HEAL_ENTRY, S::Creature, 1, E::ReceiveHeal, [100, 500, 3_000, 3_000, 0], 0, A::Cast, [SPELL_SMART_RECEIVE_HEAL_RESPONSE as u32, 0, 0, 0, 0, 0, 0], T::ActionInvoker),
-            smart_row(CREATURE_KILLER_PLAYER_ENTRY, S::Creature, 0, E::Kill, [0, 0, 1, 0, 0], 0, A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_KILLER_CREATURE_ENTRY, S::Creature, 0, E::Kill, [0, 0, 0, CREATURE_VICTIM_ENTRY, 0], 0, A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_HIT_TARGET_ENTRY, S::Creature, 0, E::SpellHitTarget, [SPELL_CREATURE_CAST_FIRE as u32, u32::from(SCHOOL_FIRE), 0, 0, 0], 0, A::SetFaction, [111, 0, 0, 0, 0, 0, 0], T::Self_),
-            smart_row(CREATURE_HIT_TARGET_ENTRY, S::Creature, 1, E::SpellHitTarget, [SPELL_FROST_DMG as u32, u32::from(SCHOOL_FROST), 0, 0, 0], smart_event_flags::WHILE_CHARMED, A::SetFaction, [222, 0, 0, 0, 0, 0, 0], T::Self_),
+            smart_row(
+                CREATURE_FIRE_HIT_ENTRY,
+                S::Creature,
+                0,
+                E::SpellHit,
+                [0, u32::from(SCHOOL_FIRE), 5_000, 5_000, 0],
+                0,
+                A::SetFaction,
+                [111, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_FIRE_HIT_ENTRY,
+                S::Creature,
+                1,
+                E::SpellHit,
+                [0, u32::from(SCHOOL_FIRE), 5_000, 5_000, 0],
+                0,
+                A::Cast,
+                [SPELL_SMART_REACTION_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                CREATURE_DUMMY_HIT_ENTRY,
+                S::Creature,
+                0,
+                E::SpellHit,
+                [SPELL_DUMMY_PING as u32, 0, 0, 0, 0],
+                0,
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                GO_SPELL_HIT_ENTRY,
+                S::GameObject,
+                0,
+                E::SpellHit,
+                [SPELL_DUMMY_PING as u32, 0, 0, 0, 0],
+                0,
+                A::GoSetGoState,
+                [0, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                GO_SPELL_HIT_ENTRY,
+                S::GameObject,
+                1,
+                E::SpellHit,
+                [SPELL_DUMMY_PING as u32, 0, 0, 0, 0],
+                0,
+                A::Cast,
+                [SPELL_SMART_GO_HEAL as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                CREATURE_HEAL_ENTRY,
+                S::Creature,
+                0,
+                E::ReceiveHeal,
+                [100, 500, 3_000, 3_000, 0],
+                0,
+                A::SetFaction,
+                [111, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_HEAL_ENTRY,
+                S::Creature,
+                1,
+                E::ReceiveHeal,
+                [100, 500, 3_000, 3_000, 0],
+                0,
+                A::Cast,
+                [SPELL_SMART_RECEIVE_HEAL_RESPONSE as u32, 0, 0, 0, 0, 0, 0],
+                T::ActionInvoker,
+            ),
+            smart_row(
+                CREATURE_KILLER_PLAYER_ENTRY,
+                S::Creature,
+                0,
+                E::Kill,
+                [0, 0, 1, 0, 0],
+                0,
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_KILLER_CREATURE_ENTRY,
+                S::Creature,
+                0,
+                E::Kill,
+                [0, 0, 0, CREATURE_VICTIM_ENTRY, 0],
+                0,
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_HIT_TARGET_ENTRY,
+                S::Creature,
+                0,
+                E::SpellHitTarget,
+                [
+                    SPELL_CREATURE_CAST_FIRE as u32,
+                    u32::from(SCHOOL_FIRE),
+                    0,
+                    0,
+                    0,
+                ],
+                0,
+                A::SetFaction,
+                [111, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
+            smart_row(
+                CREATURE_HIT_TARGET_ENTRY,
+                S::Creature,
+                1,
+                E::SpellHitTarget,
+                [SPELL_FROST_DMG as u32, u32::from(SCHOOL_FROST), 0, 0, 0],
+                smart_event_flags::WHILE_CHARMED,
+                A::SetFaction,
+                [222, 0, 0, 0, 0, 0, 0],
+                T::Self_,
+            ),
         ]);
 
         let (spell_store, _, duration_store) = build_test_spell_stores();
@@ -382,7 +550,11 @@ fn setup_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -522,7 +694,11 @@ fn spawn_creature(
     let map = mgr.find_map_mut(0, 0).unwrap();
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(0, 0).unwrap();
     creature
         .unit_mut()
@@ -547,8 +723,7 @@ fn spawn_gameobject(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid, entry: u
     go.world_mut().object_mut().create(guid);
     go.world_mut().object_mut().set_entry(entry);
     go.world_mut().set_map(0, 0).unwrap();
-    go.world_mut()
-        .relocate(Position::new(11.0, 10.0, 0.0, 0.0));
+    go.world_mut().relocate(Position::new(11.0, 10.0, 0.0, 0.0));
     go.set_go_state(GoState::Ready);
     go.world_mut().object_mut().add_to_world();
     map.map_mut()
@@ -633,7 +808,11 @@ async fn cast_target(
         target,
         ObjectGuid::EMPTY,
         SpellCastVisual::default(),
-        SpellTargetData { flags, unit: target, ..SpellTargetData::default() },
+        SpellTargetData {
+            flags,
+            unit: target,
+            ..SpellTargetData::default()
+        },
     )
     .await
     .unwrap();
@@ -651,12 +830,22 @@ async fn p2_182_spell_hit_on_creature_and_gameobject_filters_school_miss_and_coo
     let go_hit =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, GO_SPELL_HIT_ENTRY, 5);
 
-    let (mut session, send_rx, manager, _registry) =
-        setup_session(92_301, player_guid, &[c_fire, c_frost, c_deflect, c_dummy, go_hit]);
+    let (mut session, send_rx, manager, _registry) = setup_session(
+        92_301,
+        player_guid,
+        &[c_fire, c_frost, c_deflect, c_dummy, go_hit],
+    );
     for g in [c_fire, c_frost, c_deflect] {
         spawn_creature(&manager, g, CREATURE_FIRE_HIT_ENTRY, 14, 5_000, 5_000);
     }
-    spawn_creature(&manager, c_dummy, CREATURE_DUMMY_HIT_ENTRY, 35, 5_000, 5_000);
+    spawn_creature(
+        &manager,
+        c_dummy,
+        CREATURE_DUMMY_HIT_ENTRY,
+        35,
+        5_000,
+        5_000,
+    );
     spawn_gameobject(&manager, go_hit, GO_SPELL_HIT_ENTRY);
 
     // Give c_deflect 100% SPELL_AURA_DEFLECT_SPELLS facing player so Fire spell deflects.
@@ -667,9 +856,12 @@ async fn p2_182_spell_hit_on_creature_and_gameobject_filters_school_miss_and_coo
             .unwrap()
             .map_mut()
             .with_creature_mut_like_cpp(c_deflect, |c| {
-                c.unit_mut()
-                    .world_mut()
-                    .relocate(Position::new(11.0, 10.0, 0.0, std::f32::consts::PI));
+                c.unit_mut().world_mut().relocate(Position::new(
+                    11.0,
+                    10.0,
+                    0.0,
+                    std::f32::consts::PI,
+                ));
                 c.unit_mut()
                     .subsystems_mut()
                     .auras
@@ -685,7 +877,15 @@ async fn p2_182_spell_hit_on_creature_and_gameobject_filters_school_miss_and_coo
     let spawn_catalogs = CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
 
     // 1. Direct-damage Fire spell hits c_fire -> fires SmartAI SpellHit ONCE (faction 111, +150 HP).
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_FIRE_DMG, c_fire, 0x2).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_FIRE_DMG,
+        c_fire,
+        0x2,
+    )
+    .await;
     let opcodes = drain_opcodes(&send_rx);
     assert!(opcodes.contains(&(ServerOpcodes::SpellGo as u16)));
     assert_eq!(creature_faction(&manager, c_fire), 111);
@@ -696,29 +896,69 @@ async fn p2_182_spell_hit_on_creature_and_gameobject_filters_school_miss_and_coo
     );
 
     // 2. Immediate repeat Fire hit on c_fire is suppressed by 5000ms cooldown.
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_FIRE_DMG, c_fire, 0x2).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_FIRE_DMG,
+        c_fire,
+        0x2,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(player_hp(&manager, player_guid), 1_150);
 
     // 3. Frost spell (0x10) hitting c_frost does NOT match Fire filter (0x04).
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_FROST_DMG, c_frost, 0x2).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_FROST_DMG,
+        c_frost,
+        0x2,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(creature_faction(&manager, c_frost), 14);
     assert_eq!(player_hp(&manager, player_guid), 1_150);
 
     // 4. Deflected Fire spell on c_deflect must NOT fire SpellHit.
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_FIRE_DMG, c_deflect, 0x2).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_FIRE_DMG,
+        c_deflect,
+        0x2,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(creature_faction(&manager, c_deflect), 14);
     assert_eq!(player_hp(&manager, player_guid), 1_150);
 
     // 5. Non-damage spell hitting c_dummy fires SmartAI SpellHit -> faction 222.
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_DUMMY_PING, c_dummy, 0x2).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_DUMMY_PING,
+        c_dummy,
+        0x2,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(creature_faction(&manager, c_dummy), 222);
 
     // 6. Non-damage spell cast on GameObject go_hit fires SmartGameObjectAI::SpellHit -> Active + +180 HP.
-    cast_target(&mut session, &item_gen, &spawn_catalogs, SPELL_DUMMY_PING, go_hit, 0x800).await;
+    cast_target(
+        &mut session,
+        &item_gen,
+        &spawn_catalogs,
+        SPELL_DUMMY_PING,
+        go_hit,
+        0x800,
+    )
+    .await;
     let _ = drain_opcodes(&send_rx);
     assert_eq!(go_state_raw(&manager, go_hit), 0);
     assert_eq!(player_hp(&manager, player_guid), 1_330);
@@ -752,7 +992,11 @@ async fn p2_182_receive_heal_direct_and_periodic_enforce_bounds_and_cooldown() {
         c_direct,
         ObjectGuid::EMPTY,
         SpellCastVisual::default(),
-        SpellTargetData { flags: 0x2, unit: c_direct, ..SpellTargetData::default() },
+        SpellTargetData {
+            flags: 0x2,
+            unit: c_direct,
+            ..SpellTargetData::default()
+        },
     )
     .await
     .unwrap();
@@ -769,7 +1013,11 @@ async fn p2_182_receive_heal_direct_and_periodic_enforce_bounds_and_cooldown() {
         c_direct,
         ObjectGuid::EMPTY,
         SpellCastVisual::default(),
-        SpellTargetData { flags: 0x2, unit: c_direct, ..SpellTargetData::default() },
+        SpellTargetData {
+            flags: 0x2,
+            unit: c_direct,
+            ..SpellTargetData::default()
+        },
     )
     .await
     .unwrap();
@@ -786,7 +1034,11 @@ async fn p2_182_receive_heal_direct_and_periodic_enforce_bounds_and_cooldown() {
         c_direct,
         ObjectGuid::EMPTY,
         SpellCastVisual::default(),
-        SpellTargetData { flags: 0x2, unit: c_direct, ..SpellTargetData::default() },
+        SpellTargetData {
+            flags: 0x2,
+            unit: c_direct,
+            ..SpellTargetData::default()
+        },
     )
     .await
     .unwrap();
@@ -827,13 +1079,47 @@ async fn p2_182_on_kill_and_spell_hit_target_and_charmed_gate_like_cpp() {
     let (mut session, _send_rx, manager, registry) = setup_session(
         92_303,
         player_guid,
-        &[c_killer_p, c_killer_c, c_victim, c_caster_normal, c_caster_charmed],
+        &[
+            c_killer_p,
+            c_killer_c,
+            c_victim,
+            c_caster_normal,
+            c_caster_charmed,
+        ],
     );
-    spawn_creature(&manager, c_killer_p, CREATURE_KILLER_PLAYER_ENTRY, 14, 5_000, 5_000);
-    spawn_creature(&manager, c_killer_c, CREATURE_KILLER_CREATURE_ENTRY, 14, 5_000, 5_000);
+    spawn_creature(
+        &manager,
+        c_killer_p,
+        CREATURE_KILLER_PLAYER_ENTRY,
+        14,
+        5_000,
+        5_000,
+    );
+    spawn_creature(
+        &manager,
+        c_killer_c,
+        CREATURE_KILLER_CREATURE_ENTRY,
+        14,
+        5_000,
+        5_000,
+    );
     spawn_creature(&manager, c_victim, CREATURE_VICTIM_ENTRY, 35, 5_000, 0);
-    spawn_creature(&manager, c_caster_normal, CREATURE_HIT_TARGET_ENTRY, 14, 5_000, 5_000);
-    spawn_creature(&manager, c_caster_charmed, CREATURE_HIT_TARGET_ENTRY, 14, 5_000, 5_000);
+    spawn_creature(
+        &manager,
+        c_caster_normal,
+        CREATURE_HIT_TARGET_ENTRY,
+        14,
+        5_000,
+        5_000,
+    );
+    spawn_creature(
+        &manager,
+        c_caster_charmed,
+        CREATURE_HIT_TARGET_ENTRY,
+        14,
+        5_000,
+        5_000,
+    );
 
     {
         let mut mgr = manager.lock().unwrap();
@@ -866,13 +1152,16 @@ async fn p2_182_on_kill_and_spell_hit_target_and_charmed_gate_like_cpp() {
 
     // 2. Tick-level creature kill + SpellHitTarget (normal vs charmed).
     let mut phases = empty_phases();
-    phases.melee.creature_kills.push(CreatureSmartKillEventLikeCpp {
-        map_id: 0,
-        instance_id: 0,
-        killer_guid: c_killer_c,
-        victim_guid: c_victim,
-        victim_entry: CREATURE_VICTIM_ENTRY,
-    });
+    phases
+        .melee
+        .creature_kills
+        .push(CreatureSmartKillEventLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            killer_guid: c_killer_c,
+            victim_guid: c_victim,
+            victim_entry: CREATURE_VICTIM_ENTRY,
+        });
     phases
         .spell
         .spell_hit_targets

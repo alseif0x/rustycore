@@ -199,11 +199,9 @@ impl LiveTerrainHeights {
         if let Some(wmo) = wmo_data {
             if let Some(ai) = wmo.area_info {
                 wmo_area_info = Some(ai);
-                let wmo_entry = self
-                    .wmo_area_table_like_cpp()
-                    .and_then(|lookup| {
-                        lookup.lookup_with_fallback_like_cpp(ai.root_id, ai.adt_id, ai.group_id)
-                    });
+                let wmo_entry = self.wmo_area_table_like_cpp().and_then(|lookup| {
+                    lookup.lookup_with_fallback_like_cpp(ai.root_id, ai.adt_id, ai.group_id)
+                });
 
                 outdoors = (ai.mogp_flags & WMO_MOGP_FLAG_OUTDOORS_LIKE_CPP) != 0;
                 if let Some(we) = wmo_entry {

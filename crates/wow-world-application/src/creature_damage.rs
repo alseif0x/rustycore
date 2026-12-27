@@ -198,9 +198,14 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     let always_hit = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_ALWAYS_HIT);
     let no_avoidance = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_NO_AVOIDANCE);
     let no_attack_miss = has_attr(7, wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS);
-    let no_active_defense = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE);
-    let ignore_damage_taken_modifiers =
-        has_attr(4, wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS);
+    let no_active_defense = has_attr(
+        0,
+        wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE,
+    );
+    let ignore_damage_taken_modifiers = has_attr(
+        4,
+        wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS,
+    );
     // C++ `Unit.cpp:1012-1013` (`SPELL_ATTR3_NO_DURABILITY_LOSS = 0x0000_0020`):
     let spell_no_durability_loss = has_attr(3, 0x0000_0020);
     let spell_store_for_crit = host.hub_ref().catalogs.spell_store().cloned();
@@ -241,15 +246,13 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         (false, 0)
     };
     let spell_dmg_class = spell_id.and_then(|sid| {
-        spell_store_for_crit
-            .as_deref()
-            .and_then(|store| {
-                store.spell_dmg_class_for_difficulty_like_cpp(
-                    sid,
-                    difficulty,
-                    difficulties_for_crit.as_deref(),
-                )
-            })
+        spell_store_for_crit.as_deref().and_then(|store| {
+            store.spell_dmg_class_for_difficulty_like_cpp(
+                sid,
+                difficulty,
+                difficulties_for_crit.as_deref(),
+            )
+        })
     });
     let spell_mechanic_mask = spell_id.map_or(0, |sid| {
         spell_store_for_crit.as_deref().map_or(0, |store| {
@@ -339,7 +342,11 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 .unwrap_or(0)
                 .max(0) as f32;
             if rating > 0.0 {
-                rating * host.hub_ref().catalogs.combat_rating_multiplier_like_cpp(level, cr)
+                rating
+                    * host
+                        .hub_ref()
+                        .catalogs
+                        .combat_rating_multiplier_like_cpp(level, cr)
             } else {
                 0.0
             }
@@ -875,29 +882,33 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         }
     }
     if let Some(raw_threat) = pending_threat {
-        let applied = wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
-            host.core(),
-            target_guid,
-            caster_guid,
-            raw_threat,
-            false,
-            caster_detaunted_by_target,
-            caster_total_threat_mod,
-        );
+        let applied =
+            wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+                host.core(),
+                target_guid,
+                caster_guid,
+                raw_threat,
+                false,
+                caster_detaunted_by_target,
+                caster_total_threat_mod,
+            );
         if applied.is_none() {
-            let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
-                let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                combat.add_threat(caster_guid, raw_threat);
-                if caster_detaunted_by_target {
-                    let _ = combat.set_threat_taunt_state(
-                        caster_guid,
-                        wow_entities::ThreatTauntState::Detaunt,
-                    );
-                }
-                if caster_total_threat_mod != 0 {
-                    let _ = combat.set_threat_temp_modifier(caster_guid, caster_total_threat_mod);
-                }
-            });
+            let _ = host
+                .core_mut()
+                .mutate_world_creature(target_guid, |creature| {
+                    let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                    combat.add_threat(caster_guid, raw_threat);
+                    if caster_detaunted_by_target {
+                        let _ = combat.set_threat_taunt_state(
+                            caster_guid,
+                            wow_entities::ThreatTauntState::Detaunt,
+                        );
+                    }
+                    if caster_total_threat_mod != 0 {
+                        let _ =
+                            combat.set_threat_temp_modifier(caster_guid, caster_total_threat_mod);
+                    }
+                });
         }
     }
     if let Some(target_entry) = newly_engaged_entry {
@@ -963,7 +974,12 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
 
     if kill_info.is_none() && (final_damage > 0 || absorbed_amount > 0) {
         let _ = wow_world_spell::interrupt_creature_auras_on_damage_like_cpp(
-            host, target_guid, spell_id, true, final_damage > 0, true,
+            host,
+            target_guid,
+            spell_id,
+            true,
+            final_damage > 0,
+            true,
         );
     }
 

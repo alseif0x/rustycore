@@ -65,7 +65,11 @@ impl GameObject {
         self.extra_lifecycle_like_cpp.fishing_hole_use_source =
             template_data.fishing_hole_use_source_like_cpp();
         self.extra_lifecycle_like_cpp.fishing_hole_max_opens = 0;
-        if self.extra_lifecycle_like_cpp.fishing_hole_use_source.is_some() {
+        if self
+            .extra_lifecycle_like_cpp
+            .fishing_hole_use_source
+            .is_some()
+        {
             let _ = self.roll_fishing_hole_max_opens_like_cpp(seed_guid.counter() as u64);
         }
     }
@@ -92,8 +96,7 @@ impl GameObject {
         let mixed = seed
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407)
-            ^ ((self.world.object().guid().counter() as u64)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            ^ ((self.world.object().guid().counter() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let rolled = lo.saturating_add((mixed % span) as u32);
         self.extra_lifecycle_like_cpp.fishing_hole_max_opens = rolled;
         rolled
@@ -154,7 +157,10 @@ impl GameObject {
     }
     /// C++ `GameObject::ResetDoorOrButton` (`GameObject.cpp:2296-2306`).
     pub fn reset_door_or_button_like_cpp(&mut self) -> bool {
-        if matches!(self.loot_state, LootState::Ready | LootState::JustDeactivated) {
+        if matches!(
+            self.loot_state,
+            LootState::Ready | LootState::JustDeactivated
+        ) {
             return false;
         }
         self.set_flags(self.data.flags & !GO_FLAG_IN_USE);

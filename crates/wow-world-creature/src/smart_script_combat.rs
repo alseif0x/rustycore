@@ -255,7 +255,12 @@ fn evaluate_combat_event_on_locked_map_like_cpp(
                                 1 => SmartEventType::OnSpellCast,
                                 _ => SmartEventType::OnSpellFailed,
                             };
-                            rt.on_spell_lifecycle_like_cpp(ev_type, spell_id, &base_ctx, Some(store))
+                            rt.on_spell_lifecycle_like_cpp(
+                                ev_type,
+                                spell_id,
+                                &base_ctx,
+                                Some(store),
+                            )
                         }
                         SmartCombatHookEventLikeCpp::AreaTrigger { .. }
                         | SmartCombatHookEventLikeCpp::GoLootStateChanged { .. }
@@ -496,8 +501,7 @@ pub(crate) fn dispatch_just_summoned_smart_ai_like_cpp(
                 } else {
                     Vec::new()
                 };
-                let summoned =
-                    rt.on_just_summoned_like_cpp(summoner_guid, &base_ctx, Some(store));
+                let summoned = rt.on_just_summoned_like_cpp(summoner_guid, &base_ctx, Some(store));
                 if !summoned.is_empty() {
                     summary.events_processed += 1;
                 }
@@ -543,39 +547,41 @@ pub(crate) fn dispatch_reached_home_smart_ai_like_cpp(
             continue;
         };
         let diff_id = map_entry.difficulty() as u32;
-        let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-            if !creature.is_alive() || !creature.take_ai_just_reached_home() {
-                return;
-            }
-            let entry = creature.entry();
-            let spawn_id = creature.spawn_id();
-            if let Some((rt, newly_created)) =
-                state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-            {
-                let ctx = build_event_context(creature, None, 0, 0, diff_id);
-                let mut actions = if newly_created {
-                    rt.on_initialize(Some(store), &ctx)
-                } else {
-                    Vec::new()
-                };
-                actions.extend(rt.on_reached_home_like_cpp(&ctx, Some(store)));
-                summary.events_processed += 1;
-                for action in actions {
-                    apply_smart_action_to_creature(
-                        creature,
-                        map_id,
-                        instance_id,
-                        guid,
-                        action,
-                        catalogs,
-                        recipients,
-                        creature_names,
-                        deliveries,
-                        summary,
-                    );
+        let _ = map_entry
+            .map_mut()
+            .with_creature_mut_like_cpp(guid, |creature| {
+                if !creature.is_alive() || !creature.take_ai_just_reached_home() {
+                    return;
                 }
-            }
-        });
+                let entry = creature.entry();
+                let spawn_id = creature.spawn_id();
+                if let Some((rt, newly_created)) =
+                    state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                {
+                    let ctx = build_event_context(creature, None, 0, 0, diff_id);
+                    let mut actions = if newly_created {
+                        rt.on_initialize(Some(store), &ctx)
+                    } else {
+                        Vec::new()
+                    };
+                    actions.extend(rt.on_reached_home_like_cpp(&ctx, Some(store)));
+                    summary.events_processed += 1;
+                    for action in actions {
+                        apply_smart_action_to_creature(
+                            creature,
+                            map_id,
+                            instance_id,
+                            guid,
+                            action,
+                            catalogs,
+                            recipients,
+                            creature_names,
+                            deliveries,
+                            summary,
+                        );
+                    }
+                }
+            });
     }
 }
 
@@ -606,9 +612,12 @@ pub(crate) fn dispatch_corpses_removed_smart_ai_like_cpp(
                 summary.events_processed += 1;
                 for action in actions {
                     summary.actions_executed += 1;
-                    summary
-                        .deferred_actions
-                        .push((ev.map_id, ev.instance_id, ev.creature_guid, action));
+                    summary.deferred_actions.push((
+                        ev.map_id,
+                        ev.instance_id,
+                        ev.creature_guid,
+                        action,
+                    ));
                 }
             }
         }

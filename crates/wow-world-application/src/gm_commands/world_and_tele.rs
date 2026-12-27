@@ -163,7 +163,11 @@ pub(super) fn handle_gps<H: wow_world_core::session::SessionHubHostLikeCpp>(host
     let Some((map_id, instance_id, zone_id, area_id, pos, phases)) =
         host.core().with_owned_player_like_cpp(|player| {
             let world = player.unit().world();
-            let phases: Vec<u32> = world.phase_shift().phases_like_cpp().map(|p| p.id()).collect();
+            let phases: Vec<u32> = world
+                .phase_shift()
+                .phases_like_cpp()
+                .map(|p| p.id())
+                .collect();
             (
                 world.map_id(),
                 world.instance_id(),

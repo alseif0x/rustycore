@@ -30,8 +30,7 @@ use crate::{
 
 const SEED_MAX_AUCTION_ID_SQL: &str =
     "SELECT CAST(COALESCE(MAX(id), 0) AS UNSIGNED) FROM auctionhouse";
-const LOAD_AUCTION_ITEMS_SQL: &str =
-    "SELECT CAST(ai.auctionId AS UNSIGNED), CAST(ai.itemGuid AS UNSIGNED), \
+const LOAD_AUCTION_ITEMS_SQL: &str = "SELECT CAST(ai.auctionId AS UNSIGNED), CAST(ai.itemGuid AS UNSIGNED), \
      CAST(ii.itemEntry AS UNSIGNED), CAST(ii.count AS UNSIGNED) \
      FROM auction_items ai \
      INNER JOIN item_instance ii ON ai.itemGuid = ii.guid";
@@ -61,7 +60,12 @@ fn push_ins_mail(out: &mut Vec<PreparedStatement>, mail: &MailInsertRowLikeCpp) 
     }));
 }
 
-fn push_ins_mail_item(out: &mut Vec<PreparedStatement>, mail_id: u64, item_guid: u64, receiver: u64) {
+fn push_ins_mail_item(
+    out: &mut Vec<PreparedStatement>,
+    mail_id: u64,
+    item_guid: u64,
+    receiver: u64,
+) {
     out.push(stmt(CharStatements::INS_MAIL_ITEM, |s| {
         s.set_u64(0, mail_id);
         s.set_u64(1, item_guid);
@@ -280,10 +284,9 @@ impl AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapte
                     .try_get::<u64, _>(0)
                     .or_else(|_| row.try_get::<i64, _>(0).map(|v| v.max(0) as u64))
                     .map_err(|err| format!("failed to decode MAX(auctionhouse.id): {err}"))?;
-                let _ = self.next_auction_id.fetch_max(
-                    (max_id as u32).saturating_add(1),
-                    Ordering::AcqRel,
-                );
+                let _ = self
+                    .next_auction_id
+                    .fetch_max((max_id as u32).saturating_add(1), Ordering::AcqRel);
                 self.auction_id_seeded.store(true, Ordering::Release);
             }
             Ok(self.next_auction_id.fetch_add(1, Ordering::AcqRel))

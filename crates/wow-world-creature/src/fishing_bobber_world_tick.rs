@@ -151,7 +151,9 @@ pub fn tick_live_fishing_bobbers_on_maps_at_unix_like_cpp(
                         // C++ `GameObject.cpp:1300-1309`: splash & transition to `GO_READY`
                         // when `GameTime::GetGameTime() > m_respawnTime - FISHING_BOBBER_READY_TIME`.
                         if respawn_time > 0
-                            && now_unix > respawn_time.saturating_sub(FISHING_BOBBER_READY_TIME_SECS_LIKE_CPP)
+                            && now_unix
+                                > respawn_time
+                                    .saturating_sub(FISHING_BOBBER_READY_TIME_SECS_LIKE_CPP)
                         {
                             if let Some(go) = map.get_typed_game_object_mut(go_guid) {
                                 go.set_loot_state(LootState::Ready, None);

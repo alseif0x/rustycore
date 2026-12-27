@@ -31,8 +31,8 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         let Some(group) = self.current_chat_group_like_cpp(sender_guid) else {
             return;
         };
-        let subgroup_filter = (msg_type == ChatMsg::Party)
-            .then(|| group.member_group_like_cpp(sender_guid));
+        let subgroup_filter =
+            (msg_type == ChatMsg::Party).then(|| group.member_group_like_cpp(sender_guid));
         let chat = ChatPkt {
             msg_type,
             language: addon_language_like_cpp(packet.is_logged),

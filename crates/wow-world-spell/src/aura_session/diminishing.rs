@@ -213,10 +213,7 @@ fn classify_diminish_group_like_cpp(id: i32, family_name: u8, flags: [u32; 4]) -
             }
         }
         SPELLFAMILY_ROGUE => {
-            if flags[0] & 0x0080_0000 != 0
-                || flags[0] & 0x400 != 0
-                || flags[0] & 0x0020_0000 != 0
-            {
+            if flags[0] & 0x0080_0000 != 0 || flags[0] & 0x400 != 0 || flags[0] & 0x0020_0000 != 0 {
                 return DIMINISHING_STUN;
             }
             if flags[0] & 0x8 != 0 || flags[0] & 0x80 != 0 {
@@ -375,8 +372,12 @@ pub fn resolve_and_advance_diminishing_on_unit_like_cpp(
     difficulties: Option<&DifficultyStore>,
     class_options: Option<&SpellClassOptionsStore>,
 ) -> DiminishingResolutionLikeCpp {
-    let info =
-        classify_spell_diminish_info_like_cpp(spell_info, difficulty_id, difficulties, class_options);
+    let info = classify_spell_diminish_info_like_cpp(
+        spell_info,
+        difficulty_id,
+        difficulties,
+        class_options,
+    );
     if base_duration_ms == -1 || info.group == DIMINISHING_NONE {
         return DiminishingResolutionLikeCpp {
             group: info.group,
@@ -453,9 +454,10 @@ pub fn resolve_and_advance_diminishing_on_unit_like_cpp(
     let pure_apply_aura = if spell_info.effects().is_empty() {
         spell_info.effect_type == spell_effect_types::SPELL_EFFECT_APPLY_AURA
     } else {
-        spell_info.effects().iter().all(|eff| {
-            eff.effect == 0 || eff.effect == spell_effect_types::SPELL_EFFECT_APPLY_AURA
-        })
+        spell_info
+            .effects()
+            .iter()
+            .all(|eff| eff.effect == 0 || eff.effect == spell_effect_types::SPELL_EFFECT_APPLY_AURA)
     };
     let immune = duration == 0 && pure_apply_aura;
 
@@ -479,8 +481,12 @@ pub fn on_player_aura_removed_diminishing_like_cpp(
     let Some(spell_info) = spell_store.and_then(|s| s.get(spell_id)) else {
         return;
     };
-    let info =
-        classify_spell_diminish_info_like_cpp(spell_info, difficulty_id, difficulties, class_options);
+    let info = classify_spell_diminish_info_like_cpp(
+        spell_info,
+        difficulty_id,
+        difficulties,
+        class_options,
+    );
     if info.group != DIMINISHING_NONE {
         let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
         auras.apply_diminishing_aura(info.group, false, now_ms);
@@ -519,15 +525,16 @@ pub fn on_creature_auras_expired_like_cpp<H: SpellExecutionHostLikeCpp>(
                 class_options.as_deref(),
             );
             if info.group != DIMINISHING_NONE {
-                let _ = host
-                    .core_mut()
-                    .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
+                let _ = host.core_mut().mutate_canonical_creature_by_guid_like_cpp(
+                    creature_guid,
+                    |creature| {
                         creature
                             .unit_mut()
                             .subsystems_mut()
                             .auras
                             .apply_diminishing_aura(info.group, false, now_ms);
-                    });
+                    },
+                );
             }
             let has_charm_effect = spell_info.effects().iter().any(|eff| {
                 matches!(
@@ -737,14 +744,14 @@ pub fn record_diminishing_aura_applied_for_host_target_like_cpp<H: SpellExecutio
                 .apply_diminishing_aura(group, true, now_ms);
         }
     } else if target_guid.is_creature() {
-        let _ = host
-            .core_mut()
-            .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .auras
-                    .apply_diminishing_aura(group, true, now_ms);
-            });
+        let _ =
+            host.core_mut()
+                .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
+                    creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .apply_diminishing_aura(group, true, now_ms);
+                });
     }
 }

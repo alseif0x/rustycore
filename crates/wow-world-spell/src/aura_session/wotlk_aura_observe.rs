@@ -157,8 +157,7 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.base_resistance_flat_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_TARGET_RESISTANCE => {
-                self.target_resistance_mod =
-                    self.target_resistance_mod.saturating_add(base_points);
+                self.target_resistance_mod = self.target_resistance_mod.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_MANA_REGEN_INTERRUPT => {
                 self.mana_regen_interrupt_pct =
@@ -169,16 +168,15 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.base_resistance_pct_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS => {
-                self.crit_damage_pct_bonus =
-                    self.crit_damage_pct_bonus.saturating_add(base_points);
+                self.crit_damage_pct_bonus = self.crit_damage_pct_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE => {
-                self.melee_ranged_haste_pct_bonus =
-                    self.melee_ranged_haste_pct_bonus.saturating_add(base_points);
+                self.melee_ranged_haste_pct_bonus = self
+                    .melee_ranged_haste_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_HASTE_SPELLS => {
-                self.spell_haste_pct_bonus =
-                    self.spell_haste_pct_bonus.saturating_add(base_points);
+                self.spell_haste_pct_bonus = self.spell_haste_pct_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_THREAT => {
                 self.threat_pct_bonus = self.threat_pct_bonus.saturating_add(base_points);
@@ -205,12 +203,14 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.reputation_gain_pct_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT => {
-                self.ranged_attack_power_pct_bonus =
-                    self.ranged_attack_power_pct_bonus.saturating_add(base_points);
+                self.ranged_attack_power_pct_bonus = self
+                    .ranged_attack_power_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_MECHANIC_RESISTANCE => {
-                self.mechanic_resistance_pct_bonus =
-                    self.mechanic_resistance_pct_bonus.saturating_add(base_points);
+                self.mechanic_resistance_pct_bonus = self
+                    .mechanic_resistance_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN => {
                 self.melee_damage_taken_flat_mod =
@@ -225,16 +225,19 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.pushback_reduction_pct.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT => {
-                self.health_regen_in_combat_flat_bonus =
-                    self.health_regen_in_combat_flat_bonus.saturating_add(base_points);
+                self.health_regen_in_combat_flat_bonus = self
+                    .health_regen_in_combat_flat_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT => {
-                self.spell_damage_of_stat_pct_bonus =
-                    self.spell_damage_of_stat_pct_bonus.saturating_add(base_points);
+                self.spell_damage_of_stat_pct_bonus = self
+                    .spell_damage_of_stat_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_SPELL_HEALING_OF_STAT_PERCENT => {
-                self.spell_healing_of_stat_pct_bonus =
-                    self.spell_healing_of_stat_pct_bonus.saturating_add(base_points);
+                self.spell_healing_of_stat_pct_bonus = self
+                    .spell_healing_of_stat_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_XP_PCT => {
                 self.xp_gain_pct_bonus = self.xp_gain_pct_bonus.saturating_add(base_points);
@@ -243,8 +246,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.stealth_detect_bonus = self.stealth_detect_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT => {
-                self.resistance_of_stat_pct_bonus =
-                    self.resistance_of_stat_pct_bonus.saturating_add(base_points);
+                self.resistance_of_stat_pct_bonus = self
+                    .resistance_of_stat_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE => {
                 self.attacker_melee_hit_pct_mod =
@@ -255,8 +259,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.attacker_melee_crit_pct_mod.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_MANA_REGEN_FROM_STAT => {
-                self.mana_regen_from_stat_pct_bonus =
-                    self.mana_regen_from_stat_pct_bonus.saturating_add(base_points);
+                self.mana_regen_from_stat_pct_bonus = self
+                    .mana_regen_from_stat_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_EXPERTISE => {
                 self.expertise_bonus = self.expertise_bonus.saturating_add(base_points);
@@ -324,7 +329,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             // Batch 13 (P2.76): MiscValue-free active C++ 3.4.3 auras.
             aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN => {
-                self.ranged_damage_taken_flat_mod = self.ranged_damage_taken_flat_mod.saturating_add(base_points);
+                self.ranged_damage_taken_flat_mod = self
+                    .ranged_damage_taken_flat_mod
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_SAFE_FALL => {
                 self.safe_fall_bonus = self.safe_fall_bonus.saturating_add(base_points);
@@ -333,10 +340,13 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.autoattack_range_mod = self.autoattack_range_mod.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE => {
-                self.attacker_ranged_hit_pct_mod = self.attacker_ranged_hit_pct_mod.saturating_add(base_points);
+                self.attacker_ranged_hit_pct_mod =
+                    self.attacker_ranged_hit_pct_mod.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT => {
-                self.rage_from_damage_dealt_pct_bonus = self.rage_from_damage_dealt_pct_bonus.saturating_add(base_points);
+                self.rage_from_damage_dealt_pct_bonus = self
+                    .rage_from_damage_dealt_pct_bonus
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_BLOCK_CRIT_CHANCE => {
                 self.block_crit_pct_bonus = self.block_crit_pct_bonus.saturating_add(base_points);
@@ -345,7 +355,8 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.ignore_hit_direction = true;
             }
             aura_types::SPELL_AURA_MOD_VENDOR_ITEMS_PRICES => {
-                self.vendor_items_price_pct_mod = self.vendor_items_price_pct_mod.saturating_add(base_points);
+                self.vendor_items_price_pct_mod =
+                    self.vendor_items_price_pct_mod.saturating_add(base_points);
             }
             // Batch 14 (P2.80): MiscValue-free active C++ 3.4.3 bool & flat-additive auras
             // (`230` & `250` are merged above into `HandleAuraModIncreaseHealth`).
@@ -354,7 +365,8 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_CAN_TURN_WHILE_FALLING => self.can_turn_while_falling = true,
             aura_types::SPELL_AURA_IGNORE_MOVEMENT_FORCES => self.ignore_movement_forces = true,
             aura_types::SPELL_AURA_MOD_BONUS_ARMOR => {
-                self.bonus_armor_flat_bonus = self.bonus_armor_flat_bonus.saturating_add(base_points);
+                self.bonus_armor_flat_bonus =
+                    self.bonus_armor_flat_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT => {
                 self.prevent_durability_loss_from_combat = true;
@@ -452,8 +464,7 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.unit_flags2 |= UnitFlags2::FORCE_MOVEMENT;
             }
             // C++ `Player.cpp:25558-25559`: additive `GetTotalAuraModifier` into melee haste pct.
-            aura_types::SPELL_AURA_MOD_MELEE_HASTE_2
-            | aura_types::SPELL_AURA_MOD_MELEE_HASTE_3 => {
+            aura_types::SPELL_AURA_MOD_MELEE_HASTE_2 | aura_types::SPELL_AURA_MOD_MELEE_HASTE_3 => {
                 self.melee_haste_pct_bonus = self.melee_haste_pct_bonus.saturating_add(base_points);
             }
             // Records active aura presence (`Player.cpp:2072` `HasAuraType(SPELL_AURA_PHASE_ALWAYS_VISIBLE)`).
@@ -492,8 +503,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             // `SpellAuraEffects.cpp:413, 4317-4328`: shares `HandleModMeleeRangedSpeedPct` with `192`.
             aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE_2 => {
-                self.melee_ranged_haste_pct_bonus =
-                    self.melee_ranged_haste_pct_bonus.saturating_add(base_points);
+                self.melee_ranged_haste_pct_bonus = self
+                    .melee_ranged_haste_pct_bonus
+                    .saturating_add(base_points);
             }
             // `Unit.cpp:8400`: `GetMaxPositiveAuraModifier`.
             aura_types::SPELL_AURA_MOD_MINIMUM_SPEED_RATE => {
@@ -503,13 +515,13 @@ impl WotlkAuraEffectSummaryLikeCpp {
             // Batch 20 (P2.97): MiscValue-free active C++ 3.4.3 auras.
             // `SpellAuraEffects.cpp:3804`: additive `GetTotalAuraModifier`.
             aura_types::SPELL_AURA_MOD_VERSATILITY => {
-                self.versatility_pct_bonus =
-                    self.versatility_pct_bonus.saturating_add(base_points);
+                self.versatility_pct_bonus = self.versatility_pct_bonus.saturating_add(base_points);
             }
             // `RestMgr.cpp:131`: additive `GetTotalAuraModifier`.
             aura_types::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION => {
-                self.rested_xp_consumption_pct_mod =
-                    self.rested_xp_consumption_pct_mod.saturating_add(base_points);
+                self.rested_xp_consumption_pct_mod = self
+                    .rested_xp_consumption_pct_mod
+                    .saturating_add(base_points);
             }
             // `SpellHistory.cpp:463`: additive `GetTotalAuraModifier` (ms, own non-category CDs).
             aura_types::SPELL_AURA_MOD_COOLDOWN => {
@@ -548,8 +560,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     self.increase_speed_max_positive_pct.max(base_points);
             }
             aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED => {
-                self.increase_mounted_speed_max_positive_pct =
-                    self.increase_mounted_speed_max_positive_pct.max(base_points);
+                self.increase_mounted_speed_max_positive_pct = self
+                    .increase_mounted_speed_max_positive_pct
+                    .max(base_points);
             }
             aura_types::SPELL_AURA_MOD_DECREASE_SPEED => {
                 self.decrease_speed_max_negative_pct =
@@ -574,16 +587,18 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     .max(base_points);
             }
             aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK => {
-                self.flight_speed_not_stack_max_positive_pct =
-                    self.flight_speed_not_stack_max_positive_pct.max(base_points);
+                self.flight_speed_not_stack_max_positive_pct = self
+                    .flight_speed_not_stack_max_positive_pct
+                    .max(base_points);
             }
             // Batch 22 (P2.103): active MiscValue-free vehicle-flight, flight/ghost, and CC state auras.
             // `Unit.cpp:8334` uses max-positive for player-controlled vehicles; `Unit.cpp:8351` sums for non-mounted flight.
             aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED => {
                 self.vehicle_flight_speed_max_positive_pct =
                     self.vehicle_flight_speed_max_positive_pct.max(base_points);
-                self.vehicle_flight_speed_pct_bonus =
-                    self.vehicle_flight_speed_pct_bonus.saturating_add(base_points);
+                self.vehicle_flight_speed_pct_bonus = self
+                    .vehicle_flight_speed_pct_bonus
+                    .saturating_add(base_points);
             }
             // `SpellMgr.cpp:754`, `SpellInfo.cpp:2183`: presence checks.
             aura_types::SPELL_AURA_FLY => self.can_fly = true,
@@ -631,12 +646,14 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.combat_speed_pct_mod = self.combat_speed_pct_mod.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_OVERRIDE_SPELL_POWER_BY_AP_PCT => {
-                self.override_spell_power_by_ap_pct =
-                    self.override_spell_power_by_ap_pct.saturating_add(base_points);
+                self.override_spell_power_by_ap_pct = self
+                    .override_spell_power_by_ap_pct
+                    .saturating_add(base_points);
             }
             aura_types::SPELL_AURA_OVERRIDE_ATTACK_POWER_BY_SP_PCT => {
-                self.override_attack_power_by_sp_pct =
-                    self.override_attack_power_by_sp_pct.saturating_add(base_points);
+                self.override_attack_power_by_sp_pct = self
+                    .override_attack_power_by_sp_pct
+                    .saturating_add(base_points);
             }
             // Batch 25 (P2.112): active MiscValue-free sight, teleport return, empathy,
             // language, reagent, pet-spec, and cosmetic mount auras

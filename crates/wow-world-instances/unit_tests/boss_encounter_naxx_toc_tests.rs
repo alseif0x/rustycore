@@ -11,12 +11,12 @@ use wow_map::Map;
 
 use crate::boss_encounters::{BossEncounterActionLikeCpp, RaidDifficultyLikeCpp};
 use crate::boss_encounters_naxx_toc::{
-    BOSS_ID_SAPPHIRON_LIKE_CPP, NPC_FACTION_CHAMPIONS_CONTROLLER_LIKE_CPP,
-    NPC_FEUGEN_LIKE_CPP, NPC_FOUR_HORSEMEN_BARON_LIKE_CPP, NPC_HEIGAN_LIKE_CPP,
-    NPC_LOATHEB_LIKE_CPP, NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP,
-    NPC_NORTHREND_BEASTS_DREADSCALE_LIKE_CPP, NPC_NORTHREND_BEASTS_GORMOK_LIKE_CPP,
-    NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP, NPC_SAPPHIRON_LIKE_CPP, NPC_STALAGG_LIKE_CPP,
-    NPC_THADDIUS_LIKE_CPP, NPC_TWIN_VALKYR_FJOLA_LIKE_CPP, SPELL_BEASTS_FURIOUS_CHARGE_LIKE_CPP,
+    BOSS_ID_SAPPHIRON_LIKE_CPP, NPC_FACTION_CHAMPIONS_CONTROLLER_LIKE_CPP, NPC_FEUGEN_LIKE_CPP,
+    NPC_FOUR_HORSEMEN_BARON_LIKE_CPP, NPC_HEIGAN_LIKE_CPP, NPC_LOATHEB_LIKE_CPP,
+    NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP, NPC_NORTHREND_BEASTS_DREADSCALE_LIKE_CPP,
+    NPC_NORTHREND_BEASTS_GORMOK_LIKE_CPP, NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP,
+    NPC_SAPPHIRON_LIKE_CPP, NPC_STALAGG_LIKE_CPP, NPC_THADDIUS_LIKE_CPP,
+    NPC_TWIN_VALKYR_FJOLA_LIKE_CPP, SPELL_BEASTS_FURIOUS_CHARGE_LIKE_CPP,
     SPELL_BEASTS_IMPALE_LIKE_CPP, SPELL_BEASTS_JORMUNGAR_ENRAGE_LIKE_CPP,
     SPELL_CHAMPS_HEROISM_LIKE_CPP, SPELL_CHAMPS_PVP_TRINKET_LIKE_CPP,
     SPELL_HEIGAN_PLAGUE_CLOUD_LIKE_CPP, SPELL_HORSEMEN_BARON_MARK_LIKE_CPP,
@@ -66,7 +66,10 @@ fn naxxramas_wing_bosses_and_sapphiron_exit_door_match_cpp() {
     let dance = heigan.tick_like_cpp(90_000, 70);
     assert!(has_spell(&dance, SPELL_HEIGAN_PLAGUE_CLOUD_LIKE_CPP));
     let back_to_fight = heigan.tick_like_cpp(45_000, 70);
-    assert!(!has_spell(&back_to_fight, SPELL_HEIGAN_PLAGUE_CLOUD_LIKE_CPP));
+    assert!(!has_spell(
+        &back_to_fight,
+        SPELL_HEIGAN_PLAGUE_CLOUD_LIKE_CPP
+    ));
 
     // 2. Loatheb: Necrotic Aura + Inevitable Doom accelerates to 15s after 5 minutes.
     let mut loatheb = WotlkNaxxTocBossEncounterLikeCpp::for_npc_entry_like_cpp(
@@ -123,20 +126,34 @@ fn naxxramas_wing_bosses_and_sapphiron_exit_door_match_cpp() {
     .unwrap();
     let _ = sapph.on_engage_like_cpp();
     let _ = sapph.tick_like_cpp(45_000, 60); // Take flight (2 icebolts on 10-man)
-    assert!(has_spell(&sapph.tick_like_cpp(4_000, 60), SPELL_SAPPHIRON_ICEBOLT_LIKE_CPP));
-    assert!(has_spell(&sapph.tick_like_cpp(4_000, 60), SPELL_SAPPHIRON_ICEBOLT_LIKE_CPP));
-    assert!(has_spell(&sapph.tick_like_cpp(4_000, 60), SPELL_SAPPHIRON_FROST_BREATH_LIKE_CPP));
+    assert!(has_spell(
+        &sapph.tick_like_cpp(4_000, 60),
+        SPELL_SAPPHIRON_ICEBOLT_LIKE_CPP
+    ));
+    assert!(has_spell(
+        &sapph.tick_like_cpp(4_000, 60),
+        SPELL_SAPPHIRON_ICEBOLT_LIKE_CPP
+    ));
+    assert!(has_spell(
+        &sapph.tick_like_cpp(4_000, 60),
+        SPELL_SAPPHIRON_FROST_BREATH_LIKE_CPP
+    ));
     assert!(has_done(&sapph.on_death_like_cpp()));
 
     let map_id = INSTANCE_MAP_NAXXRAMAS_LIKE_CPP;
     let instance_id = 53_301;
     instance_script_clear_like_cpp(map_id, instance_id);
-    assert!(instance_script_register_for_map_like_cpp(map_id, instance_id));
+    assert!(instance_script_register_for_map_like_cpp(
+        map_id,
+        instance_id
+    ));
     let mut map = Map::new(u32::from(map_id), instance_id, Default::default(), 300_000);
     let door_guid = ObjectGuid::create_gameobject_like_cpp(1, map_id, 181_225, 1);
     let mut door = GameObject::new();
     door.world_mut().object_mut().create(door_guid);
-    door.world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+    door.world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .unwrap();
     map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(door).unwrap())
         .unwrap();
     assert_eq!(
@@ -177,7 +194,10 @@ fn trial_of_the_crusader_remaining_three_encounters_match_cpp() {
     )
     .unwrap();
     let _ = beasts.on_engage_like_cpp();
-    assert!(has_spell(&beasts.tick_like_cpp(10_000, 80), SPELL_BEASTS_IMPALE_LIKE_CPP));
+    assert!(has_spell(
+        &beasts.tick_like_cpp(10_000, 80),
+        SPELL_BEASTS_IMPALE_LIKE_CPP
+    ));
     let stage2 = beasts.on_northrend_beast_died_like_cpp(NPC_NORTHREND_BEASTS_GORMOK_LIKE_CPP);
     assert_eq!(stage2.len(), 2); // Summons Acidmaw + Dreadscale
     let enrage = beasts.on_northrend_beast_died_like_cpp(NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP);
@@ -190,9 +210,9 @@ fn trial_of_the_crusader_remaining_three_encounters_match_cpp() {
     )));
     let crash = beasts.tick_like_cpp(35_000, 75);
     assert!(has_spell(&crash, SPELL_BEASTS_FURIOUS_CHARGE_LIKE_CPP));
-    assert!(has_done(
-        &beasts.on_northrend_beast_died_like_cpp(NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP)
-    ));
+    assert!(has_done(&beasts.on_northrend_beast_died_like_cpp(
+        NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP
+    )));
 
     // 2. Faction Champions: 6 champions on 10-man, PvP Trinket on CC, Heroism at 35s.
     let mut champs = WotlkNaxxTocBossEncounterLikeCpp::for_npc_entry_like_cpp(
@@ -201,8 +221,14 @@ fn trial_of_the_crusader_remaining_three_encounters_match_cpp() {
     )
     .unwrap();
     let _ = champs.on_engage_like_cpp();
-    assert!(has_spell(&champs.on_faction_champion_cc_like_cpp(), SPELL_CHAMPS_PVP_TRINKET_LIKE_CPP));
-    assert!(has_spell(&champs.tick_like_cpp(35_000, 60), SPELL_CHAMPS_HEROISM_LIKE_CPP));
+    assert!(has_spell(
+        &champs.on_faction_champion_cc_like_cpp(),
+        SPELL_CHAMPS_PVP_TRINKET_LIKE_CPP
+    ));
+    assert!(has_spell(
+        &champs.tick_like_cpp(35_000, 60),
+        SPELL_CHAMPS_HEROISM_LIKE_CPP
+    ));
     for _ in 0..5 {
         assert!(champs.on_faction_champion_died_like_cpp().is_empty());
     }
@@ -215,7 +241,13 @@ fn trial_of_the_crusader_remaining_three_encounters_match_cpp() {
     )
     .unwrap();
     let _ = twins.on_engage_like_cpp();
-    assert!(has_spell(&twins.tick_like_cpp(45_000, 80), SPELL_VALKYR_LIGHT_VORTEX_LIKE_CPP));
-    assert!(has_spell(&twins.tick_like_cpp(45_000, 65), SPELL_VALKYR_DARK_PACT_LIKE_CPP));
+    assert!(has_spell(
+        &twins.tick_like_cpp(45_000, 80),
+        SPELL_VALKYR_LIGHT_VORTEX_LIKE_CPP
+    ));
+    assert!(has_spell(
+        &twins.tick_like_cpp(45_000, 65),
+        SPELL_VALKYR_DARK_PACT_LIKE_CPP
+    ));
     assert!(has_done(&twins.on_death_like_cpp()));
 }

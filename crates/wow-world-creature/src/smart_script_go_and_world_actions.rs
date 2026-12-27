@@ -35,9 +35,7 @@ use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
 use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
-use crate::smart_script_world_actions::{
-    is_nonzero_position, resolve_player_targets,
-};
+use crate::smart_script_world_actions::{is_nonzero_position, resolve_player_targets};
 
 /// C++ `QUEST_STATUS_INCOMPLETE` (`QuestDef.h`).
 const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
@@ -282,17 +280,25 @@ pub(crate) fn resolve_creature_targets_like_cpp(
                     target.params[3] as usize,
                     None,
                 ),
-                SmartTargetType::CreatureDistance => {
-                    (0.0, target.params[1] as f32, target.params[2] as usize, None)
-                }
+                SmartTargetType::CreatureDistance => (
+                    0.0,
+                    target.params[1] as f32,
+                    target.params[2] as usize,
+                    None,
+                ),
                 _ => {
-                    let dist = if target.params[1] != 0 { target.params[1] } else { 100 };
+                    let dist = if target.params[1] != 0 {
+                        target.params[1]
+                    } else {
+                        100
+                    };
                     (0.0, dist as f32, 1, Some(target.params[2] == 0))
                 }
             };
             let min_sq = min_dist * min_dist;
             let max_sq = max_dist * max_dist;
-            let nearby = map.nearby_cell_guids_like_cpp(source_pos.x, source_pos.y, max_dist.max(1.0));
+            let nearby =
+                map.nearby_cell_guids_like_cpp(source_pos.x, source_pos.y, max_dist.max(1.0));
             let mut candidates: Vec<(f32, ObjectGuid)> = Vec::new();
             for cg in nearby.grid.creatures {
                 if cg == source_guid {
@@ -314,7 +320,10 @@ pub(crate) fn resolve_creature_targets_like_cpp(
                     candidates.push((dist_sq, cg));
                 }
             }
-            candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.counter().cmp(&b.1.counter())));
+            candidates.sort_by(|a, b| {
+                a.0.total_cmp(&b.0)
+                    .then_with(|| a.1.counter().cmp(&b.1.counter()))
+            });
             if max_size > 0 && candidates.len() > max_size {
                 candidates.truncate(max_size);
             }
@@ -370,13 +379,10 @@ pub(crate) fn resolve_world_object_targets_like_cpp(
                 recipients
                     .iter()
                     .filter(|r| {
-                        r.is_in_world
-                            && r.map_id == map_id
-                            && r.instance_id == instance_id
-                            && {
-                                let d2 = origin.distance_sq(&r.position);
-                                d2 >= min_sq && d2 <= max_sq
-                            }
+                        r.is_in_world && r.map_id == map_id && r.instance_id == instance_id && {
+                            let d2 = origin.distance_sq(&r.position);
+                            d2 >= min_sq && d2 <= max_sq
+                        }
                     })
                     .map(|r| r.guid)
                     .collect()
@@ -479,13 +485,15 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 3 => Some(LootState::JustDeactivated),
                 _ => None,
             };
-            let (Some(loot_state), Some(map_entry)) =
-                (loot_state, map_guard.find_map_mut(u32::from(map_id), instance_id))
-            else {
+            let (Some(loot_state), Some(map_entry)) = (
+                loot_state,
+                map_guard.find_map_mut(u32::from(map_id), instance_id),
+            ) else {
                 return None;
             };
             let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
+            let go_guids =
+                resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 let outcome = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
@@ -498,7 +506,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 );
                 if outcome.new_loot_state == Some(loot_state) {
                     summary.state_mutations += 1;
-                    if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+                    if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated
+                    {
                         summary.pending_go_loot_state_events.push((
                             map_id,
                             instance_id,
@@ -520,13 +529,15 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 25 => Some(GoState::TransportStopped),
                 _ => None,
             };
-            let (Some(go_state), Some(map_entry)) =
-                (go_state, map_guard.find_map_mut(u32::from(map_id), instance_id))
-            else {
+            let (Some(go_state), Some(map_entry)) = (
+                go_state,
+                map_guard.find_map_mut(u32::from(map_id), instance_id),
+            ) else {
                 return None;
             };
             let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
+            let go_guids =
+                resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             for go_guid in go_guids {
                 if map_entry
                     .map_mut()
@@ -544,7 +555,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 return None;
             };
             let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
+            let go_guids =
+                resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 // C++ SmartScript.cpp:714-715: SetLootState(GO_READY); UseDoorOrButton(0, false, unit);
@@ -594,15 +606,20 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 return None;
             };
             let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
+            let go_guids =
+                resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
-                let needs_reset = map_entry
-                    .map()
-                    .get_typed_game_object(go_guid)
-                    .is_some_and(|go| {
-                        !matches!(go.loot_state(), LootState::Ready | LootState::JustDeactivated)
-                    });
+                let needs_reset =
+                    map_entry
+                        .map()
+                        .get_typed_game_object(go_guid)
+                        .is_some_and(|go| {
+                            !matches!(
+                                go.loot_state(),
+                                LootState::Ready | LootState::JustDeactivated
+                            )
+                        });
                 if !needs_reset {
                     continue;
                 }
@@ -651,7 +668,11 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let mut go = GameObject::new();
             go.world_mut().object_mut().create(go_guid);
             go.world_mut().object_mut().set_entry(entry);
-            if go.world_mut().set_map(u32::from(map_id), instance_id).is_err() {
+            if go
+                .world_mut()
+                .set_map(u32::from(map_id), instance_id)
+                .is_err()
+            {
                 return None;
             }
             go.world_mut().relocate(spawn_pos);
@@ -847,13 +868,13 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             }
             let players = resolve_player_targets(&target, map_id, instance_id, false, recipients);
             for player_guid in players {
-                summary
-                    .pending_player_actions
-                    .push(SmartScriptPendingPlayerActionLikeCpp::AddItem {
+                summary.pending_player_actions.push(
+                    SmartScriptPendingPlayerActionLikeCpp::AddItem {
                         player_guid,
                         item_id,
                         count,
-                    });
+                    },
+                );
             }
             None
         }
@@ -864,14 +885,15 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             if taxi_path_id == 0 {
                 return None;
             }
-            for player_guid in resolve_player_targets(&target, map_id, instance_id, false, recipients)
+            for player_guid in
+                resolve_player_targets(&target, map_id, instance_id, false, recipients)
             {
-                summary
-                    .pending_player_actions
-                    .push(SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi {
+                summary.pending_player_actions.push(
+                    SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi {
                         player_guid,
                         taxi_path_id,
-                    });
+                    },
+                );
             }
             None
         }
@@ -880,7 +902,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 return None;
             };
             let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
+            let go_guids =
+                resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(go_guid)

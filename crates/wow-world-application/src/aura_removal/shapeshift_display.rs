@@ -194,11 +194,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 let _ = self
                     .player
                     .packet_publication_like_cpp()
-                    .publish_and_broadcast_player_values_update_like_cpp(
-                        player_guid,
-                        pos,
-                        &update,
-                    );
+                    .publish_and_broadcast_player_values_update_like_cpp(player_guid, pos, &update);
             }
             self.mount
                 .update_player_collision_height_like_cpp(&self.player, self.consumer_test);

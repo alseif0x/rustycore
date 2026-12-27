@@ -29,12 +29,12 @@ use wow_world_core::session::{MovementTransportMembershipLikeCpp, ProgressionCat
 use wow_world_core::terrain::zone_and_area_for_position_like_cpp;
 
 use crate::CreatureSpawnCatalogsLikeCpp;
+use crate::corpse_handlers::CorpseHostLikeCpp;
 use crate::movement_acks::{
     handle_fall_like_cpp, handle_move_spline_done_taxi_like_cpp, handle_under_map_like_cpp,
     record_validated_movement_ack_like_cpp, request_jump_proc_like_cpp,
     sanitize_movement_info_represented_like_cpp,
 };
-use crate::corpse_handlers::CorpseHostLikeCpp;
 use crate::movement_host::PlayerMovementHostLikeCpp;
 
 pub const SPELL_AURA_INTERRUPT_FLAG_TURNING_LIKE_CPP: u32 = 0x0000_0010;
@@ -367,11 +367,12 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
         }
         // C++ `Unit.cpp:7841-7847` / `Vehicle::RelocatePassengers`: keep multi-passenger
         // mount passengers & accessories synced with player vehicle movement.
-        relocated_passengers = crate::vehicle_accessories::relocate_vehicle_passengers_from_core_like_cpp(
-            host.core(),
-            mover_guid,
-            info.position,
-        );
+        relocated_passengers =
+            crate::vehicle_accessories::relocate_vehicle_passengers_from_core_like_cpp(
+                host.core(),
+                mover_guid,
+                info.position,
+            );
         // C++ `WorldObject::UpdatePositionData` -> `Unit::ProcessPositionDataChanged` ->
         // `Player::ProcessTerrainStatusUpdate` (`Object.cpp:999-1015`, `TerrainMgr.cpp:325-472`):
         // resolve static VMap WMO area/outdoors/liquid + `.map` terrain, stamp canonical

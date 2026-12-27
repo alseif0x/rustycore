@@ -70,7 +70,8 @@ pub async fn apply_durable_represented_loot_money_payout_like_cpp<H: LootSession
         if let Some(progress) = criteria {
             host.hub_ref().apply_loot_money_criteria(progress);
         }
-        let looted_copper = durable_applied_amount.max(u64::from(notify.money).saturating_add(u64::from(notify.money_mod)));
+        let looted_copper = durable_applied_amount
+            .max(u64::from(notify.money).saturating_add(u64::from(notify.money_mod)));
         if looted_copper > 0 {
             let _ = host
                 .hub_ref()

@@ -239,7 +239,8 @@ impl SessionSpellState {
         spell_id: i32,
         visual: &SpellCastVisual,
     ) -> bool {
-        self.last_taken_power_costs_like_cpp = wow_entities::SpellConsumedPowerCostsLikeCpp::default();
+        self.last_taken_power_costs_like_cpp =
+            wow_entities::SpellConsumedPowerCostsLikeCpp::default();
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
         let Some((caster_create_mana, power_costs, before_power, check_result)) =
             self.spell_power_cost_snapshot_like_cpp(hub, spell_info, cast_id, spell_id, "take")
@@ -384,11 +385,7 @@ impl SessionSpellState {
                 #[cfg(any(test, feature = "test-fixtures"))]
                 for (_, slot, current, max) in &after_power {
                     if let Some(slot) = slot {
-                        hub.set_represented_player_power_slot_like_cpp(
-                            *slot,
-                            *current,
-                            Some(*max),
-                        );
+                        hub.set_represented_player_power_slot_like_cpp(*slot, *current, Some(*max));
                     }
                 }
                 if trace_spell_power {

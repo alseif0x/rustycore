@@ -141,31 +141,33 @@ pub fn get_unit_condition_variable_like_cpp(
     value: i32,
 ) -> i32 {
     match variable {
-        1 => i32::from(unit.race),                                      // Race
-        2 => i32::from(unit.class_id),                                  // Class
-        3 => i32::from(unit.level),                                     // Level
-        4 => i32::from(other.is_some_and(|o| o.guid == unit.guid)),     // IsSelf
-        5 => i32::from(other.is_some_and(|o| {
-            o.guid != 0 && unit.charmer_or_owner_guid() == o.guid
-        })),                                                            // IsMyPet
-        6 => i32::from(other.is_some_and(|o| {
-            unit.guid != 0 && o.charmer_or_owner_guid() == unit.guid
-        })),                                                            // IsMaster
-        7 => i32::from(other.is_some_and(|o| {
-            unit.guid != 0 && o.target_guid == unit.guid
-        })),                                                            // IsTarget
-        8 => i32::from(other.is_some() && unit.can_assist_other),       // CanAssist
-        9 => i32::from(other.is_some() && unit.can_attack_other),       // CanAttack
+        1 => i32::from(unit.race),                                  // Race
+        2 => i32::from(unit.class_id),                              // Class
+        3 => i32::from(unit.level),                                 // Level
+        4 => i32::from(other.is_some_and(|o| o.guid == unit.guid)), // IsSelf
+        5 => {
+            i32::from(other.is_some_and(|o| o.guid != 0 && unit.charmer_or_owner_guid() == o.guid))
+        } // IsMyPet
+        6 => i32::from(
+            other.is_some_and(|o| unit.guid != 0 && o.charmer_or_owner_guid() == unit.guid),
+        ), // IsMaster
+        7 => i32::from(other.is_some_and(|o| unit.guid != 0 && o.target_guid == unit.guid)), // IsTarget
+        8 => i32::from(other.is_some() && unit.can_assist_other), // CanAssist
+        9 => i32::from(other.is_some() && unit.can_attack_other), // CanAttack
         10 => i32::from(unit.charmed_guid != 0 || unit.minion_guid != 0), // HasPet
-        11 => i32::from(unit.has_weapon),                               // HasWeapon
-        12 => unit.health_pct_like_cpp(),                               // HealthPct
-        13 => unit.mana_pct,                                            // ManaPct
-        14 => unit.rage_pct,                                            // RagePct
-        15 => unit.energy_pct,                                          // EnergyPct
-        16 => unit.combo_points,                                        // ComboPoints
+        11 => i32::from(unit.has_weapon),                         // HasWeapon
+        12 => unit.health_pct_like_cpp(),                         // HealthPct
+        13 => unit.mana_pct,                                      // ManaPct
+        14 => unit.rage_pct,                                      // RagePct
+        15 => unit.energy_pct,                                    // EnergyPct
+        16 => unit.combo_points,                                  // ComboPoints
         17 => {
             // HasHelpfulAuraSpell
-            if unit.auras.iter().any(|a| !a.is_negative && a.spell_id == value) {
+            if unit
+                .auras
+                .iter()
+                .any(|a| !a.is_negative && a.spell_id == value)
+            {
                 value
             } else {
                 0
@@ -202,7 +204,11 @@ pub fn get_unit_condition_variable_like_cpp(
         }
         20 => {
             // HasHarmfulAuraSpell
-            if unit.auras.iter().any(|a| a.is_negative && a.spell_id == value) {
+            if unit
+                .auras
+                .iter()
+                .any(|a| a.is_negative && a.spell_id == value)
+            {
                 value
             } else {
                 0
@@ -254,10 +260,10 @@ pub fn get_unit_condition_variable_like_cpp(
                 0
             }
         }
-        31 => i32::from(unit.in_combat),                                // InCombat
-        32 => i32::from(unit.is_moving),                                // IsMoving
-        33 | 34 => i32::from(unit.is_casting),                          // IsCasting / IsCastingSpell
-        35 | 36 => i32::from(unit.is_channeling),                       // IsChanneling / IsChannelingSpell
+        31 => i32::from(unit.in_combat),          // InCombat
+        32 => i32::from(unit.is_moving),          // IsMoving
+        33 | 34 => i32::from(unit.is_casting),    // IsCasting / IsCastingSpell
+        35 | 36 => i32::from(unit.is_channeling), // IsChanneling / IsChannelingSpell
         37 => unit
             .attackers
             .iter()
@@ -269,11 +275,9 @@ pub fn get_unit_condition_variable_like_cpp(
                     att,
                 )
             })
-            .count() as i32,                                            // NumberOfMeleeAttackers
-        38 => i32::from(other.is_some_and(|o| {
-            o.guid != 0 && unit.target_guid == o.guid
-        })),                                                            // IsAttackingMe
-        39 => other.map_or(0, |o| unit_distance_3d(unit.position, o.position) as i32), // Range
+            .count() as i32, // NumberOfMeleeAttackers
+        38 => i32::from(other.is_some_and(|o| o.guid != 0 && unit.target_guid == o.guid)), // IsAttackingMe
+        39 => other.map_or(0, |o| unit_distance_3d(unit.position, o.position) as i32),     // Range
         40 => i32::from(other.is_some_and(|o| {
             is_within_melee_range_like_cpp(
                 unit.position,
@@ -285,15 +289,18 @@ pub fn get_unit_condition_variable_like_cpp(
                     is_player_controlled: o.is_player_controlled,
                 },
             )
-        })),                                                            // InMeleeRange
-        42 => i32::from(unit.auras.iter().any(|a| a.is_negative && a.canceled_by_damage)), // HasHarmfulAuraCanceledByDamage
-        43 => i32::from(
+        })), // InMeleeRange
+        42 => i32::from(
             unit.auras
                 .iter()
-                .any(|a| a.effect_auras.contains(&SPELL_AURA_PERIODIC_DAMAGE_LIKE_CPP)),
-        ),                                                              // HasHarmfulAuraWithPeriodicDamage
-        44 => unit.threat_list_size,                                    // NumberOfEnemies
-        54 => unit.attackers.len() as i32,                              // NumberOfAttackers
+                .any(|a| a.is_negative && a.canceled_by_damage),
+        ), // HasHarmfulAuraCanceledByDamage
+        43 => i32::from(unit.auras.iter().any(|a| {
+            a.effect_auras
+                .contains(&SPELL_AURA_PERIODIC_DAMAGE_LIKE_CPP)
+        })), // HasHarmfulAuraWithPeriodicDamage
+        44 => unit.threat_list_size,       // NumberOfEnemies
+        54 => unit.attackers.len() as i32, // NumberOfAttackers
         55 => unit
             .attackers
             .iter()
@@ -305,8 +312,8 @@ pub fn get_unit_condition_variable_like_cpp(
                     att,
                 )
             })
-            .count() as i32,                                            // NumberOfRangedAttackers
-        56 => unit.creature_type,                                       // CreatureType
+            .count() as i32, // NumberOfRangedAttackers
+        56 => unit.creature_type,          // CreatureType
         57 => i32::from(unit.target_reach.is_some_and(|t| {
             is_within_melee_range_like_cpp(
                 unit.position,
@@ -314,7 +321,7 @@ pub fn get_unit_condition_variable_like_cpp(
                 unit.is_player_controlled,
                 t,
             )
-        })),                                                            // IsMeleeAttacking
+        })), // IsMeleeAttacking
         58 => i32::from(unit.target_reach.is_some_and(|t| {
             !is_within_melee_range_like_cpp(
                 unit.position,
@@ -322,51 +329,61 @@ pub fn get_unit_condition_variable_like_cpp(
                 unit.is_player_controlled,
                 t,
             )
-        })),                                                            // IsRangedAttacking
-        59 => unit.health.min(i32::MAX as u64) as i32,                  // Health
-        60 => if unit.known_spells.contains(&value) { value } else { 0 }, // SpellKnown
+        })), // IsRangedAttacking
+        59 => unit.health.min(i32::MAX as u64) as i32, // Health
+        60 => {
+            if unit.known_spells.contains(&value) {
+                value
+            } else {
+                0
+            }
+        } // SpellKnown
         61 => i32::from(
             value >= 0
                 && unit
                     .auras
                     .iter()
                     .any(|a| a.is_negative && a.effect_auras.contains(&value)),
-        ),                                                              // HasHarmfulAuraEffect
-        63 => i32::from(unit.is_player),                                // IsPlayer
-        68 => i32::from(unit.critter_guid != 0),                        // HasCritter
-        69 => i32::from(unit.totem_slots_occupied[0]),                  // HasTotemInSlot1
-        70 => i32::from(unit.totem_slots_occupied[1]),                  // HasTotemInSlot2
-        71 => i32::from(unit.totem_slots_occupied[2]),                  // HasTotemInSlot3
-        72 => i32::from(unit.totem_slots_occupied[3]),                  // HasTotemInSlot4
-        74 => unit.entry as i32,                                        // Creature
-        76 => if unit.auras.iter().any(|a| a.spell_id == value) { value } else { 0 }, // HasAura
-        77 => i32::from(other.is_some() && unit.is_enemy_of_other),     // IsEnemy
-        78 => i32::from(unit.is_player && unit.spec_melee),             // IsSpecMelee
-        79 => i32::from(unit.is_player && unit.spec_tank),              // IsSpecTank
-        80 => i32::from(unit.is_player && unit.spec_ranged),            // IsSpecRanged
-        81 => i32::from(unit.is_player && unit.spec_healer),            // IsSpecHealer
+        ), // HasHarmfulAuraEffect
+        63 => i32::from(unit.is_player),   // IsPlayer
+        68 => i32::from(unit.critter_guid != 0), // HasCritter
+        69 => i32::from(unit.totem_slots_occupied[0]), // HasTotemInSlot1
+        70 => i32::from(unit.totem_slots_occupied[1]), // HasTotemInSlot2
+        71 => i32::from(unit.totem_slots_occupied[2]), // HasTotemInSlot3
+        72 => i32::from(unit.totem_slots_occupied[3]), // HasTotemInSlot4
+        74 => unit.entry as i32,           // Creature
+        76 => {
+            if unit.auras.iter().any(|a| a.spell_id == value) {
+                value
+            } else {
+                0
+            }
+        } // HasAura
+        77 => i32::from(other.is_some() && unit.is_enemy_of_other), // IsEnemy
+        78 => i32::from(unit.is_player && unit.spec_melee), // IsSpecMelee
+        79 => i32::from(unit.is_player && unit.spec_tank), // IsSpecTank
+        80 => i32::from(unit.is_player && unit.spec_ranged), // IsSpecRanged
+        81 => i32::from(unit.is_player && unit.spec_healer), // IsSpecHealer
         82 => i32::from(unit.is_creature && unit.is_player_controlled), // IsPlayerControlledNPC
-        83 => i32::from(unit.health == 0),                              // IsDying
-        85 => i32::from(unit.is_mounted),                               // IsMounted
+        83 => i32::from(unit.health == 0), // IsDying
+        85 => i32::from(unit.is_mounted),  // IsMounted
         87 => i32::from(other.is_some_and(|o| {
             unit.guid != 0 && (o.charmer_guid == unit.guid || o.creator_guid == unit.guid)
-        })),                                                            // IsMySummon
+        })), // IsMySummon
         88 => i32::from(other.is_some_and(|o| {
             o.guid != 0 && (unit.charmer_guid == o.guid || unit.creator_guid == o.guid)
-        })),                                                            // IsSummoner
-        89 => i32::from(other.is_some_and(|o| {
-            o.guid != 0 && unit.target_guid == o.guid
-        })),                                                            // IsMyTarget
-        90 => i32::from(unit.sex),                                      // Sex
-        93 => i32::from(unit.is_flying),                                // IsFlying
-        94 => i32::from(unit.is_hovering),                              // IsHovering
+        })), // IsSummoner
+        89 => i32::from(other.is_some_and(|o| o.guid != 0 && unit.target_guid == o.guid)), // IsMyTarget
+        90 => i32::from(unit.sex),                                                         // Sex
+        93 => i32::from(unit.is_flying),   // IsFlying
+        94 => i32::from(unit.is_hovering), // IsHovering
         95 => i32::from(
             value >= 0
                 && unit
                     .auras
                     .iter()
                     .any(|a| !a.is_negative && a.effect_auras.contains(&value)),
-        ),                                                              // HasHelpfulAuraEffect
+        ), // HasHelpfulAuraEffect
         96 => {
             // HasHelpfulAuraSchool
             let bit = u32::try_from(value)

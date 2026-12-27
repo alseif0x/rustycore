@@ -193,7 +193,9 @@ pub(super) async fn handle_mute<H: SessionHubHostLikeCpp>(host: &H, args: &str) 
         notify_player_system(
             host,
             guid,
-            &format!("Your chat has been disabled for {minutes} minutes by {muted_by}. Reason: {reason}."),
+            &format!(
+                "Your chat has been disabled for {minutes} minutes by {muted_by}. Reason: {reason}."
+            ),
         );
     }
     format!("Muted {display_name} (account {account_id}) for {minutes} minutes. Reason: {reason}")
@@ -378,7 +380,8 @@ pub(super) async fn handle_channel_set_ownership<H: SessionHubHostLikeCpp>(
         _ => return "Syntax: .channel set ownership <channel> <on|off>".to_string(),
     };
 
-    if let Some(port) = wow_world_core::channel_persistence::global_channel_persistence_port_like_cpp()
+    if let Some(port) =
+        wow_world_core::channel_persistence::global_channel_persistence_port_like_cpp()
     {
         match port
             .update_channel_ownership_like_cpp(channel_name.to_owned(), grant_ownership)

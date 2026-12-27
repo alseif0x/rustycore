@@ -217,7 +217,9 @@ where
         Cmd::Mute => moderation::handle_mute(host, args).await,
         Cmd::Unmute => moderation::handle_unmute(host, args).await,
         Cmd::BanAccount => moderation::handle_ban(host, true, args).await,
-        Cmd::BanCharacter | Cmd::BanPlayerAccount => moderation::handle_ban(host, false, args).await,
+        Cmd::BanCharacter | Cmd::BanPlayerAccount => {
+            moderation::handle_ban(host, false, args).await
+        }
         Cmd::UnbanAccount => moderation::handle_unban(host, true, args).await,
         Cmd::UnbanCharacter | Cmd::UnbanPlayerAccount => {
             moderation::handle_unban(host, false, args).await
@@ -230,8 +232,12 @@ where
         Cmd::LookupTele => lookup_and_admin::handle_lookup_tele(args),
         Cmd::SendMessage => lookup_and_admin::handle_send_message(host, args),
         Cmd::SendMail => lookup_and_admin::handle_send_gm_mail(host, catalogs, "mail", args).await,
-        Cmd::SendMoney => lookup_and_admin::handle_send_gm_mail(host, catalogs, "money", args).await,
-        Cmd::SendItems => lookup_and_admin::handle_send_gm_mail(host, catalogs, "items", args).await,
+        Cmd::SendMoney => {
+            lookup_and_admin::handle_send_gm_mail(host, catalogs, "money", args).await
+        }
+        Cmd::SendItems => {
+            lookup_and_admin::handle_send_gm_mail(host, catalogs, "items", args).await
+        }
         Cmd::GuildCreate => lookup_and_admin::handle_guild_admin(host, "create", args),
         Cmd::GuildDelete => lookup_and_admin::handle_guild_admin(host, "delete", args),
         Cmd::GuildInvite => lookup_and_admin::handle_guild_admin(host, "invite", args),
@@ -257,31 +263,53 @@ where
         Cmd::TicketComplaintList => tickets::handle_ticket_list(TKind::Complaint, false),
         Cmd::TicketComplaintClosedList => tickets::handle_ticket_list(TKind::Complaint, true),
         Cmd::TicketComplaintView => tickets::handle_ticket_view(TKind::Complaint, args),
-        Cmd::TicketComplaintAssign => tickets::handle_ticket_assign(host, TKind::Complaint, args).await,
-        Cmd::TicketComplaintUnassign => tickets::handle_ticket_unassign(host, TKind::Complaint, args).await,
-        Cmd::TicketComplaintComment => tickets::handle_ticket_comment(host, TKind::Complaint, args).await,
-        Cmd::TicketComplaintClose => tickets::handle_ticket_close(host, TKind::Complaint, args).await,
-        Cmd::TicketComplaintDelete => tickets::handle_ticket_delete(host, TKind::Complaint, args).await,
+        Cmd::TicketComplaintAssign => {
+            tickets::handle_ticket_assign(host, TKind::Complaint, args).await
+        }
+        Cmd::TicketComplaintUnassign => {
+            tickets::handle_ticket_unassign(host, TKind::Complaint, args).await
+        }
+        Cmd::TicketComplaintComment => {
+            tickets::handle_ticket_comment(host, TKind::Complaint, args).await
+        }
+        Cmd::TicketComplaintClose => {
+            tickets::handle_ticket_close(host, TKind::Complaint, args).await
+        }
+        Cmd::TicketComplaintDelete => {
+            tickets::handle_ticket_delete(host, TKind::Complaint, args).await
+        }
         Cmd::TicketSuggestionList => tickets::handle_ticket_list(TKind::Suggestion, false),
         Cmd::TicketSuggestionClosedList => tickets::handle_ticket_list(TKind::Suggestion, true),
         Cmd::TicketSuggestionView => tickets::handle_ticket_view(TKind::Suggestion, args),
-        Cmd::TicketSuggestionAssign => tickets::handle_ticket_assign(host, TKind::Suggestion, args).await,
-        Cmd::TicketSuggestionUnassign => tickets::handle_ticket_unassign(host, TKind::Suggestion, args).await,
-        Cmd::TicketSuggestionComment => tickets::handle_ticket_comment(host, TKind::Suggestion, args).await,
-        Cmd::TicketSuggestionClose => tickets::handle_ticket_close(host, TKind::Suggestion, args).await,
-        Cmd::TicketSuggestionDelete => tickets::handle_ticket_delete(host, TKind::Suggestion, args).await,
+        Cmd::TicketSuggestionAssign => {
+            tickets::handle_ticket_assign(host, TKind::Suggestion, args).await
+        }
+        Cmd::TicketSuggestionUnassign => {
+            tickets::handle_ticket_unassign(host, TKind::Suggestion, args).await
+        }
+        Cmd::TicketSuggestionComment => {
+            tickets::handle_ticket_comment(host, TKind::Suggestion, args).await
+        }
+        Cmd::TicketSuggestionClose => {
+            tickets::handle_ticket_close(host, TKind::Suggestion, args).await
+        }
+        Cmd::TicketSuggestionDelete => {
+            tickets::handle_ticket_delete(host, TKind::Suggestion, args).await
+        }
         Cmd::TicketResetAll => tickets::handle_ticket_reset(host, None).await,
         Cmd::TicketResetBug => tickets::handle_ticket_reset(host, Some(TKind::Bug)).await,
-        Cmd::TicketResetComplaint => tickets::handle_ticket_reset(host, Some(TKind::Complaint)).await,
-        Cmd::TicketResetSuggestion => tickets::handle_ticket_reset(host, Some(TKind::Suggestion)).await,
+        Cmd::TicketResetComplaint => {
+            tickets::handle_ticket_reset(host, Some(TKind::Complaint)).await
+        }
+        Cmd::TicketResetSuggestion => {
+            tickets::handle_ticket_reset(host, Some(TKind::Suggestion)).await
+        }
         Cmd::TicketToggleSystem => tickets::handle_ticket_togglesystem(),
         Cmd::ServerShutdown => server_and_announce::handle_server_shutdown(host, args),
         Cmd::ServerShutdownCancel
         | Cmd::ServerRestartCancel
         | Cmd::ServerIdleShutdownCancel
-        | Cmd::ServerIdleRestartCancel => {
-            server_and_announce::handle_server_shutdown_cancel(host)
-        }
+        | Cmd::ServerIdleRestartCancel => server_and_announce::handle_server_shutdown_cancel(host),
         Cmd::ServerShutdownForce => server_and_announce::handle_server_shutdown_force(host, args),
         Cmd::ServerRestart => server_and_announce::handle_server_restart(host, args),
         Cmd::ServerRestartForce => server_and_announce::handle_server_restart_force(host, args),

@@ -157,11 +157,13 @@ fn criteria_tree_evaluates_all_operators_faction_gates_meta_cascade_and_timers()
     );
     assert_eq!(oa.achievements_earned, vec![562, 576]);
     // Sum operator: 3 + 2 = 5 >= 5.
-    assert!(cat.is_tree_completed_like_cpp(3000, true, &|cid| match cid {
-        101 => 3,
-        102 => 2,
-        _ => 0,
-    }));
+    assert!(
+        cat.is_tree_completed_like_cpp(3000, true, &|cid| match cid {
+            101 => 3,
+            102 => 2,
+            _ => 0,
+        })
+    );
 
     // Timed criteria start / tick / expire.
     let mut timer = TimedCriteriaTrackerLikeCpp::default();
@@ -192,9 +194,7 @@ fn criteria_tree_evaluates_all_operators_faction_gates_meta_cascade_and_timers()
 
 #[test]
 fn from_db2_stores_builds_catalog_with_faction_gates_meta_cascade_and_counter_skip() {
-    use wow_data::progression_rewards::{
-        AchievementEntry, CriteriaEntry, CriteriaTreeEntry,
-    };
+    use wow_data::progression_rewards::{AchievementEntry, CriteriaEntry, CriteriaTreeEntry};
 
     let mk_ach = |id, faction, flags, criteria_tree| AchievementEntry {
         id,
@@ -239,12 +239,18 @@ fn from_db2_stores_builds_catalog_with_faction_gates_meta_cascade_and_counter_sk
     };
 
     let achievements = AchievementStore::from_entries([
-        mk_ach(600, 1, 0, 5000), // Alliance-only
-        mk_ach(601, -1, 0, 5100), // Meta achievement
+        mk_ach(600, 1, 0, 5000),                                  // Alliance-only
+        mk_ach(601, -1, 0, 5100),                                 // Meta achievement
         mk_ach(602, -1, ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP, 5200), // Statistic counter
     ]);
     let criteria = CriteriaStore::from_entries([
-        mk_crit(700, CriteriaTypeLikeCpp::KillCreature, 36_597, 120, CRITERIA_FLAG_RESET_ON_START_LIKE_CPP),
+        mk_crit(
+            700,
+            CriteriaTypeLikeCpp::KillCreature,
+            36_597,
+            120,
+            CRITERIA_FLAG_RESET_ON_START_LIKE_CPP,
+        ),
         mk_crit(701, CriteriaTypeLikeCpp::EarnAchievement, 600, 0, 0),
     ]);
     let trees = CriteriaTreeStore::from_entries([
@@ -253,11 +259,8 @@ fn from_db2_stores_builds_catalog_with_faction_gates_meta_cascade_and_counter_sk
         mk_tree(5200, 700),
     ]);
 
-    let cat = CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(
-        &achievements,
-        &criteria,
-        &trees,
-    );
+    let cat =
+        CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(&achievements, &criteria, &trees);
     assert_eq!(cat.criteria_count(), 2);
     assert_eq!(cat.node_count(), 3);
     assert!(cat.criteria(700).unwrap().reset_on_start);

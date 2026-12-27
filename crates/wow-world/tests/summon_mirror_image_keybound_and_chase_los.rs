@@ -42,9 +42,9 @@ use wow_entities::{
     SpellCastTargetsLikeCpp, SpellCastVisualLikeCpp,
 };
 use wow_map::{MapKey, MapManager, StaticVMapLineOfSightProvider, VMapLineOfSightQuery};
+use wow_packet::WorldPacket;
 use wow_packet::packets::movement::MovementInfo;
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
-use wow_packet::WorldPacket;
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
 use wow_world::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_core::creature_movement::{
@@ -92,7 +92,11 @@ fn attach_player_session(
     canonical: Arc<Mutex<MapManager>>,
     registry: Arc<PlayerRegistry>,
     spell_store: Arc<SpellStore>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
     let (rtx, rrx) = flume::unbounded();
@@ -107,8 +111,11 @@ fn attach_player_session(
         player.unit_mut().set_health(1_500);
         player.unit_mut().set_level(80);
         player.unit_mut().set_death_state(DeathState::Alive);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
 
@@ -386,18 +393,15 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
         .spell_catalogs
         .spell_misc_store = Some(spell_misc_store);
 
-    async fn cast_summon(session: &mut WorldSession, summon_spell_id: i32, target_guid: ObjectGuid) {
+    async fn cast_summon(
+        session: &mut WorldSession,
+        summon_spell_id: i32,
+        target_guid: ObjectGuid,
+    ) {
         let item_gen = wow_core::ObjectGuidGenerator::new(HighGuid::Item, 1);
         let creature_spawns = wow_world_entities::CreatureSpawnCatalogsLikeCpp::default();
-        let cast_id = ObjectGuid::create_world_object(
-            HighGuid::Cast,
-            0,
-            1,
-            0,
-            0,
-            summon_spell_id as u32,
-            1,
-        );
+        let cast_id =
+            ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, summon_spell_id as u32, 1);
         execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
             session,
             &item_gen,
@@ -444,7 +448,8 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
     cast_summon(&mut summoner_session, summon_spell_id, target_guid).await;
     let ops = drain_opcodes(&tsrx);
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::SummonRequest as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::SummonRequest as u16),
         "SPELL_EFFECT_SUMMON_PLAYER must emit SMSG_SUMMON_REQUEST"
     );
 
@@ -456,9 +461,20 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
         w.flush_bits();
         WorldPacket::from_bytes(w.data())
     };
-    dispatch(&mut target_session, &catalogs, ClientOpcodes::SummonResponse, make_resp(false)).await;
+    dispatch(
+        &mut target_session,
+        &catalogs,
+        ClientOpcodes::SummonResponse,
+        make_resp(false),
+    )
+    .await;
     let (pending_after_decline, pos_after_decline) = SessionHubHostLikeCpp::core(&target_session)
-        .with_owned_player_like_cpp(|p| (p.gameplay_state().pending_summon, p.unit().world().position()))
+        .with_owned_player_like_cpp(|p| {
+            (
+                p.gameplay_state().pending_summon,
+                p.unit().world().position(),
+            )
+        })
         .unwrap();
     assert!(pending_after_decline.is_none());
     assert_eq!(pos_after_decline, target_start_pos);
@@ -474,7 +490,13 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
             spell_id: summon_spell_id,
         });
     });
-    dispatch(&mut target_session, &catalogs, ClientOpcodes::SummonResponse, make_resp(true)).await;
+    dispatch(
+        &mut target_session,
+        &catalogs,
+        ClientOpcodes::SummonResponse,
+        make_resp(true),
+    )
+    .await;
     let pos_after_expired = SessionHubHostLikeCpp::core(&target_session)
         .with_owned_player_like_cpp(|p| p.unit().world().position())
         .unwrap();
@@ -490,11 +512,20 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
             .combat
             .set_in_combat_with(enemy_guid, false, false);
     });
-    dispatch(&mut target_session, &catalogs, ClientOpcodes::SummonResponse, make_resp(true)).await;
+    dispatch(
+        &mut target_session,
+        &catalogs,
+        ClientOpcodes::SummonResponse,
+        make_resp(true),
+    )
+    .await;
     let (pending_after_combat_reject, pos_after_combat_reject) =
         SessionHubHostLikeCpp::core(&target_session)
             .with_owned_player_like_cpp(|p| {
-                (p.gameplay_state().pending_summon, p.unit().world().position())
+                (
+                    p.gameplay_state().pending_summon,
+                    p.unit().world().position(),
+                )
             })
             .unwrap();
     assert!(
@@ -518,8 +549,10 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
             },
             None,
         );
-        p.unit_mut().subsystems_mut().auras.insert_runtime_application_like_cpp(
-            AuraApplicationLikeCpp {
+        p.unit_mut()
+            .subsystems_mut()
+            .auras
+            .insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
                 spell_id: 59_099,
                 difficulty_id: 0,
                 caster_guid: target_guid,
@@ -537,11 +570,16 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
                 represented_misc_value: None,
                 represented_multiplier: 1.0,
                 applied_at: Instant::now(),
-            },
-        );
+            });
     });
     let _ = drain_opcodes(&tsrx);
-    dispatch(&mut target_session, &catalogs, ClientOpcodes::SummonResponse, make_resp(true)).await;
+    dispatch(
+        &mut target_session,
+        &catalogs,
+        ClientOpcodes::SummonResponse,
+        make_resp(true),
+    )
+    .await;
     let (in_flight, has_summon_aura, near_pending, near_dest) =
         SessionHubHostLikeCpp::core(&target_session)
             .with_owned_player_like_cpp(|p| {
@@ -560,7 +598,10 @@ async fn summon_request_and_summon_response_handle_accept_decline_expiry_and_gua
             .unwrap();
     let teleport_ops = drain_opcodes(&tsrx);
     assert!(!in_flight, "SummonIfPossible must finish taxi flight");
-    assert!(!has_summon_aura, "SummonIfPossible must remove SpellAuraInterruptFlags::SUMMON auras");
+    assert!(
+        !has_summon_aura,
+        "SummonIfPossible must remove SpellAuraInterruptFlags::SUMMON auras"
+    );
     assert!(near_pending, "same-map summon must initiate near teleport");
     assert_eq!(near_dest, Some((0, summoner_pos)));
     assert!(
@@ -622,16 +663,17 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
     );
     {
         let cat = wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut session);
-        cat.items.modified_appearance_store = Some(Arc::new(ItemModifiedAppearanceStore::from_entries([
-            ItemModifiedAppearanceEntry {
-                id: 501,
-                item_id: 77_001,
-                item_appearance_modifier_id: 0,
-                item_appearance_id: 901,
-                order_index: 0,
-                transmog_source_type_enum: 0,
-            },
-        ])));
+        cat.items.modified_appearance_store =
+            Some(Arc::new(ItemModifiedAppearanceStore::from_entries([
+                ItemModifiedAppearanceEntry {
+                    id: 501,
+                    item_id: 77_001,
+                    item_appearance_modifier_id: 0,
+                    item_appearance_id: 901,
+                    order_index: 0,
+                    transmog_source_type_enum: 0,
+                },
+            ])));
         cat.items.appearance_store = Some(Arc::new(ItemAppearanceStore::from_entries([
             ItemAppearanceEntry {
                 id: 901,
@@ -654,10 +696,12 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
         p.unit_mut().set_gender(Gender::Female);
         p.unit_mut().set_class(8);
         p.set_guild_id_like_cpp(77);
-        p.gameplay_state_mut().customizations.push(PlayerCustomizationChoice {
-            option_id: 10,
-            choice_id: 20,
-        });
+        p.gameplay_state_mut()
+            .customizations
+            .push(PlayerCustomizationChoice {
+                option_id: 10,
+                choice_id: 20,
+            });
         let mut helm = Item::new(0);
         helm.object_mut().create(helm_guid);
         helm.object_mut().set_entry(77_001);
@@ -679,33 +723,51 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
         p.set_inv_slot(0, helm_guid);
 
         let mut c1 = Creature::new(false);
-        c1.unit_mut().world_mut().object_mut().create(clone_from_player_guid);
+        c1.unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(clone_from_player_guid);
         c1.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c1.unit_mut().subsystems_mut().auras.register_applied_aura_effect_like_cpp(
-            AppliedAuraRef::new(45_204, player_guid, 0, 1),
-            SPELL_AURA_CLONE_CASTER,
-            0,
-            0,
-        );
+        c1.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(45_204, player_guid, 0, 1),
+                SPELL_AURA_CLONE_CASTER,
+                0,
+                0,
+            );
         map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c1).unwrap())
             .unwrap();
 
         let mut mob_creator = Creature::new(false);
-        mob_creator.unit_mut().world_mut().object_mut().create(mob_creator_guid);
+        mob_creator
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(mob_creator_guid);
         mob_creator.unit_mut().world_mut().set_map(0, 0).unwrap();
         mob_creator.unit_mut().set_display_id(12_345, true);
-        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(mob_creator).unwrap())
-            .unwrap();
+        map.add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_creature(mob_creator).unwrap(),
+        )
+        .unwrap();
 
         let mut c2 = Creature::new(false);
-        c2.unit_mut().world_mut().object_mut().create(clone_from_mob_guid);
+        c2.unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(clone_from_mob_guid);
         c2.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c2.unit_mut().subsystems_mut().auras.register_applied_aura_effect_like_cpp(
-            AppliedAuraRef::new(45_204, mob_creator_guid, 0, 1),
-            SPELL_AURA_CLONE_CASTER,
-            0,
-            0,
-        );
+        c2.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(45_204, mob_creator_guid, 0, 1),
+                SPELL_AURA_CLONE_CASTER,
+                0,
+                0,
+            );
         map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c2).unwrap())
             .unwrap();
 
@@ -722,8 +784,17 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
         w.write_packed_guid(&guid);
         WorldPacket::from_bytes(w.data())
     };
-    dispatch(&mut session, &catalogs, ClientOpcodes::GetMirrorImageData, make_mi(clone_from_player_guid)).await;
-    assert!(drain_opcodes(&srx).is_empty(), "MirrorImage responses must route via CONNECTION_TYPE_REALM");
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GetMirrorImageData,
+        make_mi(clone_from_player_guid),
+    )
+    .await;
+    assert!(
+        drain_opcodes(&srx).is_empty(),
+        "MirrorImage responses must route via CONNECTION_TYPE_REALM"
+    );
     let realm_ops = drain_opcodes(&rrx);
     let comp_raw = realm_ops
         .iter()
@@ -747,7 +818,13 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
     assert_eq!(r.read_int32().unwrap(), 44_321); // slot 0 HEAD display_id
 
     // 2. Creature-cloned unit -> SMSG_MIRROR_IMAGE_CREATURE_DATA on REALM socket; uncloned -> silent.
-    dispatch(&mut session, &catalogs, ClientOpcodes::GetMirrorImageData, make_mi(clone_from_mob_guid)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GetMirrorImageData,
+        make_mi(clone_from_mob_guid),
+    )
+    .await;
     let realm_ops = drain_opcodes(&rrx);
     let cr_raw = realm_ops
         .iter()
@@ -759,7 +836,13 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
     assert_eq!(r.read_packed_guid().unwrap(), clone_from_mob_guid);
     assert_eq!(r.read_int32().unwrap(), 12_345);
 
-    dispatch(&mut session, &catalogs, ClientOpcodes::GetMirrorImageData, make_mi(uncloned_guid)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GetMirrorImageData,
+        make_mi(uncloned_guid),
+    )
+    .await;
     assert!(drain_opcodes(&rrx).is_empty());
 
     // 3. CMSG_KEYBOUND_OVERRIDE: rejected without aura 406; succeeds with aura 406 misc=7.
@@ -768,22 +851,49 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
         w.write_uint16(id);
         WorldPacket::from_bytes(w.data())
     };
-    dispatch(&mut session, &catalogs, ClientOpcodes::KeyboundOverride, make_kb(7)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::KeyboundOverride,
+        make_kb(7),
+    )
+    .await;
     assert!(drain_opcodes(&srx).is_empty());
 
     let _ = SessionHubHostLikeCpp::core(&session).mutate_canonical_player_like_cpp(|p| {
-        p.unit_mut().subsystems_mut().auras.register_applied_aura_effect_like_cpp(
-            AppliedAuraRef::new(59_050, player_guid, 1, 1),
-            SPELL_AURA_KEYBOUND_OVERRIDE,
-            0,
-            7,
-        );
+        p.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(59_050, player_guid, 1, 1),
+                SPELL_AURA_KEYBOUND_OVERRIDE,
+                0,
+                7,
+            );
     });
-    dispatch(&mut session, &catalogs, ClientOpcodes::KeyboundOverride, make_kb(7)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::KeyboundOverride,
+        make_kb(7),
+    )
+    .await;
     let inst_ops = drain_opcodes(&srx);
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellStart as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellGo as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellHealLog as u16));
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellStart as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellGo as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellHealLog as u16)
+    );
     let hp_after_kb = SessionHubHostLikeCpp::core(&session)
         .with_owned_player_like_cpp(|p| p.unit().data().health)
         .unwrap();
@@ -841,7 +951,14 @@ async fn mirror_image_keybound_override_and_update_missile_trajectory_parity() {
     .await;
     let (src_pos, dst_pos, pitch, speed, player_pos) = SessionHubHostLikeCpp::core(&session)
         .with_owned_player_like_cpp(|p| {
-            let active = p.unit().subsystems().spells.execution.active.as_ref().unwrap();
+            let active = p
+                .unit()
+                .subsystems()
+                .spells
+                .execution
+                .active
+                .as_ref()
+                .unwrap();
             (
                 active.target_data.src_location.unwrap().position,
                 active.target_data.dst_location.unwrap().position,
@@ -884,12 +1001,19 @@ fn creature_chase_vmap_los_gates_position_okay_and_sweeps_near_point_angles() {
     let mut creature = Creature::new(false);
     let mob_guid = ObjectGuid::create_creature_like_cpp(0, 0, 59_500, 1);
     let target_guid = ObjectGuid::create_player(1, 59_501);
-    creature.unit_mut().world_mut().object_mut().create(mob_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(mob_guid);
     creature.unit_mut().world_mut().set_map(0, 0).unwrap();
     creature.unit_mut().set_max_health(500);
     creature.unit_mut().set_health(500);
     creature.unit_mut().set_death_state(DeathState::Alive);
-    creature.unit_mut().world_mut().relocate(Position::new(10.0, 0.0, 0.0, 0.0));
+    creature
+        .unit_mut()
+        .world_mut()
+        .relocate(Position::new(10.0, 0.0, 0.0, 0.0));
 
     // 1. Blocked LOS across the pillar along y=0 -> chase_unit_snapshot_with_terrain_like_cpp reports owner_has_los = false!
     let blocked_target = ChaseTargetSnapshotLikeCpp {
@@ -899,16 +1023,24 @@ fn creature_chase_vmap_los_gates_position_okay_and_sweeps_near_point_angles() {
         in_world: true,
         in_water: Some(false),
     };
-    let snap_blocked = creature.chase_unit_snapshot_with_terrain_like_cpp(blocked_target, Some(&terrain));
-    assert!(!snap_blocked.owner_has_los, "VMap pillar must make owner_has_los false");
+    let snap_blocked =
+        creature.chase_unit_snapshot_with_terrain_like_cpp(blocked_target, Some(&terrain));
+    assert!(
+        !snap_blocked.owner_has_los,
+        "VMap pillar must make owner_has_los false"
+    );
 
     // 2. Clear LOS off-corridor (y = 5.0) -> owner_has_los = true!
     let clear_target = ChaseTargetSnapshotLikeCpp {
         position: Position::new(12.0, 5.0, 0.0, 0.0),
         ..blocked_target
     };
-    let snap_clear = creature.chase_unit_snapshot_with_terrain_like_cpp(clear_target, Some(&terrain));
-    assert!(snap_clear.owner_has_los, "Clear sightline must report owner_has_los true");
+    let snap_clear =
+        creature.chase_unit_snapshot_with_terrain_like_cpp(clear_target, Some(&terrain));
+    assert!(
+        snap_clear.owner_has_los,
+        "Clear sightline must report owner_has_los true"
+    );
 
     // 3. near_point_like_cpp: angle 0.0 from target(12,0,0) places candidate at (12+r, 0, 0) which is blocked,
     // so M_PI/8 angle sweep MUST pick an angled point with |y| >= 1.0!

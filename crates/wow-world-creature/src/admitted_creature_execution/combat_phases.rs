@@ -181,7 +181,11 @@ pub fn run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
         config,
         &mut outcome.player_melee,
     );
-    outcome.melee.plan.events.append(&mut outcome.player_melee.plan.events);
+    outcome
+        .melee
+        .plan
+        .events
+        .append(&mut outcome.player_melee.plan.events);
     let mut selection = admission.objects.clone();
     outcome.lifecycle.record_module_events_like_cpp = inputs.record_creature_module_events;
     run_creature_lifecycle_phase_on_manager_like_cpp(
@@ -229,9 +233,8 @@ pub fn run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
             .map_or((false, false, wow_core::Position::ZERO), |c| {
                 let veh = &c.unit().subsystems().vehicle;
                 let has_kit = veh.kit.as_ref().is_some_and(|k| k.vehicle.is_some());
-                let needs_reset = has_kit
-                    && c.is_alive()
-                    && veh.applied_effect_immunities.is_empty();
+                let needs_reset =
+                    has_kit && c.is_alive() && veh.applied_effect_immunities.is_empty();
                 (needs_reset, has_kit, c.position())
             });
         if needs_initial_reset {

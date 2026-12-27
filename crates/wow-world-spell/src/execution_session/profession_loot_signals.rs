@@ -146,7 +146,14 @@ pub(super) fn create_item_in_player_inventory_like_cpp(
             if let Some(item_obj) = inv.item_objects_mut().get_mut(&guid) {
                 item_obj.set_count(new_count);
             }
-            (INVENTORY_SLOT_BAG_0, slot, guid, player_guid, new_count, false)
+            (
+                INVENTORY_SLOT_BAG_0,
+                slot,
+                guid,
+                player_guid,
+                new_count,
+                false,
+            )
         } else if let Some((bag_slot, slot_in_bag, guid, bag_guid, new_count)) =
             find_existing_equipped_bag_stack(inv, bag_slot_counts, entry, add_count, max_stack)
         {
@@ -253,7 +260,13 @@ fn find_existing_equipped_bag_stack(
                 && let Some(new_count) = item_obj.count().checked_add(add_count)
                 && new_count <= max_stack
             {
-                return Some((bag_slot, slot, item_obj.object().guid(), bag_guid, new_count));
+                return Some((
+                    bag_slot,
+                    slot,
+                    item_obj.object().guid(),
+                    bag_guid,
+                    new_count,
+                ));
             }
         }
     }
@@ -521,8 +534,8 @@ pub(super) fn apply_open_lock_full_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .resolved_player_skill_value_like_cpp(skill_id)
                 .unwrap_or(0);
             if pure_skill > 0 {
-                let trivial = (trivial_low > 0 || trivial_high > 0)
-                    .then_some((trivial_low, trivial_high));
+                let trivial =
+                    (trivial_low > 0 || trivial_high > 0).then_some((trivial_low, trivial_high));
                 let _ = host.hub_ref().update_gather_skill_like_cpp(
                     skill_id,
                     u32::from(pure_skill),
@@ -628,7 +641,8 @@ fn read_canonical_gameobject_open_lock_info_like_cpp<H: SpellExecutionHostLikeCp
     go_guid: ObjectGuid,
 ) -> Option<(u32, u8, ObjectGuid)> {
     let core = host.core();
-    let map_key = core.canonical_object_lookup_map_key_like_cpp(u32::from(core.player_map_id_like_cpp()))?;
+    let map_key =
+        core.canonical_object_lookup_map_key_like_cpp(u32::from(core.player_map_id_like_cpp()))?;
     let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
     let managed = manager.find_map(map_key.map_id, map_key.instance_id)?;
     let go = managed.map().get_typed_game_object(go_guid)?;

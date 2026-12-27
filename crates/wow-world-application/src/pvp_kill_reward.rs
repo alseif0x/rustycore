@@ -82,9 +82,7 @@ pub(crate) fn deliver_spell_miss_and_reflect_to_caster_like_cpp<H: CreatureDamag
                 }
                 let current_hp = player.unit().data().health;
                 if current_hp > 1 && final_dmg > 0 {
-                    let next_hp = current_hp
-                        .saturating_sub(u64::from(final_dmg))
-                        .max(1);
+                    let next_hp = current_hp.saturating_sub(u64::from(final_dmg)).max(1);
                     player.unit_mut().set_health(next_hp);
                 }
                 (final_dmg, absorbed)
@@ -257,17 +255,23 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
             })
         })
     };
-    let pierces_school_immunity = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES)
-        || has_attr(
-            2,
-            wow_data::spell::attributes::SPELL_ATTR2_NO_SCHOOL_IMMUNITIES,
-        );
+    let pierces_school_immunity =
+        has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES)
+            || has_attr(
+                2,
+                wow_data::spell::attributes::SPELL_ATTR2_NO_SCHOOL_IMMUNITIES,
+            );
     let always_hit = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_ALWAYS_HIT);
     let no_avoidance = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_NO_AVOIDANCE);
     let no_attack_miss = has_attr(7, wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS);
-    let no_active_defense = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE);
-    let ignore_damage_taken_modifiers =
-        has_attr(4, wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS);
+    let no_active_defense = has_attr(
+        0,
+        wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE,
+    );
+    let ignore_damage_taken_modifiers = has_attr(
+        4,
+        wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS,
+    );
     let spell_dmg_class = spell_id.and_then(|sid| {
         spell_store.as_deref().and_then(|store| {
             store.spell_dmg_class_for_difficulty_like_cpp(sid, difficulty, difficulties.as_deref())
@@ -345,8 +349,16 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                     team_for_race_like_cpp(unit.data().race),
                     unit.is_alive(),
                     inactive,
-                    if k_area != 0 { k_area } else { unit.world().area_id() },
-                    if k_zone != 0 { k_zone } else { unit.world().zone_id() },
+                    if k_area != 0 {
+                        k_area
+                    } else {
+                        unit.world().area_id()
+                    },
+                    if k_zone != 0 {
+                        k_zone
+                    } else {
+                        unit.world().zone_id()
+                    },
                     Some(unit.world().position()),
                     ignore_resist,
                     spell_hit,
@@ -574,14 +586,13 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                     }
                 };
                 if spell_is_aoe && scaled_damage > 0 {
-                    let aoe_mult =
-                        wow_world_spell::victim_aoe_damage_avoidance_multiplier_like_cpp(
-                            victim_auras,
-                            spell_store.as_deref(),
-                            difficulties.as_deref(),
-                            spell_school_mask,
-                            !caster_guid.is_player(),
-                        );
+                    let aoe_mult = wow_world_spell::victim_aoe_damage_avoidance_multiplier_like_cpp(
+                        victim_auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        spell_school_mask,
+                        !caster_guid.is_player(),
+                    );
                     scaled_damage =
                         ((scaled_damage as f32) * aoe_mult).clamp(0.0, u32::MAX as f32) as u32;
                 }
@@ -611,15 +622,35 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                 } else {
                     final_damage
                 };
-                let next_hp = if duel_knockout { 1 } else { pre_hit_health.saturating_sub(u64::from(final_damage)) };
+                let next_hp = if duel_knockout {
+                    1
+                } else {
+                    pre_hit_health.saturating_sub(u64::from(final_damage))
+                };
                 victim.unit_mut().set_health(next_hp);
                 let killed = !duel_knockout && pre_hit_health > 0 && next_hp == 0;
-                if killed { victim.unit_mut().set_death_state(DeathState::JustDied); victim.set_pvp_death_like_cpp(true); }
+                if killed {
+                    victim.unit_mut().set_death_state(DeathState::JustDied);
+                    victim.set_pvp_death_like_cpp(true);
+                }
                 Some(PvpSpellDispatchOutcome::Hit(PvpHitOutcome {
-                    pre_hit_health, final_damage, absorbed, killed, duel_knockout,
-                    killer_level, killer_team, killer_alive, killer_inactive, killer_area_id,
-                    killer_zone_id, victim_level, victim_team, victim_class, victim_race,
-                    victim_no_pvp_credit, victim_title,
+                    pre_hit_health,
+                    final_damage,
+                    absorbed,
+                    killed,
+                    duel_knockout,
+                    killer_level,
+                    killer_team,
+                    killer_alive,
+                    killer_inactive,
+                    killer_area_id,
+                    killer_zone_id,
+                    victim_level,
+                    victim_team,
+                    victim_class,
+                    victim_race,
+                    victim_no_pvp_credit,
+                    victim_title,
                 }))
             }
         }
@@ -679,12 +710,14 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
     if let Some(sid) = spell_id
         && sid > 0
     {
-        let _ = host.hub_ref().update_remote_player_criteria_with_asset_like_cpp(
-            target_guid,
-            wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
-            sid as u32,
-            1,
-        );
+        let _ = host
+            .hub_ref()
+            .update_remote_player_criteria_with_asset_like_cpp(
+                target_guid,
+                wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
+                sid as u32,
+                1,
+            );
     }
 
     if let Some(spell_id) = spell_id {
@@ -717,7 +750,12 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
     }
     if !hit.killed && (hit.final_damage > 0 || hit.absorbed > 0) {
         let _ = wow_world_spell::interrupt_remote_player_auras_on_damage_like_cpp(
-            host, target_guid, spell_id, true, hit.final_damage > 0, true,
+            host,
+            target_guid,
+            spell_id,
+            true,
+            hit.final_damage > 0,
+            true,
         );
     }
     if hit.final_damage > 0 && wow_world_instances::is_non_arena_battleground_map_like_cpp(map_id) {
@@ -726,7 +764,10 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
 
     if hit.duel_knockout {
         let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
-            host.core(), target_guid, wow_entities::PlayerDuelCompleteTypeLikeCpp::Won, true,
+            host.core(),
+            target_guid,
+            wow_entities::PlayerDuelCompleteTypeLikeCpp::Won,
+            true,
         );
         return Ok(());
     }
@@ -893,8 +934,16 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                 let team = team_for_race_like_cpp(unit.data().race);
                 let alive = unit.is_alive();
                 let (k_zone, k_area) = p.gameplay_state().world_local.zone_area_like_cpp();
-                let area_id = if k_area != 0 { k_area } else { unit.world().area_id() };
-                let zone_id = if k_zone != 0 { k_zone } else { unit.world().zone_id() };
+                let area_id = if k_area != 0 {
+                    k_area
+                } else {
+                    unit.world().area_id()
+                };
+                let zone_id = if k_zone != 0 {
+                    k_zone
+                } else {
+                    unit.world().zone_id()
+                };
                 let mut stopped = false;
                 if killed {
                     let u = p.unit_mut();
@@ -903,7 +952,10 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                         wow_entities::UnitAttackStopOutcome::Stopped { victim }
                             if victim == victim_guid
                     );
-                    let _ = u.subsystems_mut().combat.purge_combat_ref_like_cpp(victim_guid);
+                    let _ = u
+                        .subsystems_mut()
+                        .combat
+                        .purge_combat_ref_like_cpp(victim_guid);
                 }
                 (lvl, team, alive, inactive, area_id, zone_id, stopped)
             })
@@ -951,18 +1003,36 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                 .purge_combat_ref_like_cpp(attacker_guid);
         }
         (
-            killer_level, killer_team, killer_alive, killer_inactive,
-            killer_area_id, killer_zone_id, stopped_attack,
-            victim_level, victim_team, victim_class, victim_race,
-            victim_no_pvp_credit, victim_title,
+            killer_level,
+            killer_team,
+            killer_alive,
+            killer_inactive,
+            killer_area_id,
+            killer_zone_id,
+            stopped_attack,
+            victim_level,
+            victim_team,
+            victim_class,
+            victim_race,
+            victim_no_pvp_credit,
+            victim_title,
         )
     };
 
     let (
-        killer_level, killer_team, killer_alive, killer_inactive,
-        killer_area_id, killer_zone_id, stopped_attack,
-        victim_level, victim_team, victim_class, victim_race,
-        victim_no_pvp_credit, victim_title,
+        killer_level,
+        killer_team,
+        killer_alive,
+        killer_inactive,
+        killer_area_id,
+        killer_zone_id,
+        stopped_attack,
+        victim_level,
+        victim_team,
+        victim_class,
+        victim_race,
+        victim_no_pvp_credit,
+        victim_title,
     ) = snapshot;
 
     if total_damage > 0 && wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
@@ -987,12 +1057,28 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
         });
     }
 
-    let group_size = (host.current_group_member_guids_for_tap_like_cpp(attacker_guid).len() + 1) as u32;
+    let group_size = (host
+        .current_group_member_guids_for_tap_like_cpp(attacker_guid)
+        .len()
+        + 1) as u32;
     reward_pvp_kill_honor_and_bg_like_cpp(
-        host, attacker_guid, victim_guid, map_id, instance_id,
-        killer_level, killer_team, killer_alive, killer_inactive,
-        killer_area_id, killer_zone_id,
-        victim_level, victim_team, victim_class, victim_race,
-        victim_no_pvp_credit, victim_title, group_size,
+        host,
+        attacker_guid,
+        victim_guid,
+        map_id,
+        instance_id,
+        killer_level,
+        killer_team,
+        killer_alive,
+        killer_inactive,
+        killer_area_id,
+        killer_zone_id,
+        victim_level,
+        victim_team,
+        victim_class,
+        victim_race,
+        victim_no_pvp_credit,
+        victim_title,
+        group_size,
     );
 }
