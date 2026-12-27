@@ -868,7 +868,7 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
         WorldPacket::from_bytes(w.data()),
     )
     .await;
-    assert!(drain_opcodes(&srx).contains(&ServerOpcodes::ReadItemResultOk));
+    assert!(drain_opcodes(&rrx).contains(&ServerOpcodes::ReadItemResultOk));
 
     let mut w = WorldPacket::new_empty();
     w.write_uint8(INVENTORY_SLOT_BAG_0);
@@ -953,7 +953,7 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
         !critter_exists,
         "UseCritterItem must destroy the critter item"
     );
-    assert!(drain_opcodes(&srx).contains(&ServerOpcodes::BattlePetUpdates));
+    assert!(drain_opcodes(&rrx).contains(&ServerOpcodes::BattlePetUpdates));
     assert_eq!(bp_persistence.pets.lock().unwrap().len(), 1);
     assert_eq!(bp_persistence.pets.lock().unwrap()[0].species, 211);
 }

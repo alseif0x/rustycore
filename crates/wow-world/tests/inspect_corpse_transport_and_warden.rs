@@ -93,10 +93,14 @@ fn spawn_session(
     pos: Position,
     faction_template: u32,
     configure: impl FnOnce(&mut Player),
-) -> (WorldSession, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
-    let (rtx, _rrx) = flume::unbounded();
+    let (rtx, rrx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
 
@@ -183,7 +187,7 @@ fn spawn_session(
         core.install_realm_send_channel_for_test(rtx);
     }
     session.set_state(SessionState::LoggedIn);
-    (session, srx)
+    (session, srx, rrx)
 }
 
 #[tokio::test]
@@ -211,7 +215,7 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
     )]));
     ItemStatsStore::install_global_live_store_like_cpp(Some(Arc::clone(&item_stats)));
 
-    let (mut inspector, inspector_rx) = spawn_session(
+    let (mut inspector, inspector_rx, inspector_realm_rx) = spawn_session(
         &canonical,
         &registry,
         Some(&guild_registry),
@@ -223,7 +227,7 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         |_| {},
     );
 
-    let (_target_session, _target_rx) = spawn_session(
+    let (_target_session, _target_rx, _) = spawn_session(
         &canonical,
         &registry,
         Some(&guild_registry),
@@ -283,7 +287,7 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         },
     );
 
-    let (_far_session, _far_rx) = spawn_session(
+    let (_far_session, _far_rx, _) = spawn_session(
         &canonical,
         &registry,
         Some(&guild_registry),
@@ -295,7 +299,7 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         |_| {},
     );
 
-    let (_hostile_session, _hostile_rx) = spawn_session(
+    let (_hostile_session, _hostile_rx, _) = spawn_session(
         &canonical,
         &registry,
         Some(&guild_registry),
@@ -510,7 +514,7 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         honor_pkt.into_data(),
     )
     .await;
-    let honor_packets = drain_opcodes(&inspector_rx);
+    let honor_packets = drain_opcodes(&inspector_realm_rx);
     let (_, raw_honor) = honor_packets
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::InspectHonorStats as u16)
@@ -579,7 +583,7 @@ async fn query_inspect_achievements_hydrates_canonical_earned_and_progress() {
     let target_guid = ObjectGuid::create_player(1, 62_202);
     let far_guid = ObjectGuid::create_player(1, 62_203);
 
-    let (mut inspector, inspector_rx) = spawn_session(
+    let (mut inspector, inspector_rx, _inspector_realm_rx) = spawn_session(
         &canonical,
         &registry,
         None,
@@ -590,7 +594,7 @@ async fn query_inspect_achievements_hydrates_canonical_earned_and_progress() {
         1,
         |_| {},
     );
-    let (_target, _target_rx) = spawn_session(
+    let (_target, _target_rx, _) = spawn_session(
         &canonical,
         &registry,
         None,
@@ -613,7 +617,7 @@ async fn query_inspect_achievements_hydrates_canonical_earned_and_progress() {
                 });
         },
     );
-    let (_far, _far_rx) = spawn_session(
+    let (_far, _far_rx, _) = spawn_session(
         &canonical,
         &registry,
         None,
@@ -695,7 +699,7 @@ async fn create_corpse_on_transport_captures_offset_for_query_corpse_transport()
     let wrong_transport_guid = ObjectGuid::create_transport(HighGuid::Transport, 9_624);
     let expected_offset = Position::new(4.5, -2.25, 1.75, 0.5);
 
-    let (mut session, srx) = spawn_session(
+    let (mut session, _srx, rrx) = spawn_session(
         &canonical,
         &registry,
         None,
@@ -783,7 +787,7 @@ async fn create_corpse_on_transport_captures_offset_for_query_corpse_transport()
 
     // Verify end-to-end CMSG_QUERY_CORPSE_TRANSPORT returns the captured offset.
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
-    let _ = drain_opcodes(&srx);
+    let _ = drain_opcodes(&rrx);
     let mut query = WorldPacket::new_empty();
     query.write_packed_guid(&player_guid);
     query.write_packed_guid(&transport_guid);
@@ -795,7 +799,7 @@ async fn create_corpse_on_transport_captures_offset_for_query_corpse_transport()
     )
     .await;
 
-    let packets = drain_opcodes(&srx);
+    let packets = drain_opcodes(&rrx);
     let (_, raw) = packets
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::CorpseTransportQuery as u16)
@@ -822,7 +826,7 @@ async fn create_corpse_on_transport_captures_offset_for_query_corpse_transport()
         mismatch.into_data(),
     )
     .await;
-    let packets = drain_opcodes(&srx);
+    let packets = drain_opcodes(&rrx);
     let (_, raw) = packets
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::CorpseTransportQuery as u16)

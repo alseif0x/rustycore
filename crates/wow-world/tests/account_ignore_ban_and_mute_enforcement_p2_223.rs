@@ -562,7 +562,7 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
     let groups = Arc::new(GroupRegistry::new());
     let invites = Arc::new(PendingInvites::new());
 
-    let (mut sess, rx_inst, _rx_realm, _guid) = spawn_player(
+    let (mut sess, _rx_inst, rx_realm, _guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -586,7 +586,7 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
         chat_say_packet("hello"),
     )
     .await;
-    let pkts = drain_all(&rx_inst);
+    let pkts = drain_all(&rx_realm);
     assert!(
         pkts.iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16),
         "expected SMSG_CHAT while unmuted"
@@ -608,7 +608,7 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
         chat_say_packet("blocked"),
     )
     .await;
-    let pkts = drain_all(&rx_inst);
+    let pkts = drain_all(&rx_realm);
     assert!(
         pkts.iter()
             .any(|(op, _)| *op == ServerOpcodes::PrintNotification as u16),
@@ -628,7 +628,7 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
         chat_say_packet("unmuted"),
     )
     .await;
-    let pkts = drain_all(&rx_inst);
+    let pkts = drain_all(&rx_realm);
     assert!(
         pkts.iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16),
         "unmuted player must immediately broadcast SMSG_CHAT"
@@ -710,7 +710,7 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
         0,
         Position::new(10.0, 10.0, 0.0, 0.0),
     );
-    let (_charlie, charlie_inst, _charlie_realm, charlie_guid) = spawn_player(
+    let (_charlie, charlie_inst, charlie_realm, charlie_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -865,13 +865,13 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
         channel_invite_packet("GlobalTest", "Alice"),
     )
     .await;
-    let bob_notify = drain_all(&bob_inst)
+    let bob_notify = drain_all(&bob_realm)
         .into_iter()
         .find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16)
         .expect("inviter receives PLAYER_INVITED");
     assert_eq!(bob_notify.1[0] >> 2, chat_notify::PLAYER_INVITED);
     assert!(
-        !drain_all(&alice_inst)
+        !drain_all(&alice_realm)
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16),
         "ignoring Alice must not receive ChannelNotify::INVITE"
@@ -886,14 +886,16 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     .await;
     assert!(
         drain_all(&charlie_inst)
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::Chat as u16),
+            .into_iter()
+            .chain(drain_all(&charlie_realm))
+            .any(|(op, _)| op == ServerOpcodes::Chat as u16),
         "Charlie should receive channel chat"
     );
     assert!(
         !drain_all(&alice_inst)
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::Chat as u16),
+            .into_iter()
+            .chain(drain_all(&alice_realm))
+            .any(|(op, _)| op == ServerOpcodes::Chat as u16),
         "Alice ignoring BobAlt's account must not receive channel chat"
     );
 

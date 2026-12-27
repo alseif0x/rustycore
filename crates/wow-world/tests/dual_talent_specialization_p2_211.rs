@@ -544,7 +544,7 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
 
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
-    let (rtx, _rrx) = flume::unbounded();
+    let (rtx, rrx) = flume::unbounded();
     let mut session = WorldSession::new(
         211_001,
         "DualSpecMage".into(),
@@ -678,7 +678,8 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
         .await;
     assert!(
         bg_cast_res.is_err() || {
-            let pkts = drain(&srx);
+            let mut pkts = drain(&srx);
+            pkts.extend(drain(&rrx));
             pkts.iter().any(|(op, body)| {
                 *op == ServerOpcodes::CastFailed as u16
                     && body.contains(&(SpellCastResult::NotInBattleground as u8))
@@ -718,7 +719,8 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     )
     .await;
 
-    let pkts = drain(&srx);
+    let mut pkts = drain(&srx);
+    pkts.extend(drain(&rrx));
     let action_btn_reasons: Vec<u8> = pkts
         .iter()
         .filter(|(op, _)| *op == ServerOpcodes::UpdateActionButtons as u16)

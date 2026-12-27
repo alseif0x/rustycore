@@ -845,10 +845,14 @@ fn library_composition_preserves_cpp_startup_and_shutdown_order() {
         .split_once("shutdown::supervise_and_shutdown_like_cpp(")
         .unwrap();
     let (pre_world, post_world) = mid.split_once("static_data_world::load_like_cpp(").unwrap();
+    let (pre_listeners, post_listeners) = post_world
+        .split_once("startup_runtime_helpers::spawn_and_bind_world_listeners_like_cpp(")
+        .unwrap();
     let source = format!(
-        "{pre_db}\n{}\n{pre_world}\n{}\n{post_world}\n{}",
+        "{pre_db}\n{}\n{pre_world}\n{}\n{pre_listeners}\n{}\n{post_listeners}\n{}",
         include_str!("../app/databases.rs"),
         include_str!("../app/static_data_world.rs"),
+        include_str!("../app/startup_runtime_helpers.rs"),
         include_str!("../app/shutdown.rs")
     );
     let mut cursor = 0;
@@ -864,7 +868,7 @@ fn library_composition_preserves_cpp_startup_and_shutdown_order() {
         "set_realm_offline(&login_db, realm_id).await?;",
         "load_realm_info_from_snapshot_like_cpp(&db.realm_list, db.realm_id)?;",
         "wow_network::start_world_listener(",
-        "set_realm_online(&login_db, realm_id).await",
+        "set_realm_online(login_db, realm_id).await",
         "shutdown_signal()",
         "active_session_registry.begin_shutdown_like_cpp();",
         "stop_world_network_like_cpp([",

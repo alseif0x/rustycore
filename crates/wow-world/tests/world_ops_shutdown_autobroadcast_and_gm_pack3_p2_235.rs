@@ -447,7 +447,7 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let lock_mgr = Arc::new(RwLock::new(InstanceLockMgr::default()));
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
-    let (mut admin, admin_inst, admin_realm, _ac, _admin_guid) = spawn_player(
+    let (mut admin, _admin_inst, admin_realm, _ac, _admin_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -458,7 +458,7 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         3,
         Position::new(10.0, 20.0, 5.0, 0.0),
     );
-    let (mut mod_sess, mod_inst, mod_realm, _mc, _mod_guid) = spawn_player(
+    let (mut mod_sess, _mod_inst, mod_realm, _mc, _mod_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -469,7 +469,7 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         1,
         Position::new(12.0, 20.0, 5.0, 0.0),
     );
-    let (mut player_sess, player_inst, player_realm, _pc, player_guid) = spawn_player(
+    let (mut player_sess, _player_inst, player_realm, _pc, player_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -530,19 +530,25 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = run_gm_cmd(
         &mut player_sess,
         &catalogs,
-        &player_inst,
+        &player_realm,
         ".server shutdown 60",
     )
     .await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 0);
-    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".server shutdown 60").await;
+    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_realm, ".server shutdown 60").await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 0);
 
     // 2. .announce / .gmannounce / .notify / .gmnotify REALM fanout & staff filtering.
     let _ = drain_opcodes(&admin_realm);
     let _ = drain_opcodes(&mod_realm);
     let _ = drain_opcodes(&player_realm);
-    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".announce Hello Realm").await;
+    let _ = run_gm_cmd(
+        &mut mod_sess,
+        &catalogs,
+        &mod_realm,
+        ".announce Hello Realm",
+    )
+    .await;
     assert!(
         drain_opcodes(&player_realm)
             .iter()
@@ -554,7 +560,7 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = run_gm_cmd(
         &mut mod_sess,
         &catalogs,
-        &mod_inst,
+        &mod_realm,
         ".gmannounce Staff Only",
     )
     .await;
@@ -568,7 +574,13 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         "player (sec=0) must not receive .gmannounce"
     );
 
-    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".notify Global Banner").await;
+    let _ = run_gm_cmd(
+        &mut mod_sess,
+        &catalogs,
+        &mod_realm,
+        ".notify Global Banner",
+    )
+    .await;
     assert!(drain_opcodes(&player_realm).iter().any(|(op, t)| *op
         == ServerOpcodes::PrintNotification as u16
         && t.contains("Global Banner")));
@@ -577,7 +589,7 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = run_gm_cmd(
         &mut mod_sess,
         &catalogs,
-        &mod_inst,
+        &mod_realm,
         ".gmnotify Staff Banner",
     )
     .await;
@@ -593,19 +605,19 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = run_gm_cmd(
         &mut admin,
         &catalogs,
-        &admin_inst,
+        &admin_realm,
         ".server set motd LineOne@LineTwo",
     )
     .await;
     assert_eq!(ops.motd_like_cpp(), "LineOne@LineTwo");
-    let motd_out = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".server motd").await;
+    let motd_out = run_gm_cmd(&mut mod_sess, &catalogs, &mod_realm, ".server motd").await;
     assert!(motd_out.contains("LineOne"));
     let _ = drain_opcodes(&player_realm);
 
     let _ = run_gm_cmd(
         &mut admin,
         &catalogs,
-        &admin_inst,
+        &admin_realm,
         ".server shutdown 300 Maintenance",
     )
     .await;
@@ -615,13 +627,13 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::ChatServerMessage as u16)
     );
-    let info_out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".server info").await;
+    let info_out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".server info").await;
     assert!(info_out.contains("Maintenance") || info_out.contains("00:05:00"));
 
     let _ = run_gm_cmd(
         &mut admin,
         &catalogs,
-        &admin_inst,
+        &admin_realm,
         ".server shutdown cancel",
     )
     .await;
@@ -633,22 +645,22 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     );
 
     // 4. .list {creature,object,item,auras}, .pinfo (RBAC 48 gating), .mutehistory.
-    let list_c = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".list creature 55001").await;
+    let list_c = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".list creature 55001").await;
     assert!(list_c.contains("55001"));
-    let list_o = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".list object 66001").await;
+    let list_o = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".list object 66001").await;
     assert!(list_o.contains("66001"));
-    let list_i = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".list item 2589").await;
+    let list_i = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".list item 2589").await;
     assert!(list_i.contains("PlayerOne") && list_i.contains("5"));
 
-    let pinfo_admin = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".pinfo PlayerOne").await;
+    let pinfo_admin = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".pinfo PlayerOne").await;
     assert!(pinfo_admin.contains("PLAYERONE") && pinfo_admin.contains("10.20.30.40"));
-    let pinfo_mod = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".pinfo PlayerOne").await;
+    let pinfo_mod = run_gm_cmd(&mut mod_sess, &catalogs, &mod_realm, ".pinfo PlayerOne").await;
     assert!(pinfo_mod.contains("PlayerOne") && !pinfo_mod.contains("secret@example.com"));
 
     let mh = run_gm_cmd(
         &mut mod_sess,
         &catalogs,
-        &mod_inst,
+        &mod_realm,
         ".mutehistory PlayerOne",
     )
     .await;
@@ -657,30 +669,30 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     // 5. .bindsight / .unbindsight & .possess / .unpossess against selected creature.
     SessionHubHostLikeCpp::core(&admin)
         .with_owned_player_mut_like_cpp(|p| p.unit_mut().set_target(creature_guid));
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".bindsight").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".bindsight").await;
     let farsight_after = SessionHubHostLikeCpp::core(&admin)
         .with_owned_player_like_cpp(|p| p.active_data().farsight_object)
         .unwrap();
     assert_eq!(farsight_after, creature_guid);
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".unbindsight").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".unbindsight").await;
     let farsight_cleared = SessionHubHostLikeCpp::core(&admin)
         .with_owned_player_like_cpp(|p| p.active_data().farsight_object)
         .unwrap();
     assert!(farsight_cleared.is_empty());
 
-    let pos_out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".possess").await;
+    let pos_out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".possess").await;
     assert!(!pos_out.is_empty());
-    let unpos_out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".unpossess").await;
+    let unpos_out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".unpossess").await;
     assert!(!unpos_out.is_empty());
 
     // 6. .reset {level, stats, spells, talents, all talents} targeting PlayerOne.
     SessionHubHostLikeCpp::core(&admin)
         .with_owned_player_mut_like_cpp(|p| p.unit_mut().set_target(player_guid));
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset level").await;
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset stats").await;
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset spells").await;
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset talents").await;
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset all talents").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".reset level").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".reset stats").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".reset spells").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".reset talents").await;
+    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".reset all talents").await;
     {
         let mgr = canonical.lock().unwrap();
         let target_p = mgr

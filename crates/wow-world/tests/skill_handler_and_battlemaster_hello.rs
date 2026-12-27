@@ -876,10 +876,10 @@ async fn battlemaster_hello_pauses_npc_enforces_level_and_sends_battlefield_list
         make_hello(bm_guid),
     )
     .await;
-    let low_inst = drain_opcodes(&low_srx);
+    let _low_inst = drain_opcodes(&low_srx);
     let low_realm = drain_opcodes(&low_rrx);
     assert!(
-        low_inst
+        low_realm
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::PrintNotification as u16),
         "under-level BattlemasterHello must send SMSG_PRINT_NOTIFICATION"

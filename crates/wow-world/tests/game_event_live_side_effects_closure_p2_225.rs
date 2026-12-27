@@ -602,11 +602,11 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     ));
 
     // sec=0 player denied all .event subcommands.
-    let _ = run_gm_cmd(&mut player, &catalogs, &player_inst, ".event start 12").await;
+    let _ = run_gm_cmd(&mut player, &catalogs, &player_realm, ".event start 12").await;
     assert!(!is_force_game_event_update_requested_like_cpp());
 
     // sec=2 GM can run activelist (368) and info (367), including hyperlink, but NOT start (369).
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".event activelist").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".event activelist").await;
     assert!(
         out.contains("No active events found"),
         "gm activelist: {out}"
@@ -614,7 +614,7 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         ".event info |Hgameevent:12|h[Darkmoon]|h",
     )
     .await;
@@ -622,7 +622,7 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
         out.contains("Darkmoon Faire") && out.contains("Holiday: 374"),
         "gm info: {out}"
     );
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".event start 12").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".event start 12").await;
     assert!(
         !out.contains("started"),
         "sec=2 GM must be denied .event start: {out}"
@@ -630,7 +630,7 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     assert!(!is_force_game_event_update_requested_like_cpp());
 
     // sec=3 Admin starts & stops event 12, flipping active world states and ForceGameEventUpdate.
-    let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event start 12").await;
+    let out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".event start 12").await;
     assert!(
         out.contains("Event 12 (Darkmoon Faire) started."),
         "admin start: {out}"
@@ -642,13 +642,13 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
             .active_world_state_updates_like_cpp(),
         vec![(2111, 42), (2110, 100)]
     );
-    let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event activelist").await;
+    let out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".event activelist").await;
     assert!(
         out.contains("12 - Darkmoon Faire (Active)"),
         "admin activelist: {out}"
     );
 
-    let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event stop 12").await;
+    let out = run_gm_cmd(&mut admin, &catalogs, &admin_realm, ".event stop 12").await;
     assert!(
         out.contains("Event 12 (Darkmoon Faire) stopped."),
         "admin stop: {out}"

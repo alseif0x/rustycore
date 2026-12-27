@@ -742,7 +742,7 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
     };
     let (_ptx, prx) = flume::bounded(8);
     let (send_tx, send_rx) = flume::unbounded();
-    let (realm_tx, _realm_rx) = flume::unbounded();
+    let (realm_tx, realm_rx) = flume::unbounded();
     let mut session = WorldSession::new(
         208_01,
         "P2208".into(),
@@ -1235,6 +1235,7 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
         );
     }
     let _ = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&realm_rx);
     exec_spell(
         &mut session,
         &catalogs,
@@ -1244,13 +1245,14 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
     )
     .await;
     let craft_pkts = drain_opcodes(&send_rx);
+    let craft_realm_pkts = drain_opcodes(&realm_rx);
     assert!(
         craft_pkts
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
     );
     assert!(
-        craft_pkts
+        craft_realm_pkts
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
     );

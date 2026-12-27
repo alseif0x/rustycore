@@ -609,8 +609,8 @@ async fn query_corpse_transport_enforces_raid_and_returns_corpse_transport_offse
 
     let make_player_session = |guid: ObjectGuid, name: &str, in_group: bool| {
         let (_ptx, prx) = flume::bounded(8);
-        let (stx, srx) = flume::unbounded();
-        let (rtx, _rrx) = flume::unbounded();
+        let (stx, _srx) = flume::unbounded();
+        let (rtx, rrx) = flume::unbounded();
         let (cmd_tx, _cmd_rx) = flume::unbounded();
         let (phase_tx, _phase_rx) = flume::unbounded();
         let pos = Position::new(10.0, 20.0, 5.0, 0.0);
@@ -693,7 +693,7 @@ async fn query_corpse_transport_enforces_raid_and_returns_corpse_transport_offse
             core.install_realm_send_channel_for_test(rtx);
         }
         s.set_state(SessionState::LoggedIn);
-        (s, srx)
+        (s, rrx)
     };
 
     let (mut owner_session, owner_rx) = make_player_session(owner_guid, "Owner", true);

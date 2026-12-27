@@ -975,7 +975,9 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     };
     set_account_rbac(219_201, 0, &[]);
     let _ = drain(&ally_inst);
+    let _ = drain(&ally_realm);
     let _ = drain(&horde_inst);
+    let _ = drain(&horde_realm);
     dispatch(
         &mut ally,
         &catalogs,
@@ -984,11 +986,11 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     )
     .await;
     assert!(
-        drain(&ally_inst)
+        drain(&ally_realm)
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::ChatPlayerNotfound as u16)
     );
-    assert!(drain(&horde_inst).is_empty());
+    assert!(drain(&horde_inst).is_empty() && drain(&horde_realm).is_empty());
 
     // Grant `TWO_SIDE_INTERACTION_CHAT` (25) -> whisper delivers!
     set_account_rbac(219_201, 0, &[(RBAC_PERM_TWO_SIDE_INTERACTION_CHAT, true)]);
@@ -1001,10 +1003,12 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
     .await;
     assert!(
         drain(&horde_inst)
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::Chat as u16)
+            .into_iter()
+            .chain(drain(&horde_realm))
+            .any(|(op, _)| op == ServerOpcodes::Chat as u16)
     );
     let _ = drain(&ally_inst);
+    let _ = drain(&ally_realm);
 
     // ChannelInvite (`RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL` 26):
     let make_chan_invite = |chan: &str, target: &str| {
@@ -1028,7 +1032,7 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
         make_chan_invite("CrossChan", "HordeOne"),
     )
     .await;
-    let chan_pkts = drain(&ally_inst);
+    let chan_pkts = drain(&ally_realm);
     let (_, notify_body) = chan_pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16)
@@ -1052,13 +1056,14 @@ async fn rbac_two_side_and_gm_visibility_across_social_who_chat_mail_and_trade_l
         make_chan_invite("CrossChan", "HordeOne"),
     )
     .await;
-    let h_chan = drain(&horde_inst);
+    let mut h_chan = drain(&horde_inst);
+    h_chan.extend(drain(&horde_realm));
     let (_, h_notify) = h_chan
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16)
         .expect("Horde ChannelNotify");
     assert_eq!(h_notify[0] >> 2, chat_notify::INVITE);
-    let _ = drain(&ally_inst);
+    let _ = drain(&ally_realm);
 
     // ── 4. Mail (`RBAC_PERM_TWO_SIDE_INTERACTION_MAIL` 27): explicit DENY overrides GM role! ──
     let make_send_mail = |mailbox: ObjectGuid, target: &str| {

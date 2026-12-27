@@ -463,7 +463,7 @@ async fn guard_multi_level_submenus_emit_localized_gossip_poi_and_leaf_menu_like
 
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
-    // Step 1: TalkToGossip opens Root menu (70001).
+    // Step 1: TalkToGossip opens Root menu (70001) on CONNECTION_TYPE_REALM.
     dispatch(
         &mut session,
         &catalogs,
@@ -471,13 +471,13 @@ async fn guard_multi_level_submenus_emit_localized_gossip_poi_and_leaf_menu_like
         gossip_hello_pkt(guard_guid),
     )
     .await;
-    let inst1 = drain_packets(&inst_rx);
+    let realm1 = drain_packets(&realm_rx);
     assert!(
-        inst1
+        realm1
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipMessage as u16)
     );
-    assert!(drain_packets(&realm_rx).is_empty());
+    assert!(drain_packets(&inst_rx).is_empty());
 
     // Step 2: Select "Class Trainer" -> traverses to Sub-Menu 70002 (no POI yet).
     dispatch(
@@ -487,12 +487,12 @@ async fn guard_multi_level_submenus_emit_localized_gossip_poi_and_leaf_menu_like
         gossip_select_pkt(guard_guid, MENU_GUARD_ROOT, 100),
     )
     .await;
-    let inst2 = drain_packets(&inst_rx);
-    assert_eq!(inst2.len(), 1);
-    assert_eq!(inst2[0].0, ServerOpcodes::GossipMessage as u16);
-    assert!(drain_packets(&realm_rx).is_empty());
+    let realm2 = drain_packets(&realm_rx);
+    assert_eq!(realm2.len(), 1);
+    assert_eq!(realm2[0].0, ServerOpcodes::GossipMessage as u16);
+    assert!(drain_packets(&inst_rx).is_empty());
 
-    // Step 3: Select "Warrior" -> emits localized SMSG_GOSSIP_POI on REALM + leaf menu 70003 on INSTANCE.
+    // Step 3: Select "Warrior" -> emits localized SMSG_GOSSIP_POI + leaf menu 70003 on REALM.
     dispatch(
         &mut session,
         &catalogs,
@@ -519,8 +519,7 @@ async fn guard_multi_level_submenus_emit_localized_gossip_poi_and_leaf_menu_like
     assert_eq!(pkt.read_string(name_len).unwrap(), "Centro de Mando");
     assert_eq!(pkt.remaining(), 0);
 
-    let inst3 = drain_packets(&inst_rx);
-    let (_, leaf_bytes) = inst3
+    let (_, leaf_bytes) = realm3
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::GossipMessage as u16)
         .expect("leaf ActionMenuID GossipMessage must be sent even with 0 options");
@@ -614,9 +613,8 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
     assert_eq!(bf.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
     assert_eq!(bf.read_int32().unwrap(), 0);
     assert_eq!(bf.read_uint8().unwrap(), BuyResult::NotEnoughtMoney as u8);
-    let inst_poor = drain_packets(&inst_rx);
     assert!(
-        inst_poor
+        realm_poor
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipComplete as u16)
     );
@@ -648,9 +646,8 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipPoi as u16)
     );
-    let inst_rich = drain_packets(&inst_rx);
     assert!(
-        inst_rich
+        realm_rich
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipMessage as u16)
     );
@@ -683,12 +680,12 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
         gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 307),
     )
     .await;
+    let realm_pet = drain_packets(&realm_rx);
     assert!(
-        drain_packets(&inst_rx)
+        realm_pet
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipComplete as u16)
     );
-    let realm_pet = drain_packets(&realm_rx);
     let (_, pet_bytes) = realm_pet
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::PetitionShowList as u16)
@@ -710,12 +707,13 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
         gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 311),
     )
     .await;
-    let inst_t = drain_packets(&inst_rx);
+    let realm_t = drain_packets(&realm_rx);
     assert!(
-        inst_t
+        realm_t
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipComplete as u16)
     );
+    let inst_t = drain_packets(&inst_rx);
     let (_, respec_bytes) = inst_t
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::RespecWipeConfirm as u16)
@@ -753,8 +751,8 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
         gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 314),
     )
     .await;
-    let inst_gb = drain_packets(&inst_rx);
-    let (_, gb_bytes) = inst_gb
+    let realm_gb = drain_packets(&realm_rx);
+    let (_, gb_bytes) = realm_gb
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::NpcInteractionOpenResult as u16)
         .expect("GuildBanker must send NpcInteractionOpenResult");
@@ -773,8 +771,8 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
         gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 318),
     )
     .await;
-    let inst_mail = drain_packets(&inst_rx);
-    let (_, mail_bytes) = inst_mail
+    let realm_mail = drain_packets(&realm_rx);
+    let (_, mail_bytes) = realm_mail
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::NpcInteractionOpenResult as u16)
         .expect("Mailbox must send NpcInteractionOpenResult(MailInfo)");
@@ -795,8 +793,9 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
     )
     .await;
     let inst_dis = drain_packets(&inst_rx);
+    let realm_dis = drain_packets(&realm_rx);
     assert!(
-        inst_dis
+        realm_dis
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipComplete as u16)
     );
@@ -819,8 +818,9 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
     )
     .await;
     let inst_en = drain_packets(&inst_rx);
+    let realm_en = drain_packets(&realm_rx);
     assert!(
-        inst_en
+        realm_en
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::GossipComplete as u16)
     );

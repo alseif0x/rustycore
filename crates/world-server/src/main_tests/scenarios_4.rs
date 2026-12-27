@@ -4,8 +4,10 @@ use super::*;
 
 #[test]
 fn world_listener_captures_application_resources_outside_transport_boundary() {
-    let source = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-        .expect("world-server composition source should be readable");
+    let source = fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/app/startup_runtime_helpers.rs"),
+    )
+    .expect("world-server startup listener helper source should be readable");
     let listener_start = source
         .find("wow_network::start_world_listener(")
         .expect("world listener call must exist");
@@ -15,7 +17,7 @@ fn world_listener_captures_application_resources_outside_transport_boundary() {
             .expect("world listener readiness argument must exist");
     let listener_call = &source[listener_start..listener_end];
 
-    assert!(source[..listener_start].contains("let resources = Arc::clone(&session_resources);"));
+    assert!(source[..listener_start].contains("let resources = Arc::clone(session_resources);"));
     assert!(
         listener_call.contains(
             "move |account, pkt_rx, send_tx, send_write_fence_like_cpp, socket_timeouts|"
@@ -439,8 +441,8 @@ fn session_resources_requires_named_capability_bundles() {
         .find("let session_resources = Arc::new(session_resources);")
         .expect("fully constructed resources should be published through Arc");
     let listener = composition_source
-        .find("wow_network::start_world_listener(")
-        .expect("world listener should exist");
+        .find("startup_runtime_helpers::spawn_and_bind_world_listeners_like_cpp(")
+        .expect("world listener helper call should exist");
     assert!(construction < publication && publication < listener);
 }
 #[test]

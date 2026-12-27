@@ -273,23 +273,29 @@ async fn send_cmd(
     .await;
 }
 
-fn drain_system_texts(rx: &flume::Receiver<Vec<u8>>) -> Vec<String> {
+fn drain_system_texts(rxs: &(flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>)) -> Vec<String> {
     let mut texts = Vec::new();
-    while let Ok(raw) = rx.try_recv() {
-        let pkt = WorldPacket::from_bytes(&raw);
-        if pkt.server_opcode() == Some(ServerOpcodes::Chat) {
-            let s = String::from_utf8_lossy(&raw).into_owned();
-            texts.push(s);
+    for rx in [&rxs.0, &rxs.1] {
+        while let Ok(raw) = rx.try_recv() {
+            let pkt = WorldPacket::from_bytes(&raw);
+            if pkt.server_opcode() == Some(ServerOpcodes::Chat) {
+                let s = String::from_utf8_lossy(&raw).into_owned();
+                texts.push(s);
+            }
         }
     }
     texts
 }
 
-fn drain_packets(rx: &flume::Receiver<Vec<u8>>) -> Vec<(Option<ServerOpcodes>, Vec<u8>)> {
+fn drain_packets(
+    rxs: &(flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>),
+) -> Vec<(Option<ServerOpcodes>, Vec<u8>)> {
     let mut out = Vec::new();
-    while let Ok(raw) = rx.try_recv() {
-        let op = WorldPacket::from_bytes(&raw).server_opcode();
-        out.push((op, raw));
+    for rx in [&rxs.0, &rxs.1] {
+        while let Ok(raw) = rx.try_recv() {
+            let op = WorldPacket::from_bytes(&raw).server_opcode();
+            out.push((op, raw));
+        }
     }
     out
 }
@@ -303,7 +309,11 @@ fn spawn_session(
     guid_counter: i64,
     name: &str,
     security: u8,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, ObjectGuid) {
+) -> (
+    WorldSession,
+    (flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>),
+    ObjectGuid,
+) {
     let guid = ObjectGuid::create_player(1, guid_counter);
     let pos = Position::new(10.0, 20.0, 30.0, 0.0);
     let mut player = Player::new(Some(guid_counter as u64), false);
@@ -331,7 +341,7 @@ fn spawn_session(
         h
     };
     let (tx_inst, rx_inst) = flume::bounded(256);
-    let (tx_realm, _rx_realm) = flume::bounded(256);
+    let (tx_realm, rx_realm) = flume::bounded(256);
     let (cmd_tx, _cmd_rx) = flume::bounded(64);
     let (_pkt_tx, pkt_rx) = flume::bounded(8);
     let mut session = WorldSession::new(
@@ -413,7 +423,7 @@ fn spawn_session(
         },
         Default::default(),
     );
-    (session, rx_inst, guid)
+    (session, (rx_inst, rx_realm), guid)
 }
 
 fn support_catalogs(policy: SupportFeaturePolicyLikeCpp) -> SessionHandlerCatalogsLikeCpp {

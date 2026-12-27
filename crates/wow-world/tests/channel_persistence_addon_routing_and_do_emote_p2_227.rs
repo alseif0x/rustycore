@@ -135,6 +135,7 @@ impl ChannelPersistencePortLikeCpp for InMemoryChannelPort {
 struct SpawnedTestPlayer {
     session: WorldSession,
     inst_rx: flume::Receiver<Vec<u8>>,
+    realm_rx: flume::Receiver<Vec<u8>>,
     cmd_rx: flume::Receiver<SessionCommand>,
     guid: ObjectGuid,
 }
@@ -180,7 +181,7 @@ fn spawn_player(
     };
 
     let (tx_inst, inst_rx) = flume::bounded(256);
-    let (tx_realm, _rx_realm) = flume::bounded(256);
+    let (tx_realm, realm_rx) = flume::bounded(256);
     let (cmd_tx, cmd_rx) = flume::bounded(64);
     let (_pkt_tx, pkt_rx) = flume::bounded(8);
     let mut session = WorldSession::new(
@@ -261,6 +262,7 @@ fn spawn_player(
     SpawnedTestPlayer {
         session,
         inst_rx,
+        realm_rx,
         cmd_rx,
         guid,
     }
@@ -867,7 +869,7 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         ))
         .await;
     }
-    let muted_pkts = drain_packets(&officer.inst_rx);
+    let muted_pkts = drain_packets(&officer.realm_rx);
     assert_eq!(muted_pkts.len(), 1);
     assert_eq!(muted_pkts[0].0, Some(ServerOpcodes::ChannelNotify));
     assert!(drain_addon_commands(&leader.cmd_rx).is_empty());

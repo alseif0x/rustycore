@@ -428,12 +428,13 @@ fn setup_session(
 ) -> (
     WorldSession,
     flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
     Arc<Mutex<MapManager>>,
     Arc<PlayerRegistry>,
 ) {
     let (_in_tx, packet_rx) = flume::bounded(16);
     let (send_tx, send_rx) = flume::unbounded();
-    let (realm_tx, _realm_rx) = flume::unbounded();
+    let (realm_tx, realm_rx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
 
@@ -569,7 +570,7 @@ fn setup_session(
         CreatureSpawnCatalogsLikeCpp::empty_like_cpp(),
     ));
 
-    (session, send_rx, manager, registry)
+    (session, send_rx, realm_rx, manager, registry)
 }
 
 async fn send_accept_quest(
@@ -664,7 +665,7 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
     ]));
 
     let player_guid = ObjectGuid::create_player(1, 91_710);
-    let (mut session, send_rx, manager, _registry) =
+    let (mut session, _send_rx, realm_rx, manager, _registry) =
         setup_session(9170, player_guid, quest_store, Some(char_titles), &[]);
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
@@ -694,9 +695,9 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
     }
 
     // 1. Reward quest 91_701 (CharTitles ID 77 -> MaskID 42).
-    let _ = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&realm_rx);
     send_choose_reward(&mut session, &catalogs, player_guid, 91_701, 0).await;
-    let title_pkts: Vec<u32> = drain_opcodes(&send_rx)
+    let title_pkts: Vec<u32> = drain_opcodes(&realm_rx)
         .into_iter()
         .filter(|(op, _)| *op == ServerOpcodes::TitleEarned as u16)
         .map(|(_, payload)| u32::from_le_bytes(payload[..4].try_into().unwrap()))
@@ -728,7 +729,7 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
     for qid in [91_702, 91_703, 91_704] {
         send_choose_reward(&mut session, &catalogs, player_guid, qid, 0).await;
     }
-    let extra_titles: Vec<_> = drain_opcodes(&send_rx)
+    let extra_titles: Vec<_> = drain_opcodes(&realm_rx)
         .into_iter()
         .filter(|(op, _)| *op == ServerOpcodes::TitleEarned as u16)
         .collect();
@@ -820,7 +821,7 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
         ),
         "expected Applied with rewarded_title=Some(13), got {outcome:?}"
     );
-    let choice_title_pkts: Vec<u32> = drain_opcodes(&send_rx)
+    let choice_title_pkts: Vec<u32> = drain_opcodes(&realm_rx)
         .into_iter()
         .filter(|(op, _)| *op == ServerOpcodes::TitleEarned as u16)
         .map(|(_, payload)| u32::from_le_bytes(payload[..4].try_into().unwrap()))
@@ -863,7 +864,7 @@ async fn live_smartai_on_quest_accept_and_on_quest_reward_for_creature_and_gameo
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, CREATURE_QG_ENTRY, 1);
     let go_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, GO_QG_ENTRY, 2);
     let player_guid = ObjectGuid::create_player(1, 91_799);
-    let (mut session, send_rx, manager, _registry) = setup_session(
+    let (mut session, send_rx, _realm_rx, manager, _registry) = setup_session(
         9179,
         player_guid,
         Arc::new(quest_store),
