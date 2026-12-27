@@ -288,22 +288,17 @@ fn validate_loot_recovery_plan(plan: &Plan) -> Result<()> {
         ),
     }
     let expected_rules_match = match plan.expect.as_slice() {
-        [
-            ExpectedRule::LootResponse { coins, item_entry },
-            ExpectedRule::LootCoinRemoved {},
-            ExpectedRule::LootMoneyNotify { money, money_mod },
-        ] if pre_restart => {
+        [ExpectedRule::LootResponse { coins, item_entry }, ExpectedRule::LootCoinRemoved {}, ExpectedRule::LootMoneyNotify { money, money_mod }]
+            if pre_restart =>
+        {
             *coins == expected_coins
                 && *item_entry == crate::loot_race::DEFAULT_ITEM_ENTRY
                 && *money == u64::from(expected_coins)
                 && *money_mod == 0
         }
-        [
-            ExpectedRule::LootResponse { coins, item_entry },
-            ExpectedRule::LootCoinRemoved {},
-            ExpectedRule::LootMoneyNotify { money, money_mod },
-            ExpectedRule::LootRelease {},
-        ] if !pre_restart => {
+        [ExpectedRule::LootResponse { coins, item_entry }, ExpectedRule::LootCoinRemoved {}, ExpectedRule::LootMoneyNotify { money, money_mod }, ExpectedRule::LootRelease {}]
+            if !pre_restart =>
+        {
             *coins == expected_coins
                 && *item_entry == crate::loot_race::DEFAULT_ITEM_ENTRY
                 && *money == u64::from(expected_coins)

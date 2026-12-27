@@ -34,13 +34,11 @@ async fn expected_server_disconnect_accepts_boundary_eof_after_draining_packet()
     assert_eq!(controller.evidence.events.len(), 1);
     assert_eq!(controller.evidence.events[0].opcode, SMSG_ON_MONSTER_MOVE);
     assert_eq!(controller.evidence.events[0].body_hex, hex::encode([0x2a]));
-    assert!(
-        controller
-            .evidence
-            .trace
-            .iter()
-            .any(|entry| entry.kind == TraceKind::ServerSocketClosed)
-    );
+    assert!(controller
+        .evidence
+        .trace
+        .iter()
+        .any(|entry| entry.kind == TraceKind::ServerSocketClosed));
 }
 
 #[tokio::test]
@@ -98,14 +96,12 @@ async fn expected_server_disconnect_timeout_is_a_failure() {
     )
     .await
     .unwrap();
-    assert!(
-        controller
-            .evidence
-            .failure
-            .as_deref()
-            .unwrap()
-            .contains("timed out waiting for server disconnect")
-    );
+    assert!(controller
+        .evidence
+        .failure
+        .as_deref()
+        .unwrap()
+        .contains("timed out waiting for server disconnect"));
     assert_eq!(controller.evidence.server_disconnect_connection, None);
 }
 
@@ -358,14 +354,12 @@ async fn packet_wait_times_out_despite_historical_match_and_fails_on_early_logou
     .await
     .unwrap();
     assert!(timed_out.evidence.expected_rules[0].matched);
-    assert!(
-        timed_out
-            .evidence
-            .failure
-            .as_deref()
-            .unwrap()
-            .contains("timed out waiting for Instance packet 0x276B")
-    );
+    assert!(timed_out
+        .evidence
+        .failure
+        .as_deref()
+        .unwrap()
+        .contains("timed out waiting for Instance packet 0x276B"));
     assert!(timed_out.evidence.trace.iter().any(|entry| {
         entry.action.as_deref() == Some("wait_for_packet") && entry.kind == TraceKind::ActionFailed
     }));
@@ -410,14 +404,12 @@ async fn packet_wait_times_out_despite_historical_match_and_fails_on_early_logou
     .await
     .unwrap();
     send_logout.await.unwrap().unwrap();
-    assert!(
-        logged_out
-            .evidence
-            .failure
-            .as_deref()
-            .unwrap()
-            .contains("LogoutComplete arrived before wait_for_packet")
-    );
+    assert!(logged_out
+        .evidence
+        .failure
+        .as_deref()
+        .unwrap()
+        .contains("LogoutComplete arrived before wait_for_packet"));
     assert!(logged_out.evidence.trace.iter().any(|entry| {
         entry.action.as_deref() == Some("wait_for_packet") && entry.kind == TraceKind::ActionFailed
     }));

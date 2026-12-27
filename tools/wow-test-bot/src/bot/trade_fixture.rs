@@ -372,7 +372,8 @@ fn position_params(
     ]
 }
 
-const RESTORE_CHARACTER_SQL: &str = "UPDATE characters SET money = ?, map = ?, zone = ?, instance_id = ?, \
+const RESTORE_CHARACTER_SQL: &str =
+    "UPDATE characters SET money = ?, map = ?, zone = ?, instance_id = ?, \
      position_x = ?, position_y = ?, position_z = ?, orientation = ? WHERE guid = ? AND online = 0";
 
 /// Statements applied in one transaction after the recovery record exists.

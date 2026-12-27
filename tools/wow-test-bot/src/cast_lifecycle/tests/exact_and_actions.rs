@@ -562,12 +562,10 @@ fn set_dungeon_difficulty_action_preserves_instance_wire_shape_and_strict_fields
         plan.actions.as_slice(),
         [Action::SetDungeonDifficulty { difficulty_id: 2 }]
     ));
-    assert!(
-        serde_json::from_str::<Action>(
-            r#"{"action":"set_dungeon_difficulty","difficulty_id":2,"unexpected":1}"#
-        )
-        .is_err()
-    );
+    assert!(serde_json::from_str::<Action>(
+        r#"{"action":"set_dungeon_difficulty","difficulty_id":2,"unexpected":1}"#
+    )
+    .is_err());
 }
 
 #[test]
@@ -740,13 +738,11 @@ fn exact_packet_expectations_reject_wrong_route_duplicates_and_route_order() {
     evaluate(&mut wrong_route);
     assert!(!wrong_route.passed);
     assert!(!wrong_route.expected_rules[0].matched);
-    assert!(
-        wrong_route
-            .failure
-            .as_deref()
-            .unwrap()
-            .contains("wrong-route")
-    );
+    assert!(wrong_route
+        .failure
+        .as_deref()
+        .unwrap()
+        .contains("wrong-route"));
 
     let mut duplicate = Evidence {
         events: vec![
