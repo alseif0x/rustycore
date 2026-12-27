@@ -713,3 +713,171 @@ fn clang_compiled_c_wasm_guest_matches_abi_v1_contract() {
         c_wasm.len()
     );
 }
+
+#[test]
+fn scaffolded_rust_and_c_wasm_templates_build_and_execute_end_to_end() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root")
+        .to_path_buf();
+    let cli = repo_root.join("tools/modules/rustycore-module");
+    let temp_root = std::env::temp_dir().join(format!(
+        "rustycore-wasm-scaffold-e2e-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_root);
+    std::fs::create_dir_all(&temp_root).expect("create temp dir");
+
+    let rust_dir = temp_root.join("scaffold_rust_guest");
+    let c_dir = temp_root.join("scaffold_c_guest");
+
+    let new_rust = Command::new("python3")
+        .arg(&cli)
+        .args([
+            "new",
+            "mod.a_scaffold_rust",
+            "--template",
+            "rust-wasm",
+            "--display-name",
+            "Scaffold Rust",
+            "--out-dir",
+        ])
+        .arg(&rust_dir)
+        .output()
+        .expect("run rustycore-module new rust-wasm");
+    assert!(
+        new_rust.status.success(),
+        "new rust-wasm failed: {}",
+        String::from_utf8_lossy(&new_rust.stderr)
+    );
+
+    let build_rust = Command::new("python3")
+        .arg(&cli)
+        .arg("build-wasm")
+        .arg(&rust_dir)
+        .output()
+        .expect("run rustycore-module build-wasm rust");
+    assert!(
+        build_rust.status.success(),
+        "build-wasm rust failed: {}",
+        String::from_utf8_lossy(&build_rust.stderr)
+    );
+    let rust_artifact = rust_dir.join("dist/mod_a_scaffold_rust.wasm");
+    assert!(rust_artifact.is_file(), "rust artifact must exist");
+
+    let mut cli_args = vec![format!(
+        "--wasm-module=mod.a_scaffold_rust={}",
+        rust_artifact.display()
+    )];
+    let mut c_loaded = false;
+
+    let new_c = Command::new("python3")
+        .arg(&cli)
+        .args([
+            "new",
+            "mod.b_scaffold_c",
+            "--template",
+            "c-wasm",
+            "--display-name",
+            "Scaffold C",
+            "--out-dir",
+        ])
+        .arg(&c_dir)
+        .output()
+        .expect("run rustycore-module new c-wasm");
+    assert!(
+        new_c.status.success(),
+        "new c-wasm failed: {}",
+        String::from_utf8_lossy(&new_c.stderr)
+    );
+
+    let build_c = Command::new("python3")
+        .arg(&cli)
+        .arg("build-wasm")
+        .arg(&c_dir)
+        .output()
+        .expect("run rustycore-module build-wasm c");
+    if build_c.status.success() {
+        let c_artifact = c_dir.join("dist/mod_b_scaffold_c.wasm");
+        assert!(c_artifact.is_file(), "c artifact must exist");
+        cli_args.push(format!(
+            "--wasm-module=mod.b_scaffold_c={}",
+            c_artifact.display()
+        ));
+        c_loaded = true;
+    } else {
+        let stderr = String::from_utf8_lossy(&build_c.stderr);
+        assert!(
+            stderr.contains("clang") || stderr.contains("wasm-ld"),
+            "unexpected build-wasm c failure: {stderr}"
+        );
+    }
+
+    let mut registry = ModuleRegistry::new();
+    let passthrough = wow_module_wasm::extract_and_load_cli_modules(cli_args, &mut registry)
+        .expect("load scaffolded wasm guests via production CLI loader");
+    assert!(passthrough.is_empty());
+
+    // Rust scaffold applies MultiplyPercent(125): 200 -> 250.
+    // C scaffold (when clang/wasm-ld present) applies FlatBonus(+15): 250 -> 265.
+    let xp = registry
+        .dispatch_xp_gain_policy(&XpGainSnapshot {
+            player_guid: ObjectGuid::create_player(1, 99),
+            level: 30,
+            base_xp: 200,
+            source: XpGainSource::Quest,
+        })
+        .expect("dispatch xp policy");
+    let expected_xp = if c_loaded { 265 } else { 250 };
+    assert_eq!(xp.final_xp, expected_xp);
+
+    let login = PlayerLoginSnapshot {
+        guid: ObjectGuid::create_player(1, 99),
+        name: "ScaffoldTester".to_owned(),
+        race: 1,
+        class: 1,
+        level: 30,
+        map_id: 0,
+        first_login: true,
+    };
+    let batch = registry.dispatch_player_login(&login).expect("login");
+    let messages: Vec<&str> = batch
+        .iter()
+        .map(|(_, eff)| match eff {
+            NotificationEffect::SendSystemMessageSelf { text } => text.as_str(),
+        })
+        .collect();
+    if c_loaded {
+        assert_eq!(
+            messages,
+            vec![
+                "Scaffold Rust active (Rust Wasm)!",
+                "Scaffold C active (C Wasm)!",
+            ]
+        );
+    } else {
+        assert_eq!(messages, vec!["Scaffold Rust active (Rust Wasm)!"]);
+    }
+
+    assert_eq!(
+        registry.runtime().get_state(
+            &ModuleId::new("mod.a_scaffold_rust").unwrap(),
+            &StateScope::Character(99),
+            &StateKey::new("login.count").unwrap(),
+        ),
+        Ok(Some(StateValue::U64(1)))
+    );
+    if c_loaded {
+        assert_eq!(
+            registry.runtime().get_state(
+                &ModuleId::new("mod.b_scaffold_c").unwrap(),
+                &StateScope::Character(99),
+                &StateKey::new("login.count").unwrap(),
+            ),
+            Ok(Some(StateValue::U64(1)))
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&temp_root);
+}

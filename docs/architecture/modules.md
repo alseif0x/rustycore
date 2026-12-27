@@ -4,10 +4,10 @@ Issue #228 earned the source API; issue #229 makes independent module repositori
 compilable into the server through an explicit, reproducible step.
 
 The first source API (#228–#231) provided composition, typed configuration and the login
-hook. `3.4.3` also includes source API 2, the [hook catalogue](#hook-catalogue-1444-first-wave),
-`example.milestones` and module SQL from #1444. The catalogue records coverage limits at
-each production call site. The [modularity plan](modularity-and-ecs-plan.md) and #583
-specify remaining host-managed state, lifecycle and Wasm acceptance.
+hook. `3.4.3` also ships source API 2, the [hook catalogue](#hook-catalogue-1444-first-wave),
+`example.milestones`, guarded module SQL (`#1444`), and the completed `#583` stateful native
+and operator-optional Core Wasm ABI v1 product (audited in `#153`; see
+[modularity-and-ecs-plan.md](modularity-and-ecs-plan.md)).
 
 ## Trust model, stated plainly
 
@@ -228,7 +228,8 @@ non-interactive and never prompts, so a shell, a script or an agent drives it th
 
 | Command | Does |
 |---|---|
-| `new <id>` | scaffold from the official skeleton |
+| `new <id> [--template native\|native-v2\|rust-wasm\|c-wasm] [--out-dir PATH]` | scaffold a native Rust (API 1 or API 2) or Core Wasm ABI v1 (Rust or C) module |
+| `build-wasm <target> [--out PATH]` | compile a Core Wasm ABI v1 Rust or C guest (`wasm-module.toml`) into a binary `.wasm` artifact |
 | `install --path P` / `--git URL [--ref R] [--commit C]` | register a checkout |
 | `update <id-or-dir> [--ref R] [--commit C]` | fetch a Git checkout; select a revision when requested, rolling back on invalid manifests |
 | `disable <id-or-dir>` / `enable <id-or-dir>` | toggle compositor registration without deleting the checkout or SQL history |
@@ -273,12 +274,16 @@ Git checkouts clean for `update` and `doctor`. `tools/modules/test_rustycore_mod
 migration checksum immutability. Live server restart/DB-apply proof for an external module
 upgrade remains part of the live-QA acceptance pass.
 
-### The skeleton
+### The skeletons
 
-`rustycore-module new` produces a module that compiles and tests as-is: manifest, `src/lib.rs`
-with a working `register`, a focused hook test asserting the module greets only on first login,
-an example configuration, `data/sql/{characters,world}/` and a README stating the
-trust model. Optional directories are documented rather than generated empty.
+`rustycore-module new <id> [--template ...]` scaffolds four ready-to-build templates (inside `modules/<dir>` by default, or into any standalone external repository via `--out-dir <path>`):
+
+- `native` (default, Source API 1): `module.toml`, `src/lib.rs` with `PlayerLoginModule`, focused `tests/hook.rs`, typed configuration example, and `data/sql/{characters,world}/`.
+- `native-v2` (Source API 2): `module.toml` (`source_api = "2"`), `src/lib.rs` composing `PlayerLoginModule`, `PlayerModule` (`enabled_hooks`), and `XpPolicyModule` with validated typed config (`config.finish()?`), focused `tests/hook.rs`, and `data/sql/{characters,world}/`.
+- `rust-wasm` (Core Wasm ABI v1): standalone `#![no_std]` Rust guest (`wasm-module.toml`, `src/lib.rs`) compiled with `rustycore-module build-wasm` (`rustc --target=wasm32-unknown-unknown`) using `host_state_get_u64`/`host_state_set_u64`/`host_emit_self_message`.
+- `c-wasm` (Core Wasm ABI v1): standalone freestanding C guest (`wasm-module.toml`, `src/module.c`, vendored `include/rustycore_module_abi.h`) compiled with `rustycore-module build-wasm` (`clang --target=wasm32-unknown-unknown` + `wasm-ld`).
+
+Wasm guest projects use `wasm-module.toml` rather than `module.toml`, so placing them under `modules/` keeps native `compose.py sync/check` completely neutral.
 
 ## Typed configuration
 
@@ -543,7 +548,7 @@ does not select an executor or make native code isolated.
   `disable`/`enable`, `remove`, `sync`) and `rustycore-db module apply/remove/purge`.
 - **Wasmtime / Core Wasm (operator-optional, ADR-002 reconciled to Core Wasm ABI v1):**
   `crates/wow-module-wasm` ships a versioned Core Wasm ABI v1 (`CORE_WASM_ABI_VERSION = 1`,
-  C header `abi/rustycore_wasm_abi_v1.h`), strict import allowlist (no ambient filesystem,
+  C header `crates/wow-module-wasm/include/rustycore_module_abi.h`), strict import allowlist (no ambient filesystem,
   network, WASI, or DB access), deterministic fuel/memory/action/payload limits, and trap
   isolation. Both a real `rustc` `wasm32-unknown-unknown` guest and a real `clang`/`wasm-ld`
   C guest pass ABI v1 conformance and live 3-executor composition alongside native modules;
@@ -596,11 +601,49 @@ Verified on `3.4.3` (see [STATE.md](../migration/STATE.md) for exact SHAs, packe
 
 `world-modules` keeps native-only builds free of Wasmtime by default. Operators who opt in build with `cargo build -p world-modules --features wasm-modules` and load Core Wasm ABI v1 artifacts into the same production `ModuleRegistry` before startup via repeatable `--wasm-module <module.id>=<path.wasm>` (with optional `--wasm-fuel <u64>` and `--wasm-memory-bytes <usize>`). `wow_module_wasm::extract_and_load_cli_modules` validates every artifact (ABI version, capabilities, strict import allowlist, and duplicate `ModuleId` rejection across both native and Wasm executors) before `world_server::run_with_modules` / `run_with_composition` starts, passing all remaining server flags through unchanged.
 
-## Remaining boundaries
+## ADR-002 reconciliation and `world-modules` boundary (`#99`)
 
-Remote checkout management and typed configuration are already implemented by #230/#231.
-The broader policy/behavior/state contracts and integrated migration/disable lifecycle above
-remain #583 work under #99, now including the operator-optional Wasm adapter and Rust/C proof.
-No production sandbox, native ABI stability or hot reload exists. The selected executor/backend
-direction is tracked separately from the shipped source manager commands, source API 2 hooks
-and module SQL lifecycle documented above.
+Two historical `#99` checklist notes are formally resolved on `3.4.3`:
+
+1. **ADR-002 ratified to Core Wasm ABI v1:** The earlier ADR-002 draft mentioned Wasmtime with Component Model/WIT. On `3.4.3`, ADR-002 is reconciled to the shipped **Core Wasm ABI v1** (`crates/wow-module-wasm`, `CORE_WASM_ABI_VERSION = 1`, C header `crates/wow-module-wasm/include/rustycore_module_abi.h`), which gives deterministic fuel/memory/action bounds, strict import allowlisting (no ambient WASI/FS/network/SQL), and verified multi-language Rust (`rustc wasm32-unknown-unknown`) + C (`clang`/`wasm-ld`) guest parity without pulling in Component Model/WIT machinery. WIT/Component Model remains explicitly deferred to future post-`3.4.3` ecosystem work.
+2. **`crates/world-modules` -> `world-server` composition boundary:** `crates/world-modules/Cargo.toml` intentionally depends on `world-server` to invoke `world_server::run_with_modules` / `world_server::run_with_composition`. Both crates belong to the `"composition"` category in `tools/architecture/dependency-policy.json` (which permits `composition -> composition`), and `#153` audited and closed the workspace dependency policy with **0 workspace exceptions** and **0 external exceptions** (see [audit-153-terminal-report.md](audit-153-terminal-report.md)). External modules themselves remain strictly forbidden from depending on `world-server` or any server crate other than `wow-module-api` (`compose.py::reject_server_dependencies`).
+
+## End-to-end authoring guide (`#99`)
+
+### 1. Native Rust module (Source API 2)
+
+```bash
+python3 tools/modules/rustycore-module new my.seasonal --template native-v2
+# Add "modules/my_seasonal" to [workspace].members in Cargo.toml, then:
+python3 tools/modules/rustycore-module sync
+python3 tools/modules/rustycore-module check
+PROTOC=/home/ubuntu/.local/protoc/bin/protoc python3 tools/modules/rustycore-module test
+PROTOC=/home/ubuntu/.local/protoc/bin/protoc python3 tools/modules/rustycore-module build
+```
+
+Use `--out-dir /path/to/repo` to scaffold a standalone Git repository outside `modules/` and install it later with `rustycore-module install --git <url> --commit <sha>`.
+
+### 2. Core Wasm ABI v1 guest (Rust or C)
+
+```bash
+# Scaffold a Rust or C Core Wasm guest (or pass --out-dir for a standalone repo)
+python3 tools/modules/rustycore-module new my.rust_xp --template rust-wasm
+python3 tools/modules/rustycore-module new my.c_xp --template c-wasm
+
+# Compile to binary .wasm artifacts (verified against \0asm magic + SHA-256)
+python3 tools/modules/rustycore-module build-wasm my_rust_xp
+python3 tools/modules/rustycore-module build-wasm my_c_xp
+
+# Build the Wasm-enabled server once and load/upgrade .wasm artifacts across restarts
+PROTOC=/home/ubuntu/.local/protoc/bin/protoc cargo build -p world-modules --features wasm-modules
+./target/debug/world-modules \
+  --wasm-module my.rust_xp=modules/my_rust_xp/dist/my_rust_xp.wasm \
+  --wasm-module my.c_xp=modules/my_c_xp/dist/my_c_xp.wasm \
+  --config-dir /path/to/etc
+```
+
+Run `python3 tools/modules/test_rustycore_module.py` and `cargo test -p wow-module-wasm --test wasm_module_conformance` to verify template generation, `build-wasm`, CLI loading, deterministic mixed-executor composition, and state/fuel/memory isolation end-to-end.
+
+## Remaining boundaries (post-`3.4.3` wider ecosystem under `#99`)
+
+Horizon 1 (`#228`–`#231`), Source API 2 + guarded module SQL (`#1444`), the stateful native/Core Wasm ABI v1 product (`#583` M0–M4), the terminal architecture audit (`#153`), ADR-002 reconciliation, and multi-template Rust/C scaffolding are all delivered on `3.4.3`. No production native sandbox, dynamic native Rust ABI, Component Model/WIT runtime, broader guest language SDKs beyond Rust/C, or restart-free hot reload exist yet; those remain deferred to future post-`3.4.3` capability planning under `#99`.

@@ -1,8 +1,9 @@
 # __MODULE_DISPLAY__
 
-A RustyCore trusted linked module. This skeleton implements the current bounded
-`player.login -> SendSystemMessageSelf` source API, not the planned stateful
-gameplay or Wasm SDK.
+A RustyCore trusted linked module. This default skeleton implements the bounded
+`player.login -> SendSystemMessageSelf` Source API 1 surface; use
+`rustycore-module new <id> --template native-v2` for Source API 2 hooks or
+`--template rust-wasm` / `--template c-wasm` for Core Wasm ABI v1 guests.
 
 After `rustycore-module new` creates this directory, run these commands from the
 RustyCore repository root. Do not `install --path` the already-created checkout:
@@ -44,5 +45,6 @@ no stable ABI and no hot reload.
 `sync` rewrites composition/lock artifacts and `build` invokes Cargo; neither deploys
 or restarts the running server. Review module code and build dependencies before compiling.
 Installation is not permission to run SQL or delete a checkout containing local work.
-Future shared hooks/state/lifecycle and the operator-optional Wasmtime/Core Wasm adapter
-belong to #583; consult `docs/architecture/modularity-and-ecs-plan.md` for that approved scope.
+Shared hooks/state/lifecycle and the operator-optional Wasmtime/Core Wasm ABI v1
+adapter are documented in `docs/architecture/modules.md` and
+`docs/architecture/modularity-and-ecs-plan.md`.

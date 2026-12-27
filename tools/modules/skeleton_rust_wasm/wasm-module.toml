@@ -1,0 +1,10 @@
+[module]
+id = "__MODULE_ID__"
+version = "0.1.0"
+display_name = "__MODULE_DISPLAY__"
+
+[wasm]
+abi_version = 1
+language = "rust"
+source = "src/lib.rs"
+artifact = "dist/__MODULE_CRATE__.wasm"
