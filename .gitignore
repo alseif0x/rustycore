@@ -34,6 +34,13 @@ Logs/
 # Local DB config
 /my.cnf
 
+# Local Docker Compose secrets, configs, client assets, and offline TDB cache
+/.env
+/docker/etc/
+/docker/data/
+/docker/tdb-cache/
+/docker/modules/
+
 # Editor
 .idea/
 .vscode/

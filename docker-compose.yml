@@ -1,0 +1,137 @@
+# RustyCore Docker Compose stack (WoW WotLK Classic 3.4.3).
+#
+# Quick start:
+#   1. Create an untracked `.env` with `RUSTYCORE_DB_ROOT_PASSWORD=<strong-secret>`.
+#   2. Copy `configs/{bnetserver,worldserver}.conf.example` to `./docker/etc/`
+#      (gitignored), point DB hosts to `mariadb`, set `DataDir = "/data"`,
+#      and provide your local TLS cert/key for `bnet-server`.
+#   3. Extract your own 3.4.3 client maps/vmaps/mmaps/DBC/DB2 into `./docker/data/`.
+#   4. Bootstrap or migrate schemas explicitly via `rustycore-db`:
+#        docker compose up -d mariadb
+#        docker compose run --rm rustycore-db bootstrap --apply --offline \
+#          --cache-dir /cache --config /etc/rustycore/worldserver.conf
+#   5. Start the full stack (normal startup runs read-only schema validation):
+#        docker compose up -d
+#
+# See docs/operations/db-bootstrap.md for full operator instructions.
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${RUSTYCORE_DB_ROOT_PASSWORD:?Set RUSTYCORE_DB_ROOT_PASSWORD in an untracked .env file}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${RUSTYCORE_DB_BIND_IP:-127.0.0.1}:${RUSTYCORE_DB_PORT:-3306}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  rustycore-db:
+    build:
+      context: .
+      target: rustycore-db
+      args:
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-2}"
+        CARGO_PROFILE: "${CARGO_PROFILE:-release}"
+        GIT_HASH: "${GIT_HASH:-unknown}"
+    restart: "no"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      - "${RUSTYCORE_ETC_DIR:-./docker/etc}:/etc/rustycore:ro"
+      - "${RUSTYCORE_TDB_CACHE_DIR:-./docker/tdb-cache}:/cache:ro"
+    command:
+      - validate
+      - --config
+      - /etc/rustycore/worldserver.conf
+
+  bnet-server:
+    build:
+      context: .
+      target: bnet-server
+      args:
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-2}"
+        CARGO_PROFILE: "${CARGO_PROFILE:-release}"
+        GIT_HASH: "${GIT_HASH:-unknown}"
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      rustycore-db:
+        condition: service_completed_successfully
+    ports:
+      - "${RUSTYCORE_BNET_PORT:-1119}:1119"
+      - "${RUSTYCORE_REST_PORT:-8081}:8081"
+    volumes:
+      - "${RUSTYCORE_ETC_DIR:-./docker/etc}:/etc/rustycore:ro"
+    command:
+      - --config
+      - /etc/rustycore/bnetserver.conf
+
+  world-server:
+    build:
+      context: .
+      target: world-server
+      args:
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-2}"
+        CARGO_PROFILE: "${CARGO_PROFILE:-release}"
+        GIT_HASH: "${GIT_HASH:-unknown}"
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      rustycore-db:
+        condition: service_completed_successfully
+      bnet-server:
+        condition: service_started
+    ports:
+      - "${RUSTYCORE_WORLD_PORT:-8085}:8085"
+      - "${RUSTYCORE_INSTANCE_PORT:-8086}:8086"
+    volumes:
+      - "${RUSTYCORE_ETC_DIR:-./docker/etc}:/etc/rustycore:ro"
+      - "${RUSTYCORE_DATA_DIR:-./docker/data}:/data:ro"
+    command:
+      - --config
+      - /etc/rustycore/worldserver.conf
+
+  world-modules:
+    profiles:
+      - modules
+    build:
+      context: .
+      target: world-modules
+      args:
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-2}"
+        CARGO_PROFILE: "${CARGO_PROFILE:-release}"
+        GIT_HASH: "${GIT_HASH:-unknown}"
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      rustycore-db:
+        condition: service_completed_successfully
+      bnet-server:
+        condition: service_started
+    ports:
+      - "${RUSTYCORE_WORLD_PORT:-8085}:8085"
+      - "${RUSTYCORE_INSTANCE_PORT:-8086}:8086"
+    volumes:
+      - "${RUSTYCORE_ETC_DIR:-./docker/etc}:/etc/rustycore:ro"
+      - "${RUSTYCORE_DATA_DIR:-./docker/data}:/data:ro"
+      - "${RUSTYCORE_MODULES_DIR:-./docker/modules}:/modules:ro"
+    command:
+      - --config
+      - /etc/rustycore/worldserver.conf
+
+volumes:
+  mariadb-data:

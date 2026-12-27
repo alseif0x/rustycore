@@ -245,7 +245,37 @@ A baseline release is a maintainer operation, not an in-place upgrade:
 
 ---
 
-## 10. Local QA Sandbox (`qa_*`)
+## 10. Docker & Docker Compose Deployment
+
+Following the same source-first convention as TrinityCore and AzerothCore, RustyCore does
+**not** publish precompiled server binaries or repacks in GitHub Releases. Operators who
+prefer containerized builds can use the multi-stage [`Dockerfile`](../../Dockerfile) and
+[`docker-compose.yml`](../../docker-compose.yml) at the repository root.
+
+1. Create an untracked `.env` file at the repository root (gitignored) with your MariaDB
+   root password (`RUSTYCORE_DB_ROOT_PASSWORD=...`).
+2. Copy [`configs/bnetserver.conf.example`](../../configs/bnetserver.conf.example) and
+   [`configs/worldserver.conf.example`](../../configs/worldserver.conf.example) into the
+   gitignored `./docker/etc/` directory, point `*DatabaseInfo` hosts to `mariadb`, set
+   `DataDir = "/data"`, and place your local TLS cert/key alongside them.
+3. Place your own extracted 3.4.3 client assets (`maps`, `vmaps`, `mmaps`, `dbc`/`db2`) in
+   `./docker/data/` and the verified pinned TDB archive in `./docker/tdb-cache/`.
+4. Start MariaDB and explicitly run offline bootstrap (or routine migrations) through the
+   `rustycore-db` service — normal container startup runs read-only `validate` only:
+
+```bash
+docker compose up -d mariadb
+docker compose run --rm rustycore-db bootstrap --apply --offline \
+  --cache-dir /cache --config /etc/rustycore/worldserver.conf --json
+docker compose up -d
+```
+
+For Wasm / Dynamic Native module support (`world-modules --features wasm-modules`), opt in
+with `--profile modules` (`docker compose --profile modules up -d world-modules`).
+
+---
+
+## 11. Local QA Sandbox (`qa_*`)
 
 For development and automated QA, **never** mutate the live `auth`, `characters`, `world`,
 or `hotfixes` schemas. Use the persistent loopback QA sandbox (`qa_auth`, `qa_characters`,
