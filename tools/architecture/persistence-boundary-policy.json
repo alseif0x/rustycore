@@ -31,11 +31,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate:crates/bnet-server/src/main.rs::fn start_ban_expiry_timer",
@@ -63,11 +61,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate:crates/bnet-server/src/main.rs::module",
@@ -95,11 +91,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::legacy_password:crates/bnet-server/src/legacy_password.rs::fn legacy_sha_pass_hash_column_exists_like_cpp",
@@ -127,11 +121,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::legacy_password:crates/bnet-server/src/legacy_password.rs::fn migrate_legacy_password_hashes_like_cpp",
@@ -159,11 +151,9 @@
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::legacy_password:crates/bnet-server/src/legacy_password.rs::fn read_should_warn_like_cpp",
@@ -191,11 +181,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::legacy_password:crates/bnet-server/src/legacy_password.rs::module",
@@ -223,11 +211,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::realm:crates/bnet-server/src/realm/mod.rs::fn load_build_info",
@@ -255,11 +241,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::realm:crates/bnet-server/src/realm/mod.rs::fn update_realms",
@@ -287,11 +271,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::realm:crates/bnet-server/src/realm/mod.rs::module",
@@ -319,11 +301,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rest::handlers:crates/bnet-server/src/rest/handlers/mod.rs::module",
@@ -351,11 +331,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rest::handlers::wrong_password:crates/bnet-server/src/rest/handlers/wrong_password.rs::fn apply_wrong_password_policy_like_cpp",
@@ -383,11 +361,9 @@
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::authentication:crates/bnet-server/src/rpc/services/authentication.rs::fn handle_generate_web_credentials",
@@ -415,11 +391,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::authentication:crates/bnet-server/src/rpc/services/authentication.rs::fn handle_logon",
@@ -447,11 +421,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::authentication:crates/bnet-server/src/rpc/services/authentication.rs::fn verify_web_credentials_like_cpp",
@@ -479,11 +451,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::authentication:crates/bnet-server/src/rpc/services/authentication.rs::module",
@@ -511,11 +481,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::game_utilities:crates/bnet-server/src/rpc/services/game_utilities.rs::fn apply_bnet_last_login_info_update_like_cpp",
@@ -543,11 +511,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::game_utilities:crates/bnet-server/src/rpc/services/game_utilities.rs::fn apply_join_realm_login_info_update_like_cpp",
@@ -575,11 +541,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::game_utilities:crates/bnet-server/src/rpc/services/game_utilities.rs::fn get_realm_list_ticket",
@@ -607,11 +571,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::game_utilities:crates/bnet-server/src/rpc/services/game_utilities.rs::fn join_realm",
@@ -639,11 +601,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::rpc::services::game_utilities:crates/bnet-server/src/rpc/services/game_utilities.rs::module",
@@ -671,11 +631,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::secret_mgr:crates/bnet-server/src/secret_mgr.rs::fn attempt_totp_transition_like_cpp",
@@ -703,11 +661,9 @@
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::secret_mgr:crates/bnet-server/src/secret_mgr.rs::fn initialize_secret_mgr_like_cpp",
@@ -735,11 +691,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::secret_mgr:crates/bnet-server/src/secret_mgr.rs::fn initialize_totp_master_secret_like_cpp",
@@ -767,11 +721,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::secret_mgr:crates/bnet-server/src/secret_mgr.rs::fn load_secret_digest_like_cpp",
@@ -799,11 +751,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::secret_mgr:crates/bnet-server/src/secret_mgr.rs::module",
@@ -831,11 +781,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::state:crates/bnet-server/src/state.rs::impl AppState::new",
@@ -863,11 +811,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::state:crates/bnet-server/src/state.rs::impl AppState::remote_ip_is_banned_like_cpp",
@@ -895,11 +841,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::state:crates/bnet-server/src/state.rs::module",
@@ -927,11 +871,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:bnet-server:crate::state:crates/bnet-server/src/state.rs::struct AppState",
@@ -959,11 +901,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:rustycore-db:crate:crates/rustycore-db/src/main.rs::fn with_database",
@@ -1411,11 +1351,9 @@
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn clear_online_accounts_like_cpp",
@@ -1444,11 +1382,9 @@
       "connection_affinity": "The workflow uses independent characters, login connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn item_guid_reference_cleanup_transaction_like_cpp",
@@ -1476,11 +1412,9 @@
       "connection_affinity": "The workflow preserves one explicit characters connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn keepalive_mysql_database_like_cpp",
@@ -1510,11 +1444,9 @@
       "connection_affinity": "The workflow uses independent characters, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_condition_reference_template_ids_like_cpp",
@@ -1542,11 +1474,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_loot_condition_ids_like_cpp",
@@ -1574,11 +1504,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_loot_condition_reference_uses_like_cpp",
@@ -1606,11 +1534,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_loot_stores_like_cpp",
@@ -1638,11 +1564,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_loot_template_rows_like_cpp",
@@ -1670,11 +1594,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn load_world_db_version_like_cpp",
@@ -1702,11 +1624,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn loot_store_all_rows_statement_like_cpp",
@@ -1734,11 +1654,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn realm_list_snapshot_from_result_like_cpp",
@@ -1766,11 +1684,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn set_realm_offline",
@@ -1798,11 +1714,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn set_realm_online",
@@ -1830,11 +1744,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn spawn_db_keepalive_loop_like_cpp",
@@ -1864,11 +1776,9 @@
       "connection_affinity": "The workflow uses independent characters, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn spawn_realm_list_update_loop_like_cpp",
@@ -1896,11 +1806,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn update_realm_list_once_like_cpp",
@@ -1928,11 +1836,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::fn verify_world_db_version_like_cpp",
@@ -1960,11 +1866,9 @@
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate:crates/world-server/src/lib.rs::module",
@@ -1995,11 +1899,9 @@
       "connection_affinity": "This is a shared dependency/type surface for characters, hotfix, login, world; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::account_lookup:crates/world-server/src/account_lookup.rs::impl wow_network::world_socket::AccountLookup for DbAccountLookup::lookup_account",
@@ -2027,11 +1929,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::account_lookup:crates/world-server/src/account_lookup.rs::impl wow_network::world_socket::AccountLookup for DbAccountLookup::persist_activated_mute_time_like_cpp",
@@ -2059,11 +1959,9 @@
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::account_lookup:crates/world-server/src/account_lookup.rs::module",
@@ -2091,11 +1989,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::account_lookup:crates/world-server/src/account_lookup.rs::struct DbAccountLookup",
@@ -2123,11 +2019,9 @@
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app:crates/world-server/src/app.rs::fn run_inner",
@@ -2158,11 +2052,9 @@
       "connection_affinity": "The workflow uses independent characters, hotfix, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_faction_change_like_cpp",
@@ -2190,11 +2082,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_jump_charge_like_cpp",
@@ -2222,11 +2112,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_npc_vendor_and_aux_like_cpp",
@@ -2255,11 +2143,9 @@
       "connection_affinity": "The startup phase reads independent characters, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_player_choice_like_cpp",
@@ -2287,11 +2173,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_trainer_catalog_phase_like_cpp",
@@ -2319,11 +2203,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::databases:crates/world-server/src/app/databases.rs::fn open_databases_and_realm_list_like_cpp",
@@ -2352,11 +2234,9 @@
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::guid_allocators:crates/world-server/src/app/guid_allocators.rs::fn initialize_guid_allocators_like_cpp",
@@ -2384,11 +2264,9 @@
       "connection_affinity": "The startup phase reads independent characters pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::spawn_and_events:crates/world-server/src/app/spawn_and_events.rs::fn load_area_trigger_templates_phase_like_cpp",
@@ -2416,11 +2294,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::spawn_and_events:crates/world-server/src/app/spawn_and_events.rs::fn load_canonical_spawn_metadata_phase_like_cpp",
@@ -2448,11 +2324,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::startup_runtime_helpers:crates/world-server/src/app/startup_runtime_helpers.rs::fn spawn_mail_and_maintenance_loop_like_cpp",
@@ -2480,11 +2354,9 @@
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::static_data_core:crates/world-server/src/app/static_data_core.rs::fn load_like_cpp",
@@ -2513,11 +2385,9 @@
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::static_data_items:crates/world-server/src/app/static_data_items.rs::fn load_like_cpp",
@@ -2547,11 +2417,9 @@
       "connection_affinity": "The startup phase reads independent characters, hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::static_data_skills_spells:crates/world-server/src/app/static_data_skills_spells.rs::fn load_like_cpp",
@@ -2580,11 +2448,9 @@
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::app::static_data_world:crates/world-server/src/app/static_data_world.rs::fn load_like_cpp",
@@ -2613,11 +2479,9 @@
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:world-server:crate::runtime::canonical_creature_runtime:crates/world-server/src/runtime/canonical_creature_runtime.rs::impl CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp",
@@ -2705,11 +2569,9 @@
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [
-        153
-      ],
-      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
-      "stable_boundary": false
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
     },
     {
       "id": "workflow:wow-database:crate:crates/wow-database/src/lib.rs::module",
