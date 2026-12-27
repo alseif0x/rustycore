@@ -538,14 +538,54 @@ pub(super) async fn run_post_login_and_lfg(ctx: PostLoginContext) -> Result<BotR
     let mut got_proposal = false;
     let mut group_formed = false;
     while tokio::time::Instant::now() < lfg_deadline {
-        let remaining = lfg_deadline - tokio::time::Instant::now();
-        match tokio::time::timeout(
-            remaining,
-            read_encrypted_packet(&mut stream, &mut crypt, &mut server_inflater),
-        )
-        .await
-        {
-            Ok(Ok((op, payload))) => {
+        let remaining = lfg_deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            debug!("[Bot {}] LFG read budget exhausted", bot_index);
+            break;
+        }
+        // C++ Opcodes.cpp routes SMSG_LFG_JOIN_RESULT / PROPOSAL_UPDATE / READY_CHECK_UPDATE /
+        // TELEPORT_DENIED on CONNECTION_TYPE_REALM, while SMSG_LFG_PARTY_INFO / NEW_WORLD arrive
+        // on CONNECTION_TYPE_INSTANCE. Poll both without cancelling partial frames.
+        let routed = if let Some(realm) = realm_connection.as_mut() {
+            match read_encrypted_packet_if_ready(
+                &mut realm.stream,
+                &mut realm.crypt,
+                &mut realm.inflater,
+                remaining.min(Duration::from_millis(5)),
+                remaining,
+                "lfg realm packet",
+            )
+            .await
+            {
+                Ok(Some(pkt)) => Ok(Some(pkt)),
+                Ok(None) => {
+                    let remaining =
+                        lfg_deadline.saturating_duration_since(tokio::time::Instant::now());
+                    read_encrypted_packet_if_ready(
+                        &mut stream,
+                        &mut crypt,
+                        &mut server_inflater,
+                        remaining.min(Duration::from_millis(5)),
+                        remaining,
+                        "lfg instance packet",
+                    )
+                    .await
+                }
+                Err(e) => Err(e),
+            }
+        } else {
+            read_encrypted_packet_if_ready(
+                &mut stream,
+                &mut crypt,
+                &mut server_inflater,
+                remaining.min(Duration::from_millis(5)),
+                remaining,
+                "lfg instance packet",
+            )
+            .await
+        };
+        match routed {
+            Ok(Some((op, payload))) => {
                 result.seen_opcodes.push(format!("0x{:04X}", op));
                 let parsed = parse_packet(op, &payload);
                 info!("[Bot {}] 📦 {}", bot_index, parsed);
@@ -642,12 +682,9 @@ pub(super) async fn run_post_login_and_lfg(ctx: PostLoginContext) -> Result<BotR
                     result.teleport_denied_reason = Some(reason);
                 }
             }
-            Ok(Err(e)) => {
+            Ok(None) => continue,
+            Err(e) => {
                 warn!("[Bot {}] Error: {}", bot_index, e);
-                break;
-            }
-            Err(_) => {
-                debug!("[Bot {}] LFG read budget exhausted", bot_index);
                 break;
             }
         }

@@ -627,6 +627,7 @@ impl UpdateObject {
         let create_data = PlayerCreateData {
             guid,
             summon: ObjectGuid::EMPTY,
+            guild_guid: ObjectGuid::EMPTY,
             wow_account: ObjectGuid::EMPTY,
             bnet_account: ObjectGuid::EMPTY,
             race,
@@ -785,6 +786,16 @@ impl UpdateObject {
         for block in &mut self.blocks {
             if let UpdateBlock::CreateObject { create_data, .. } = block {
                 create_data.quest_log = quest_log.clone();
+            }
+        }
+    }
+
+    /// Populate UnitData::GuildGUID on the player CREATE block (`Player::SetInGuild`).
+    pub fn set_player_guild_guid_like_cpp(&mut self, guild_guid: ObjectGuid) {
+        for block in &mut self.blocks {
+            if let UpdateBlock::CreateObject { create_data, .. } = block {
+                create_data.guild_guid = guild_guid;
+                return;
             }
         }
     }

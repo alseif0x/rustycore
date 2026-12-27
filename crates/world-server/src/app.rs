@@ -1825,6 +1825,8 @@ async fn run_inner(
                     &world_db,
                     &core.data_dir,
                     &core.locale,
+                    Arc::clone(&core.broadcast_text_store),
+                    Arc::clone(&core.broadcast_text_locale_store),
                     &core.emotes_store,
                     world_config_f32(&world_configs, "ListenRange.Say", 25.0),
                     world_config_f32(&world_configs, "ListenRange.Yell", 300.0),

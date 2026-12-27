@@ -8,7 +8,6 @@
 use wow_constants::ServerOpcodes;
 use wow_core::ObjectGuid;
 
-use crate::packets::party::DungeonScoreSummary;
 use crate::{ServerPacket, WorldPacket};
 
 use super::GUILD_BANK_MAX_TABS_WIRE;
@@ -83,7 +82,17 @@ pub struct GuildRosterProfessionData {
     pub step: i32,
 }
 
-/// Member row inside `SMSG_GUILD_ROSTER` / `SMSG_GUILD_ROSTER_UPDATE` (`GuildPackets.cpp:164-198`).
+/// Member row inside `SMSG_GUILD_ROSTER` / `SMSG_GUILD_ROSTER_UPDATE`.
+///
+/// Intentional 3.4.3.54261 wire-parity departure from `woltk-trinity-legacy`
+/// `GuildPackets.cpp:164-198`: the live WotLK Classic `3.4.3.54261` client
+/// reads `Name` / `Note` / `OfficerNote` immediately after the 24-bit
+/// string-length/flags block and does NOT read a 12-byte `DungeonScoreSummary`
+/// inside `GuildRosterMemberData` (verified against `WowClassic.exe 3.4.3.54261`
+/// capture `endgame-multiplayer-qa-54261-2026-12-27`: omitting the 12-byte
+/// retail `DungeonScoreSummary` removes the exact 12-byte-per-member shift that
+/// previously zeroed member names and shifted `InfoText` 44 bytes early across
+/// two members).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuildRosterMemberData {
     pub guid: ObjectGuid,
@@ -105,7 +114,6 @@ pub struct GuildRosterMemberData {
     pub officer_note: String,
     pub authenticated: bool,
     pub sor_eligible: bool,
-    pub dungeon_score: DungeonScoreSummary,
 }
 
 impl GuildRosterMemberData {
@@ -135,8 +143,6 @@ impl GuildRosterMemberData {
         pkt.write_bit(self.authenticated);
         pkt.write_bit(self.sor_eligible);
         pkt.flush_bits();
-
-        self.dungeon_score.write(pkt);
 
         pkt.write_string(&self.name);
         pkt.write_string(&self.note);

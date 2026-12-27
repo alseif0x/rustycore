@@ -563,31 +563,64 @@ pub(crate) async fn wait_for_bank_open(
     stream: &mut TcpStream,
     crypt: &mut WorldCrypt,
     server_inflater: &mut ServerPacketInflater,
+    realm_connection: &mut Option<EncryptedWorldConnection>,
     timeout_secs: u64,
     result: &mut BotRunResult,
 ) -> Result<()> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_secs);
     while tokio::time::Instant::now() < deadline {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        match tokio::time::timeout(
-            remaining,
-            read_encrypted_packet(stream, crypt, server_inflater),
-        )
-        .await
-        {
-            Ok(Ok((opcode, payload))) => {
-                result.seen_opcodes.push(format!("0x{opcode:04X}"));
-                if opcode == SMSG_INVENTORY_CHANGE_FAILURE {
-                    bail!("bank activation returned inventory failure payload {payload:?}");
-                }
-                if opcode == SMSG_NPC_INTERACTION_OPEN_RESULT {
-                    result.bank_open_confirmed = true;
-                    info!("[Bot {}] ✅ banker interaction open confirmed", bot_index);
-                    return Ok(());
-                }
+        if remaining.is_zero() {
+            break;
+        }
+        // C++ Opcodes.cpp routes SMSG_NPC_INTERACTION_OPEN_RESULT on CONNECTION_TYPE_REALM,
+        // while SMSG_INVENTORY_CHANGE_FAILURE arrives on CONNECTION_TYPE_INSTANCE.
+        let routed = if let Some(realm) = realm_connection.as_mut() {
+            if let Some(pkt) = read_encrypted_packet_if_ready(
+                &mut realm.stream,
+                &mut realm.crypt,
+                &mut realm.inflater,
+                remaining.min(Duration::from_millis(5)),
+                remaining,
+                "bank realm open result",
+            )
+            .await?
+            {
+                Some(pkt)
+            } else {
+                let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                read_encrypted_packet_if_ready(
+                    stream,
+                    crypt,
+                    server_inflater,
+                    remaining.min(Duration::from_millis(5)),
+                    remaining,
+                    "bank instance open result",
+                )
+                .await?
             }
-            Ok(Err(error)) => return Err(error),
-            Err(_) => break,
+        } else {
+            read_encrypted_packet_if_ready(
+                stream,
+                crypt,
+                server_inflater,
+                remaining.min(Duration::from_millis(5)),
+                remaining,
+                "bank instance open result",
+            )
+            .await?
+        };
+        let Some((opcode, payload)) = routed else {
+            continue;
+        };
+        result.seen_opcodes.push(format!("0x{opcode:04X}"));
+        if opcode == SMSG_INVENTORY_CHANGE_FAILURE {
+            bail!("bank activation returned inventory failure payload {payload:?}");
+        }
+        if opcode == SMSG_NPC_INTERACTION_OPEN_RESULT {
+            result.bank_open_confirmed = true;
+            info!("[Bot {}] ✅ banker interaction open confirmed", bot_index);
+            return Ok(());
         }
     }
     bail!("timed out waiting for SMSG_NPC_INTERACTION_OPEN_RESULT")

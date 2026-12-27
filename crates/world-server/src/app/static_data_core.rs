@@ -594,16 +594,27 @@ pub(super) async fn load_like_cpp(
         creature_spawn_store.len(),
         gameobject_spawn_store.len()
     );
-    let (broadcast_text_store, broadcast_text_locale_store, liquid_type_store) = (
-        Arc::new(
-            wow_data::BroadcastTextStore::load(d, l)
-                .unwrap_or_else(|_| wow_data::BroadcastTextStore::from_entries([])),
+    let broadcast_text_persistence =
+        wow_database::MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        ));
+    let broadcast_text_store = load_async_arc(
+        hotfix::broadcast_text::load_broadcast_text_like_cpp(d, l, &broadcast_text_persistence),
+        "Failed to load BroadcastText.db2 / hotfixes.broadcast_text",
+    )
+    .await?;
+    let broadcast_text_locale_store = load_async_arc(
+        hotfix::broadcast_text::load_broadcast_text_locales_like_cpp(
+            d,
+            l,
+            &broadcast_text_persistence,
         ),
-        Arc::new(wow_data::BroadcastTextLocaleStoreLikeCpp::load_from_data_dir_like_cpp(d, l)),
-        Arc::new(
-            wow_data::LiquidTypeStore::load(d, l)
-                .unwrap_or_else(|_| wow_data::LiquidTypeStore::from_entries([])),
-        ),
+        "Failed to load BroadcastText locale / hotfixes.broadcast_text_locale",
+    )
+    .await?;
+    let liquid_type_store = Arc::new(
+        wow_data::LiquidTypeStore::load(d, l)
+            .unwrap_or_else(|_| wow_data::LiquidTypeStore::from_entries([])),
     );
     Ok(StaticDataCoreLikeCpp {
         data_dir,

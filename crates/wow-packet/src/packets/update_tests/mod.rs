@@ -126,6 +126,7 @@ fn test_player_create_data_with_farsight(farsight_object: ObjectGuid) -> PlayerC
     PlayerCreateData {
         guid: ObjectGuid::create_player(1, 42),
         summon: ObjectGuid::EMPTY,
+        guild_guid: ObjectGuid::EMPTY,
         wow_account: ObjectGuid::EMPTY,
         bnet_account: ObjectGuid::EMPTY,
         race: 1,

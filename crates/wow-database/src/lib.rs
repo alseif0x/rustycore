@@ -148,6 +148,7 @@ pub use game::MariaDbGameEventPersistenceAdapterLikeCpp;
 pub use game::MariaDbGameEventWorldCatalogPersistenceAdapterLikeCpp;
 pub use game::MariaDbGameTeleCatalogPersistenceAdapterLikeCpp;
 pub use guild_adapter::MariaDbGuildPersistenceAdapterLikeCpp;
+pub use hotfix::MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp;
 pub use hotfix::MariaDbChrSpecializationHotfixPersistenceAdapterLikeCpp;
 pub use hotfix::MariaDbConditionPresencePersistenceAdapter;
 pub use hotfix::MariaDbCreatureDisplayHotfixPersistenceAdapterLikeCpp;

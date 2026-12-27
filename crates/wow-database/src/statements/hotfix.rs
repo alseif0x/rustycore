@@ -74,6 +74,10 @@ pub enum HotfixStatements {
     SEL_UI_MAP_X_MAP_ART,
     /// C++ `HOTFIX_SEL_LFG_DUNGEONS`.
     SEL_LFG_DUNGEONS,
+    /// C++ `HOTFIX_SEL_BROADCAST_TEXT`.
+    SEL_BROADCAST_TEXT,
+    /// C++ `HOTFIX_SEL_BROADCAST_TEXT_LOCALE`.
+    SEL_BROADCAST_TEXT_LOCALE,
     /// C++ `HOTFIX_SEL_SPELL_INTERRUPTS`.
     SEL_SPELL_INTERRUPTS,
     /// C++ `HOTFIX_SEL_SPELL_NAME`.
@@ -255,6 +259,8 @@ impl HotfixStatements {
                 | Self::SEL_PHASE_X_PHASE_GROUP
                 | Self::SEL_UI_MAP_X_MAP_ART
                 | Self::SEL_LFG_DUNGEONS
+                | Self::SEL_BROADCAST_TEXT
+                | Self::SEL_BROADCAST_TEXT_LOCALE
                 | Self::SEL_SPELL_INTERRUPTS
                 | Self::SEL_SPELL_NAME
         )
@@ -429,6 +435,15 @@ impl StatementDef for HotfixStatements {
                 "RewardsBgTextureFileID, PopupBgTextureFileID, ExpansionLevel, MapID, DifficultyID, MinGear, GroupID, OrderIndex, RequiredPlayerConditionId, ",
                 "TargetLevel, TargetLevelMin, TargetLevelMax, RandomID, ScenarioID, FinalEncounterID, CountTank, CountHealer, CountDamage, MinCountTank, ",
                 "MinCountHealer, MinCountDamage, BonusReputationAmount, MentorItemLevel, MentorCharLevel, Flags1, Flags2 FROM lfg_dungeons WHERE VerifiedBuild > 0"
+            ),
+            Self::SEL_BROADCAST_TEXT => concat!(
+                "SELECT `Text`, Text1, ID, LanguageID, ConditionID, EmotesID, Flags, ChatBubbleDurationMs, ",
+                "VoiceOverPriorityID, SoundKitID1, SoundKitID2, EmoteID1, EmoteID2, EmoteID3, ",
+                "EmoteDelay1, EmoteDelay2, EmoteDelay3 FROM broadcast_text WHERE VerifiedBuild > 0"
+            ),
+            Self::SEL_BROADCAST_TEXT_LOCALE => concat!(
+                "SELECT ID, Text_lang, Text1_lang FROM broadcast_text_locale ",
+                "WHERE VerifiedBuild > 0 AND locale = ?"
             ),
             Self::SEL_SPELL_INTERRUPTS => concat!(
                 "SELECT ID, DifficultyID, InterruptFlags, AuraInterruptFlags1, AuraInterruptFlags2, ",

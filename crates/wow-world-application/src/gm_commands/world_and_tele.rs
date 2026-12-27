@@ -37,9 +37,14 @@ pub(super) fn handle_gm_mode<H: wow_world_core::session::SessionHubHostLikeCpp>(
     };
 
     let Some((now_on, update)) = host.core().with_owned_player_mut_like_cpp(|player| {
-        let currently_on = player.has_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
+        let currently_on =
+            player.is_game_master_like_cpp() || player.has_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
         let target = desired.unwrap_or(currently_on);
         if desired.is_some() {
+            // C++ `Player::SetGameMaster` (`Player.cpp:2050-2075`) updates both
+            // `PLAYER_EXTRA_GM_ON` (checked by `Map::CannotEnter` / raid admission)
+            // and `PLAYER_FLAGS_GM` (client `<GM>` chat/UI badge).
+            player.set_game_master_like_cpp(target);
             if target {
                 player.set_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
             } else {

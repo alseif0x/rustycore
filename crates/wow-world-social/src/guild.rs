@@ -124,15 +124,45 @@ pub fn resolved_represented_guild_id_like_cpp(
         .then_some(state.guild_id.unwrap_or(0))
 }
 
+/// C++ `PLAYER_FLAGS_GUILD_LEVEL_ENABLED` (`Player.h:452`).
+pub const PLAYER_FLAGS_GUILD_LEVEL_ENABLED_LIKE_CPP: u32 = 0x1000_0000;
+
+/// C++ `Player::SetInGuild` (`Player.cpp:7216-7228`): updates canonical guild ID,
+/// `UnitData::GuildGUID` (`HighGuid::Guild`), and `PLAYER_FLAGS_GUILD_LEVEL_ENABLED`.
+pub fn apply_player_in_guild_with_realm_like_cpp(
+    player: &mut wow_entities::Player,
+    realm_id: u16,
+    guild_id: u64,
+) {
+    player.set_guild_id_like_cpp(guild_id);
+    if guild_id != 0 {
+        let guild_guid = wow_core::ObjectGuid::create_guild(
+            wow_core::guid::HighGuid::Guild,
+            realm_id,
+            guild_id as i64,
+        );
+        player.unit_mut().set_guild_guid_like_cpp(guild_guid);
+        player.set_player_flag(PLAYER_FLAGS_GUILD_LEVEL_ENABLED_LIKE_CPP);
+    } else {
+        player
+            .unit_mut()
+            .set_guild_guid_like_cpp(wow_core::ObjectGuid::EMPTY);
+        player.remove_player_flag(PLAYER_FLAGS_GUILD_LEVEL_ENABLED_LIKE_CPP);
+    }
+}
+
 pub fn set_represented_guild_id_like_cpp<H: crate::SocialSessionHostLikeCpp>(
     host: &mut H,
     guild_id: u64,
 ) -> bool {
     host.core()
         .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
+    let realm_id = host.core().realm_id();
     let canonical = host
         .core()
-        .with_owned_player_mut_like_cpp(|player| player.set_guild_id_like_cpp(guild_id))
+        .with_owned_player_mut_like_cpp(|player| {
+            apply_player_in_guild_with_realm_like_cpp(player, realm_id, guild_id)
+        })
         .is_some();
     #[cfg(any(test, feature = "test-fixtures"))]
     if host.test_fixtures_ref_like_cpp().is_some()
@@ -149,4 +179,40 @@ pub fn set_represented_guild_id_like_cpp<H: crate::SocialSessionHostLikeCpp>(
         .is_some();
     }
     canonical
+}
+
+#[cfg(test)]
+mod guild_unit_fields_tests {
+    use super::*;
+
+    #[test]
+    fn apply_player_in_guild_with_realm_updates_unit_guild_guid_and_flag_like_cpp() {
+        let mut player = wow_entities::Player::new(Some(9), false);
+        apply_player_in_guild_with_realm_like_cpp(&mut player, 1, 9901);
+
+        let expected = wow_core::ObjectGuid::create_guild(wow_core::guid::HighGuid::Guild, 1, 9901);
+        assert_eq!(player.guild_state_like_cpp().guild_id, Some(9901));
+        assert_eq!(player.unit().guild_guid_like_cpp(), expected);
+        assert!(player.has_player_flag(PLAYER_FLAGS_GUILD_LEVEL_ENABLED_LIKE_CPP));
+        assert!(
+            player
+                .unit()
+                .unit_data_changes_mask()
+                .is_set(wow_entities::UNIT_DATA_GUILD_GUID_PARENT_BIT)
+        );
+        assert!(
+            player
+                .unit()
+                .unit_data_changes_mask()
+                .is_set(wow_entities::UNIT_DATA_GUILD_GUID_BIT)
+        );
+
+        apply_player_in_guild_with_realm_like_cpp(&mut player, 1, 0);
+        assert_eq!(player.guild_state_like_cpp().guild_id, None);
+        assert_eq!(
+            player.unit().guild_guid_like_cpp(),
+            wow_core::ObjectGuid::EMPTY
+        );
+        assert!(!player.has_player_flag(PLAYER_FLAGS_GUILD_LEVEL_ENABLED_LIKE_CPP));
+    }
 }

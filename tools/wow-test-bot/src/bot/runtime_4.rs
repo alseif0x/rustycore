@@ -269,6 +269,7 @@ pub(crate) async fn run_bank_smoke_phase(
         stream,
         crypt,
         server_inflater,
+        realm_connection,
         options.timeout_secs,
         result,
     )

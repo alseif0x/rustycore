@@ -165,9 +165,13 @@ struct WorldOpsState {
 
 impl Default for WorldOpsState {
     fn default() -> Self {
+        let start_time_unix_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
         Self {
             persistence_port: None,
             status: WorldOpsStatusSnapshotLikeCpp {
+                start_time_unix_secs,
                 shutdown_exit_code: SHUTDOWN_EXIT_CODE_LIKE_CPP,
                 motd: DEFAULT_MOTD_LIKE_CPP.to_owned(),
                 ..WorldOpsStatusSnapshotLikeCpp::default()
@@ -552,6 +556,7 @@ mod tests {
             ctrl.select_weighted_autobroadcast_like_cpp(1).map(|r| r.id),
             Some(5)
         );
+        assert!(ctrl.status_snapshot_like_cpp().start_time_unix_secs >= 1_700_000_000);
         ctrl.set_start_time_unix_secs_like_cpp(1_750_000_000);
         assert_eq!(
             (

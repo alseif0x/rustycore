@@ -737,6 +737,7 @@ impl GuildHandlerCxLikeCpp<'_> {
                 admitted_guids.push(*signer_guid);
             }
         }
+        let realm_id = self.hub.shared().core.realm_id();
         if !admitted_guids.is_empty()
             && let Some(mgr) = self.hub.shared().core.canonical_map_manager.as_ref()
             && let Ok(mut guard) = mgr.lock()
@@ -744,7 +745,9 @@ impl GuildHandlerCxLikeCpp<'_> {
             guard.do_for_all_maps_mut(|managed| {
                 for &signer_guid in &admitted_guids {
                     if let Some(player) = managed.map_mut().get_typed_player_mut(signer_guid) {
-                        player.set_guild_id_like_cpp(guild.id);
+                        crate::guild::apply_player_in_guild_with_realm_like_cpp(
+                            player, realm_id, guild.id,
+                        );
                     }
                 }
             });

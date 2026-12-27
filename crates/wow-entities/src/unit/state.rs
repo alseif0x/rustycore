@@ -104,6 +104,10 @@ pub const UNIT_DATA_BATTLE_PET_COMPANION_GUID_BIT: usize = 20;
 
 pub const UNIT_DATA_BATTLE_PET_COMPANION_NAME_TIMESTAMP_BIT: usize = 100;
 
+/// C++ `UF::UnitData::GuildGUID` (`UpdateFields.h:307`, `UpdateField<ObjectGuid, 96, 107>`).
+pub const UNIT_DATA_GUILD_GUID_PARENT_BIT: usize = 96;
+pub const UNIT_DATA_GUILD_GUID_BIT: usize = 107;
+
 pub const UNIT_DATA_TARGET_BIT: usize = 19;
 
 pub const UNIT_DATA_RACE_BIT: usize = 24;
@@ -165,6 +169,7 @@ pub struct UnitDataValues {
     pub created_by_spell: i32,
     pub battle_pet_companion_guid: ObjectGuid,
     pub battle_pet_companion_name_timestamp: u32,
+    pub guild_guid: ObjectGuid,
     pub target: ObjectGuid,
     pub race: u8,
     pub class_id: u8,
@@ -218,6 +223,7 @@ impl Default for UnitDataValues {
             created_by_spell: 0,
             battle_pet_companion_guid: ObjectGuid::EMPTY,
             battle_pet_companion_name_timestamp: 0,
+            guild_guid: ObjectGuid::EMPTY,
             target: ObjectGuid::EMPTY,
             race: 0,
             class_id: 0,

@@ -612,6 +612,7 @@ pub(super) fn unit_data_update_to_packet(update: &UnitDataUpdate) -> UnitDataVal
     packet_update.battle_pet_companion_guid = update.values.battle_pet_companion_guid;
     packet_update.battle_pet_companion_name_timestamp =
         update.values.battle_pet_companion_name_timestamp;
+    packet_update.guild_guid = update.values.guild_guid;
     packet_update.target = update.values.target;
     packet_update.race = update.values.race;
     packet_update.class_id = update.values.class_id;
