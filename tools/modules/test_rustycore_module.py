@@ -834,6 +834,73 @@ class EcosystemTemplateAndWasmBuildTests(unittest.TestCase):
         self.assertEqual(bad.returncode, 1)
         self.assertIn("unsupported wasm abi_version", bad.stderr)
 
+    def test_wider_ecosystem_headers_and_wit_match_canonical_sources(self) -> None:
+        pairs = [
+            (
+                "crates/wow-module-wasm/include/rustycore_module_abi.h",
+                "tools/modules/skeleton_cpp_wasm/include/rustycore_module_abi.h",
+            ),
+            (
+                "crates/wow-module-wasm/include/rustycore_module_sdk.hpp",
+                "tools/modules/skeleton_cpp_wasm/include/rustycore_module_sdk.hpp",
+            ),
+            (
+                "crates/wow-module-wasm/wit/rustycore-module.wit",
+                "tools/modules/skeleton_wat_component/wit/rustycore-module.wit",
+            ),
+            (
+                "crates/wow-module-wasm/include/rustycore_native_abi.h",
+                "tools/modules/skeleton_native_cdylib/include/rustycore_native_abi.h",
+            ),
+        ]
+        for canonical_rel, template_rel in pairs:
+            with self.subTest(template=template_rel):
+                self.assertEqual(
+                    (REPO_ROOT / template_rel).read_bytes(),
+                    (REPO_ROOT / canonical_rel).read_bytes(),
+                )
+
+    def test_cpp_wasm_wat_component_and_native_cdylib_templates_build_end_to_end(self) -> None:
+        cpp_new = self.ws.run("new", "wasm.cpp_demo", "--template", "cpp-wasm", "--json")
+        self.assertEqual(cpp_new.returncode, 0, cpp_new.stderr)
+        self.assertEqual(json.loads(cpp_new.stdout)["template"], "cpp-wasm")
+
+        wit_new = self.ws.run("new", "wasm.wit_demo", "--template", "wat-component", "--json")
+        self.assertEqual(wit_new.returncode, 0, wit_new.stderr)
+        self.assertEqual(json.loads(wit_new.stdout)["template"], "wat-component")
+
+        dyn_new = self.ws.run("new", "dyn.native_demo", "--template", "native-cdylib", "--json")
+        self.assertEqual(dyn_new.returncode, 0, dyn_new.stderr)
+        self.assertEqual(json.loads(dyn_new.stdout)["template"], "native-cdylib")
+
+        # Non-linked module checkouts keep native compose.py sync/check neutral.
+        self.assertEqual(self.ws.run("sync").returncode, 0)
+        self.assertEqual(self.ws.run("check").returncode, 0)
+
+        # 1. WIT Component stages and validates with zero external compiler needed.
+        built_wit = self.ws.run("build-wasm", "wasm_wit_demo", "--json")
+        self.assertEqual(built_wit.returncode, 0, built_wit.stderr)
+        wit_info = json.loads(built_wit.stdout)
+        self.assertEqual(wit_info["language"], "wat-component")
+        self.assertIn("(component", (self.ws.root / wit_info["artifact"]).read_text(encoding="utf-8"))
+
+        # 2. C++20 freestanding Wasm SDK builds via clang++/wasm-ld.
+        if shutil.which("clang++") and shutil.which("wasm-ld"):
+            built_cpp = self.ws.run("build-wasm", "wasm_cpp_demo", "--json")
+            self.assertEqual(built_cpp.returncode, 0, built_cpp.stderr)
+            cpp_info = json.loads(built_cpp.stdout)
+            self.assertEqual(cpp_info["language"], "cpp")
+            self.assertTrue((self.ws.root / cpp_info["artifact"]).read_bytes().startswith(b"\0asm"))
+
+        # 3. Dynamic Native C-ABI v1 .so builds via clang/cc.
+        if shutil.which("clang") or shutil.which("cc"):
+            built_native = self.ws.run("build-native", "dyn_native_demo", "--json")
+            self.assertEqual(built_native.returncode, 0, built_native.stderr)
+            native_info = json.loads(built_native.stdout)
+            self.assertEqual(native_info["abi_version"], 1)
+            self.assertTrue((self.ws.root / native_info["artifact"]).is_file())
+            self.assertIn("--native-module dyn.native_demo=", native_info["cli_flag"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

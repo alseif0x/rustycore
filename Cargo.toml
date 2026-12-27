@@ -207,7 +207,7 @@ world-server = { path = "crates/world-server" }
 world-static-data = { path = "crates/world-static-data" }
 wow-module-api = { path = "crates/wow-module-api" }
 wow-module-wasm = { path = "crates/wow-module-wasm" }
-wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std", "wat"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std", "wat", "component-model"] }
 wow-social = { path = "crates/wow-social" }
 wow-world-social = { path = "crates/wow-world-social" }
 wow-world-spawn = { path = "crates/wow-world-spawn" }

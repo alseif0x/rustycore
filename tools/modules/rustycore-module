@@ -6,8 +6,9 @@ script or an agent, never prompts, and can emit stable JSON with `--json`.
 
 Commands
 --------
-  new         scaffold a module (native, native-v2, rust-wasm, or c-wasm)
-  build-wasm  compile a Core Wasm ABI v1 Rust or C guest to a .wasm artifact
+  new          scaffold a module (native, native-v2, rust-wasm, c-wasm, cpp-wasm, wat-component, native-cdylib)
+  build-wasm   compile/stage a Core Wasm ABI v1 (Rust/C/C++) or WIT Component guest
+  build-native compile a Dynamic Native C-ABI v1 shared library (.so) plugin
   install     register a local path or Git source as a checkout
   update    refresh a Git checkout to its pinned or requested ref
   disable   disable an installed module without deleting its checkout or SQL history
@@ -54,8 +55,12 @@ TEMPLATES = {
     "native-v2": MODULE_TOOLS_DIR / "skeleton_native_v2",
     "rust-wasm": MODULE_TOOLS_DIR / "skeleton_rust_wasm",
     "c-wasm": MODULE_TOOLS_DIR / "skeleton_c_wasm",
+    "cpp-wasm": MODULE_TOOLS_DIR / "skeleton_cpp_wasm",
+    "wat-component": MODULE_TOOLS_DIR / "skeleton_wat_component",
+    "native-cdylib": MODULE_TOOLS_DIR / "skeleton_native_cdylib",
 }
 SUPPORTED_WASM_ABI_VERSIONS = {1}
+SUPPORTED_NATIVE_ABI_VERSIONS = {1}
 
 EXIT_OK, EXIT_USAGE, EXIT_NOT_FOUND, EXIT_SOURCE, EXIT_DIRTY = 0, 1, 2, 3, 4
 
@@ -200,8 +205,10 @@ def cmd_build_wasm(args) -> int:
         )
 
     language = str(wasm.get("language", ""))
-    if language not in {"rust", "c"}:
-        raise CliError(f"unsupported wasm language {language!r}; expected 'rust' or 'c'")
+    if language not in {"rust", "c", "cpp", "wat-component"}:
+        raise CliError(
+            f"unsupported wasm language {language!r}; expected 'rust', 'c', 'cpp', or 'wat-component'"
+        )
 
     source_rel = str(wasm.get("source", ""))
     source_path = (project_dir / source_rel).resolve()
@@ -219,61 +226,104 @@ def cmd_build_wasm(args) -> int:
             raise CliError(f"wasm artifact {artifact_rel!r} escapes {project_dir}")
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if language == "rust":
-        if not shutil.which("rustc"):
-            raise CliError("rustc is required to build Rust Core Wasm guests", EXIT_SOURCE)
-        cmd = [
-            "rustc",
-            "--edition=2024",
-            "--target=wasm32-unknown-unknown",
-            "--crate-type=cdylib",
-            "-O",
-            str(source_path),
-            "-o",
-            str(artifact_path),
-        ]
+    if language == "wat-component":
+        text = source_path.read_text(encoding="utf-8")
+        first_code = next(
+            (ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith(";;")),
+            "",
+        )
+        if not first_code.startswith("(component"):
+            raise CliError(
+                f"wat-component source {source_path} must start with '(component'", EXIT_SOURCE
+            )
+        artifact_path.write_text(text, encoding="utf-8")
+        artifact_bytes = artifact_path.read_bytes()
     else:
-        if not shutil.which("clang"):
-            raise CliError("clang (with wasm-ld) is required to build C Core Wasm guests", EXIT_SOURCE)
-        include_rel = str(wasm.get("include_dir", "include"))
-        include_dir = (project_dir / include_rel).resolve()
-        if not include_dir.is_relative_to(project_dir) or not include_dir.is_dir():
-            raise CliError(f"C include_dir {include_rel!r} not found inside {project_dir}")
-        cmd = [
-            "clang",
-            "--target=wasm32-unknown-unknown",
-            "-O2",
-            "-nostdlib",
-            "-ffreestanding",
-            "-Wl,--no-entry",
-            "-Wl,--export-all",
-            "-I",
-            str(include_dir),
-            "-o",
-            str(artifact_path),
-            str(source_path),
-        ]
+        if language == "rust":
+            if not shutil.which("rustc"):
+                raise CliError("rustc is required to build Rust Core Wasm guests", EXIT_SOURCE)
+            cmd = [
+                "rustc",
+                "--edition=2024",
+                "--target=wasm32-unknown-unknown",
+                "--crate-type=cdylib",
+                "-O",
+                str(source_path),
+                "-o",
+                str(artifact_path),
+            ]
+        elif language == "c":
+            if not shutil.which("clang"):
+                raise CliError(
+                    "clang (with wasm-ld) is required to build C Core Wasm guests", EXIT_SOURCE
+                )
+            include_rel = str(wasm.get("include_dir", "include"))
+            include_dir = (project_dir / include_rel).resolve()
+            if not include_dir.is_relative_to(project_dir) or not include_dir.is_dir():
+                raise CliError(f"C include_dir {include_rel!r} not found inside {project_dir}")
+            cmd = [
+                "clang",
+                "--target=wasm32-unknown-unknown",
+                "-O2",
+                "-nostdlib",
+                "-ffreestanding",
+                "-Wl,--no-entry",
+                "-Wl,--export-all",
+                "-I",
+                str(include_dir),
+                "-o",
+                str(artifact_path),
+                str(source_path),
+            ]
+        else:
+            if not shutil.which("clang++"):
+                raise CliError(
+                    "clang++ (with wasm-ld) is required to build C++ Core Wasm guests", EXIT_SOURCE
+                )
+            include_rel = str(wasm.get("include_dir", "include"))
+            include_dir = (project_dir / include_rel).resolve()
+            if not include_dir.is_relative_to(project_dir) or not include_dir.is_dir():
+                raise CliError(f"C++ include_dir {include_rel!r} not found inside {project_dir}")
+            cmd = [
+                "clang++",
+                "--target=wasm32-unknown-unknown",
+                "-std=c++20",
+                "-O2",
+                "-nostdlib",
+                "-fno-exceptions",
+                "-fno-rtti",
+                "-ffreestanding",
+                "-Wl,--no-entry",
+                "-Wl,--export-all",
+                "-I",
+                str(include_dir),
+                "-o",
+                str(artifact_path),
+                str(source_path),
+            ]
 
-    env = os.environ.copy()
-    if language == "rust" and not env.get("RUSTUP_TOOLCHAIN"):
-        toolchain_file = REPO_ROOT / "rust-toolchain.toml"
-        if toolchain_file.is_file():
-            try:
-                tc = tomllib.loads(toolchain_file.read_text(encoding="utf-8"))
-                channel = tc.get("toolchain", {}).get("channel")
-                if isinstance(channel, str) and channel:
-                    env["RUSTUP_TOOLCHAIN"] = channel
-            except (OSError, ValueError):
-                pass
+        env = os.environ.copy()
+        if language == "rust" and not env.get("RUSTUP_TOOLCHAIN"):
+            toolchain_file = REPO_ROOT / "rust-toolchain.toml"
+            if toolchain_file.is_file():
+                try:
+                    tc = tomllib.loads(toolchain_file.read_text(encoding="utf-8"))
+                    channel = tc.get("toolchain", {}).get("channel")
+                    if isinstance(channel, str) and channel:
+                        env["RUSTUP_TOOLCHAIN"] = channel
+                except (OSError, ValueError):
+                    pass
 
-    result = subprocess.run(cmd, cwd=project_dir, env=env, capture_output=True, text=True, check=False)
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or f"exit code {result.returncode}"
-        raise CliError(f"wasm build ({language}) failed: {detail}", EXIT_SOURCE)
+        result = subprocess.run(cmd, cwd=project_dir, env=env, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            detail = result.stderr.strip() or result.stdout.strip() or f"exit code {result.returncode}"
+            raise CliError(f"wasm build ({language}) failed: {detail}", EXIT_SOURCE)
 
-    artifact_bytes = artifact_path.read_bytes()
-    if not artifact_bytes.startswith(b"\0asm"):
-        raise CliError(f"compiler output {artifact_path} is not a binary Core Wasm module", EXIT_SOURCE)
+        artifact_bytes = artifact_path.read_bytes()
+        if not artifact_bytes.startswith(b"\0asm"):
+            raise CliError(
+                f"compiler output {artifact_path} is not a binary Core Wasm module", EXIT_SOURCE
+            )
 
     digest = hashlib.sha256(artifact_bytes).hexdigest()
     display_artifact = (
@@ -286,6 +336,115 @@ def cmd_build_wasm(args) -> int:
         args.json,
         {
             "command": "build-wasm",
+            "id": module_id,
+            "version": version,
+            "language": language,
+            "abi_version": abi_version,
+            "artifact": display_artifact,
+            "size_bytes": len(artifact_bytes),
+            "sha256": digest,
+            "cli_flag": cli_flag,
+        },
+        f"built {display_artifact} ({len(artifact_bytes)} bytes, sha256={digest[:12]}...)\nload with: {cli_flag}",
+    )
+    return EXIT_OK
+
+
+def _resolve_native_project(target_arg: str) -> pathlib.Path:
+    direct = pathlib.Path(target_arg)
+    if direct.is_dir() and (direct / "native-module.toml").is_file():
+        return direct.resolve()
+    candidate = _checkout(target_arg)
+    if candidate.is_dir() and (candidate / "native-module.toml").is_file():
+        return candidate.resolve()
+    raise CliError(f"{target_arg} has no native-module.toml", EXIT_NOT_FOUND)
+
+
+def cmd_build_native(args) -> int:
+    project_dir = _resolve_native_project(args.target)
+    manifest_path = project_dir / "native-module.toml"
+    try:
+        raw = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise CliError(f"invalid native-module.toml: {error}") from error
+
+    module = raw.get("module")
+    native = raw.get("native")
+    if not isinstance(module, dict) or not isinstance(native, dict):
+        raise CliError("native-module.toml must define [module] and [native] sections")
+
+    module_id = str(module.get("id", ""))
+    if not compose.ID_RE.match(module_id):
+        raise CliError(f"invalid module id {module_id!r}")
+    version = str(module.get("version", ""))
+    if not compose.VERSION_RE.match(version):
+        raise CliError(f"invalid version {version!r}")
+
+    abi_version = native.get("abi_version")
+    if abi_version not in SUPPORTED_NATIVE_ABI_VERSIONS:
+        raise CliError(
+            f"unsupported native abi_version {abi_version!r}; supported: {sorted(SUPPORTED_NATIVE_ABI_VERSIONS)}"
+        )
+
+    language = str(native.get("language", ""))
+    if language not in {"c", "cpp"}:
+        raise CliError(f"unsupported native language {language!r}; expected 'c' or 'cpp'")
+
+    source_rel = str(native.get("source", ""))
+    source_path = (project_dir / source_rel).resolve()
+    if not source_rel or not source_path.is_relative_to(project_dir) or not source_path.is_file():
+        raise CliError(f"native source {source_rel!r} not found inside {project_dir}")
+
+    include_rel = str(native.get("include_dir", "include"))
+    include_dir = (project_dir / include_rel).resolve()
+    if not include_dir.is_relative_to(project_dir) or not include_dir.is_dir():
+        raise CliError(f"native include_dir {include_rel!r} not found inside {project_dir}")
+
+    if args.out:
+        artifact_path = pathlib.Path(args.out).resolve()
+    else:
+        artifact_rel = str(native.get("artifact", ""))
+        if not artifact_rel:
+            raise CliError("native-module.toml is missing native.artifact")
+        artifact_path = (project_dir / artifact_rel).resolve()
+        if not artifact_path.is_relative_to(project_dir):
+            raise CliError(f"native artifact {artifact_rel!r} escapes {project_dir}")
+    artifact_path.parent.mkdir(parents=True, exist_ok=True)
+
+    compiler = ("clang++" if shutil.which("clang++") else "g++") if language == "cpp" else ("clang" if shutil.which("clang") else "cc")
+    if not shutil.which(compiler):
+        raise CliError(f"{compiler} is required to build dynamic native plugins", EXIT_SOURCE)
+    cmd = [
+        compiler,
+        "-shared",
+        "-fPIC",
+        "-O2",
+        "-I",
+        str(include_dir),
+        "-o",
+        str(artifact_path),
+        str(source_path),
+    ]
+    if language == "cpp":
+        cmd.insert(1, "-std=c++20")
+
+    result = subprocess.run(cmd, cwd=project_dir, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or f"exit code {result.returncode}"
+        raise CliError(f"native build ({language}) failed: {detail}", EXIT_SOURCE)
+
+    artifact_bytes = artifact_path.read_bytes()
+    digest = hashlib.sha256(artifact_bytes).hexdigest()
+    display_artifact = (
+        str(artifact_path.relative_to(REPO_ROOT))
+        if artifact_path.is_relative_to(REPO_ROOT)
+        else str(artifact_path)
+    )
+    cli_flag = f"--native-module {module_id}={display_artifact}"
+    emit(
+        args.json,
+        {
+            "command": "build-native",
             "id": module_id,
             "version": version,
             "language": language,
@@ -582,7 +741,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--template",
         choices=sorted(TEMPLATES),
         default="native",
-        help="module template (native, native-v2, rust-wasm, c-wasm)",
+        help="module template (native, native-v2, rust-wasm, c-wasm, cpp-wasm, wat-component, native-cdylib)",
     )
     new.add_argument("--dir")
     new.add_argument("--out-dir", help="scaffold outside modules/ into a standalone directory")
@@ -590,10 +749,15 @@ def build_parser() -> argparse.ArgumentParser:
     new.add_argument("--display-name")
     new.set_defaults(func=cmd_new)
 
-    build_wasm = add("build-wasm", "compile a Core Wasm ABI v1 guest into a .wasm artifact")
+    build_wasm = add("build-wasm", "compile/stage a Core Wasm ABI v1 (Rust/C/C++) or WIT Component guest")
     build_wasm.add_argument("target", help="module checkout directory name or path containing wasm-module.toml")
-    build_wasm.add_argument("--out", help="optional output .wasm path overriding wasm.artifact")
+    build_wasm.add_argument("--out", help="optional output path overriding wasm.artifact")
     build_wasm.set_defaults(func=cmd_build_wasm)
+
+    build_native = add("build-native", "compile a Dynamic Native C-ABI v1 shared library (.so) plugin")
+    build_native.add_argument("target", help="module checkout directory name or path containing native-module.toml")
+    build_native.add_argument("--out", help="optional output .so path overriding native.artifact")
+    build_native.set_defaults(func=cmd_build_native)
 
     install = add("install", "install a local or Git module")
     install.add_argument("--path")

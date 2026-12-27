@@ -228,8 +228,9 @@ non-interactive and never prompts, so a shell, a script or an agent drives it th
 
 | Command | Does |
 |---|---|
-| `new <id> [--template native\|native-v2\|rust-wasm\|c-wasm] [--out-dir PATH]` | scaffold a native Rust (API 1 or API 2) or Core Wasm ABI v1 (Rust or C) module |
-| `build-wasm <target> [--out PATH]` | compile a Core Wasm ABI v1 Rust or C guest (`wasm-module.toml`) into a binary `.wasm` artifact |
+| `new <id> [--template native\|native-v2\|rust-wasm\|c-wasm\|cpp-wasm\|wat-component\|native-cdylib] [--out-dir PATH]` | scaffold a native Rust (API 1/2), Core Wasm ABI v1 (Rust/C/C++), WIT Component Model, or Dynamic Native C-ABI v1 module |
+| `build-wasm <target> [--out PATH]` | compile/stage a Core Wasm ABI v1 (Rust/C/C++) or WIT Component guest (`wasm-module.toml`) |
+| `build-native <target> [--out PATH]` | compile a Dynamic Native C-ABI v1 `.so` shared library (`native-module.toml`) |
 | `install --path P` / `--git URL [--ref R] [--commit C]` | register a checkout |
 | `update <id-or-dir> [--ref R] [--commit C]` | fetch a Git checkout; select a revision when requested, rolling back on invalid manifests |
 | `disable <id-or-dir>` / `enable <id-or-dir>` | toggle compositor registration without deleting the checkout or SQL history |
@@ -276,14 +277,17 @@ upgrade remains part of the live-QA acceptance pass.
 
 ### The skeletons
 
-`rustycore-module new <id> [--template ...]` scaffolds four ready-to-build templates (inside `modules/<dir>` by default, or into any standalone external repository via `--out-dir <path>`):
+`rustycore-module new <id> [--template ...]` scaffolds seven ready-to-build templates (inside `modules/<dir>` by default, or into any standalone external repository via `--out-dir <path>`):
 
 - `native` (default, Source API 1): `module.toml`, `src/lib.rs` with `PlayerLoginModule`, focused `tests/hook.rs`, typed configuration example, and `data/sql/{characters,world}/`.
 - `native-v2` (Source API 2): `module.toml` (`source_api = "2"`), `src/lib.rs` composing `PlayerLoginModule`, `PlayerModule` (`enabled_hooks`), and `XpPolicyModule` with validated typed config (`config.finish()?`), focused `tests/hook.rs`, and `data/sql/{characters,world}/`.
-- `rust-wasm` (Core Wasm ABI v1): standalone `#![no_std]` Rust guest (`wasm-module.toml`, `src/lib.rs`) compiled with `rustycore-module build-wasm` (`rustc --target=wasm32-unknown-unknown`) using `host_state_get_u64`/`host_state_set_u64`/`host_emit_self_message`.
+- `rust-wasm` (Core Wasm ABI v1): standalone `#![no_std]` Rust guest (`wasm-module.toml`, `src/lib.rs`) compiled with `rustycore-module build-wasm` (`rustc --target=wasm32-unknown-unknown`).
 - `c-wasm` (Core Wasm ABI v1): standalone freestanding C guest (`wasm-module.toml`, `src/module.c`, vendored `include/rustycore_module_abi.h`) compiled with `rustycore-module build-wasm` (`clang --target=wasm32-unknown-unknown` + `wasm-ld`).
+- `cpp-wasm` (Core Wasm ABI v1 C++20 SDK, `#99`): standalone freestanding C++20 guest (`wasm-module.toml`, `src/module.cpp`, vendored `include/rustycore_module_sdk.hpp` + `rustycore_module_abi.h`) compiled with `rustycore-module build-wasm` (`clang++ --target=wasm32-unknown-unknown -std=c++20` + `wasm-ld`).
+- `wat-component` (Wasm Component Model / WIT, `#99`): standalone WIT guest (`wasm-module.toml`, `wit/rustycore-module.wit`, `src/component.wat`) implementing `rustycore:module/gameplay-module@0.1.0` with strict `rustycore:module/host@0.1.0` import allowlisting and zero external compiler dependencies.
+- `native-cdylib` (Dynamic Native C-ABI v1 `.so`, `#99`): standalone trusted in-process C/C++ shared library (`native-module.toml`, `include/rustycore_native_abi.h`, `src/module.c`) compiled with `rustycore-module build-native` (`clang -shared -fPIC`) for binary ABI versioning and restart-free hot-reload without rebuilding `world-server`.
 
-Wasm guest projects use `wasm-module.toml` rather than `module.toml`, so placing them under `modules/` keeps native `compose.py sync/check` completely neutral.
+Non-linked guest projects use `wasm-module.toml` or `native-module.toml` rather than `module.toml`, so placing them under `modules/` keeps native `compose.py sync/check` completely neutral.
 
 ## Typed configuration
 
@@ -644,6 +648,21 @@ PROTOC=/home/ubuntu/.local/protoc/bin/protoc cargo build -p world-modules --feat
 
 Run `python3 tools/modules/test_rustycore_module.py` and `cargo test -p wow-module-wasm --test wasm_module_conformance` to verify template generation, `build-wasm`, CLI loading, deterministic mixed-executor composition, and state/fuel/memory isolation end-to-end.
 
-## Remaining boundaries (post-`3.4.3` wider ecosystem under `#99`)
+## Wider module ecosystem delivered on `3.4.3` (`#99`)
 
-Horizon 1 (`#228`–`#231`), Source API 2 + guarded module SQL (`#1444`), the stateful native/Core Wasm ABI v1 product (`#583` M0–M4), the terminal architecture audit (`#153`), ADR-002 reconciliation, and multi-template Rust/C scaffolding are all delivered on `3.4.3`. No production native sandbox, dynamic native Rust ABI, Component Model/WIT runtime, broader guest language SDKs beyond Rust/C, or restart-free hot reload exist yet; those remain deferred to future post-`3.4.3` capability planning under `#99`.
+Building on Horizon 1 (`#228`–`#231`), Source API 2 + guarded module SQL (`#1444`), `#583` M0–M4, and the `#153` terminal audit, `3.4.3` now delivers the full `#99` wider module ecosystem without adding dependencies to native-only `world-server` builds:
+
+1. **WebAssembly Component Model / WIT (`crates/wow-module-wasm/wit/rustycore-module.wit`):**
+   - `WasmComponentLoadedModule` executes WIT-conforming components (`rustycore:module/gameplay-module@0.1.0`) alongside Core Wasm ABI v1 modules (`--wasm-module <id>=<path>` auto-detects both binary components and `(component ...)` WAT sources).
+   - Enforces the exact same sandbox guarantees: strict import allowlist (`rustycore:module/host@0.1.0` with `emit-self-message`, `state-get-u64`, `state-set-u64` only; WASI and unknown imports rejected before instantiation), deterministic per-call fuel, linear memory limits, action/message caps, and shared `ModuleRuntimeHost` state.
+2. **Additional guest language SDKs beyond Rust & C:**
+   - Freestanding **C++20 Wasm SDK** (`crates/wow-module-wasm/include/rustycore_module_sdk.hpp`, `--template cpp-wasm`), **WIT Component** (`--template wat-component`), and **Dynamic Native C-ABI v1** (`--template native-cdylib`).
+3. **Dynamic Native C-ABI v1 (`crates/wow-module-wasm/include/rustycore_native_abi.h`, `ExecutorKind::DynamicNative`):**
+   - Loads versioned `.so` / `cdylib` plugins via `--native-module <id>=<path.so>` using staged private copies (bypassing Linux `dlopen` inode caching on hot-reload) and `Arc`-lifetime `dlclose` cleanup after in-flight callbacks complete.
+   - **Trust model stated plainly:** dynamic native shared libraries are **in-process trusted native code, NOT sandboxed**; use Core Wasm ABI v1 or WIT Component Model whenever sandboxing is required.
+4. **Safe restart-free hot-reload (`ModuleRegistry::replace_module` + `HotReloadController`):**
+   - `ModuleRegistry` stores an immutable `Arc<BTreeMap<ModuleId, Arc<RegisteredModule>>>` snapshot swapped atomically under a short write guard while dispatches clone the `Arc` and run with **zero locks held during callbacks or across `.await`**.
+   - `HotReloadController` reads, compiles, allowlist-validates, ABI-probes, and portability-checks replacement artifacts completely off-lock before calling `replace_module`. Any invalid replacement fails closed with **100% atomic rollback** (previous generation keeps serving uninterrupted); replacing a panic-disabled module cleanly re-enables it at `generation + 1`; unloading removes callbacks without deleting durable state or SQL schema history.
+   - Enabled on `world-modules --features wasm-modules` via `--module-hot-reload-secs <N>` (`0` by default = disabled), executing file I/O and compilation on `tokio::task::spawn_blocking`.
+
+Run `python3 tools/modules/test_rustycore_module.py`, `cargo test -p wow-module-api`, and `cargo test -p wow-module-wasm --all-targets` to verify all seven templates, 4-executor composition (`Native` + `Core Wasm C++20` + `WIT Component` + `Dynamic Native .so`), atomic hot-reload, rollback, and panic recovery end-to-end.

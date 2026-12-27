@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use crate::chat::{ChatMessageSnapshot, ChatModule, ChatOutcome};
@@ -156,6 +156,10 @@ pub enum ModuleRegistrationError {
         existing: String,
         incoming: String,
     },
+    /// Replacement targeted a module id that is not currently registered.
+    NotFound {
+        id: String,
+    },
 }
 
 impl From<crate::ModuleConfigError> for ModuleRegistrationError {
@@ -182,6 +186,7 @@ impl fmt::Display for ModuleRegistrationError {
                 f,
                 "module {incoming} conflicts with exclusive {family:?} policy owner {existing}"
             ),
+            Self::NotFound { id } => write!(f, "module {id} is not registered"),
         }
     }
 }
@@ -372,12 +377,15 @@ impl ModuleHooks {
 struct RegisteredModule {
     descriptor: ModuleDescriptor,
     hooks: ModuleHooks,
+    generation: u64,
     /// Set once, when a callback panics. A disabled module is skipped by every
-    /// later dispatch of every family for the rest of the process.
+    /// later dispatch of every family until replaced by a healthy hot-reload.
     disabled: AtomicBool,
 }
 
-/// The registered trusted modules.
+type ModuleTable = BTreeMap<ModuleId, Arc<RegisteredModule>>;
+
+/// The registered trusted and operator-optional modules.
 ///
 /// Ordering is deterministic: modules run in `ModuleId` order, never in
 /// registration order, so a build that links the same set always dispatches
@@ -385,11 +393,16 @@ struct RegisteredModule {
 /// order (`order`, then id, recorded in `modules.lock.toml`), which only
 /// decides the order registrars run in.
 ///
-/// The registry is built once by the compositor, then shared immutably for
-/// the life of the process. The only state that changes afterwards is the
-/// per-module disabled flag a panicking callback sets.
+/// Internally the module table is stored as an immutable `Arc<BTreeMap<...>>`
+/// behind a short-lived `RwLock`. Dispatches clone the `Arc` and immediately
+/// release the lock before invoking any callback (zero locks held during
+/// callbacks or across `.await`). Restart-free hot-reload (`replace_module` /
+/// `upsert_module` / `unload_module`) prepares and validates the new table
+/// before swapping the `Arc` atomically so in-flight dispatches finish cleanly
+/// on the previous generation.
 pub struct ModuleRegistry {
-    modules: BTreeMap<ModuleId, RegisteredModule>,
+    modules: RwLock<Arc<ModuleTable>>,
+    has_modules: AtomicBool,
     runtime: Arc<ModuleRuntimeHost>,
     encounter_host: Arc<EncounterHost>,
 }
@@ -399,7 +412,8 @@ impl Default for ModuleRegistry {
         let runtime = Arc::new(ModuleRuntimeHost::new());
         let encounter_host = Arc::new(EncounterHost::new(Arc::clone(&runtime)));
         Self {
-            modules: BTreeMap::new(),
+            modules: RwLock::new(Arc::new(BTreeMap::new())),
+            has_modules: AtomicBool::new(false),
             runtime,
             encounter_host,
         }
@@ -412,17 +426,19 @@ impl ModuleRegistry {
         Self::default()
     }
 
-    /// Register a module with the hook families it offers (source API 2).
-    pub fn register_module(
-        &mut self,
-        descriptor: ModuleDescriptor,
-        hooks: ModuleHooks,
+    fn snapshot(&self) -> Arc<ModuleTable> {
+        let guard = self
+            .modules
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Arc::clone(&guard)
+    }
+
+    fn validate_hooks_against_table(
+        table: &ModuleTable,
+        descriptor: &ModuleDescriptor,
+        hooks: &ModuleHooks,
     ) -> Result<(), ModuleRegistrationError> {
-        if self.modules.contains_key(&descriptor.id) {
-            return Err(ModuleRegistrationError::DuplicateId {
-                id: descriptor.id.to_string(),
-            });
-        }
         if hooks.is_empty() {
             return Err(ModuleRegistrationError::NoHooks {
                 id: descriptor.id.to_string(),
@@ -432,12 +448,13 @@ impl ModuleRegistry {
             .xp_policy
             .as_ref()
             .is_some_and(|policy| policy.is_exclusive_xp_policy())
-            && let Some((existing_id, _)) = self.modules.iter().find(|(_, entry)| {
-                entry
-                    .hooks
-                    .xp_policy
-                    .as_ref()
-                    .is_some_and(|policy| policy.is_exclusive_xp_policy())
+            && let Some((existing_id, _)) = table.iter().find(|(id, entry)| {
+                *id != &descriptor.id
+                    && entry
+                        .hooks
+                        .xp_policy
+                        .as_ref()
+                        .is_some_and(|policy| policy.is_exclusive_xp_policy())
             })
         {
             return Err(ModuleRegistrationError::ExclusivePolicyConflict {
@@ -446,15 +463,127 @@ impl ModuleRegistry {
                 incoming: descriptor.id.to_string(),
             });
         }
-        self.modules.insert(
+        Ok(())
+    }
+
+    /// Register a module with the hook families it offers (source API 2).
+    pub fn register_module(
+        &mut self,
+        descriptor: ModuleDescriptor,
+        hooks: ModuleHooks,
+    ) -> Result<(), ModuleRegistrationError> {
+        let mut guard = self
+            .modules
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if guard.contains_key(&descriptor.id) {
+            return Err(ModuleRegistrationError::DuplicateId {
+                id: descriptor.id.to_string(),
+            });
+        }
+        Self::validate_hooks_against_table(&guard, &descriptor, &hooks)?;
+        let mut next = (**guard).clone();
+        next.insert(
             descriptor.id.clone(),
-            RegisteredModule {
+            Arc::new(RegisteredModule {
                 descriptor,
                 hooks,
+                generation: 1,
                 disabled: AtomicBool::new(false),
-            },
+            }),
         );
+        *guard = Arc::new(next);
+        self.has_modules.store(true, Ordering::Release);
         Ok(())
+    }
+
+    /// Atomically replace an already-registered module at runtime (restart-free
+    /// hot-reload, `#99`).
+    ///
+    /// Validates `hooks` and exclusive-policy invariants before swapping the
+    /// immutable table snapshot. In-flight callbacks holding the previous
+    /// snapshot finish deterministically on the old `Arc<RegisteredModule>`,
+    /// while subsequent dispatches observe the new generation with `disabled`
+    /// reset to `false`. Returns the incremented generation number.
+    pub fn replace_module(
+        &self,
+        descriptor: ModuleDescriptor,
+        hooks: ModuleHooks,
+    ) -> Result<u64, ModuleRegistrationError> {
+        let mut guard = self
+            .modules
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(existing) = guard.get(&descriptor.id) else {
+            return Err(ModuleRegistrationError::NotFound {
+                id: descriptor.id.to_string(),
+            });
+        };
+        Self::validate_hooks_against_table(&guard, &descriptor, &hooks)?;
+        let next_gen = existing.generation.saturating_add(1);
+        let mut next = (**guard).clone();
+        next.insert(
+            descriptor.id.clone(),
+            Arc::new(RegisteredModule {
+                descriptor,
+                hooks,
+                generation: next_gen,
+                disabled: AtomicBool::new(false),
+            }),
+        );
+        *guard = Arc::new(next);
+        self.has_modules.store(true, Ordering::Release);
+        Ok(next_gen)
+    }
+
+    /// Atomically register a new module or replace an existing one at runtime (`#99`).
+    ///
+    /// Returns the active generation (`1` for a new registration, `prev + 1`
+    /// for a hot replacement).
+    pub fn upsert_module(
+        &self,
+        descriptor: ModuleDescriptor,
+        hooks: ModuleHooks,
+    ) -> Result<u64, ModuleRegistrationError> {
+        let mut guard = self
+            .modules
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Self::validate_hooks_against_table(&guard, &descriptor, &hooks)?;
+        let next_gen = guard
+            .get(&descriptor.id)
+            .map_or(1, |existing| existing.generation.saturating_add(1));
+        let mut next = (**guard).clone();
+        next.insert(
+            descriptor.id.clone(),
+            Arc::new(RegisteredModule {
+                descriptor,
+                hooks,
+                generation: next_gen,
+                disabled: AtomicBool::new(false),
+            }),
+        );
+        *guard = Arc::new(next);
+        self.has_modules.store(true, Ordering::Release);
+        Ok(next_gen)
+    }
+
+    /// Unload a dynamically registered module's callbacks at runtime without
+    /// deleting its durable state or SQL schema history ("disable is not purge").
+    pub fn unload_module(&self, id: &ModuleId) -> bool {
+        let mut guard = self
+            .modules
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !guard.contains_key(id) {
+            return false;
+        }
+        let mut next = (**guard).clone();
+        next.remove(id);
+        let non_empty = !next.is_empty();
+        *guard = Arc::new(next);
+        self.has_modules.store(non_empty, Ordering::Release);
+        true
     }
 
     /// Register a login-only module. Source API 1's registrar, kept unchanged:
@@ -472,14 +601,18 @@ impl ModuleRegistry {
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.modules.is_empty()
+        !self.has_modules.load(Ordering::Acquire)
     }
 
     /// Whether any enabled module offers `family`. Owners check this before
     /// building a snapshot, so a family nobody uses costs nothing.
     #[must_use]
     pub fn handles(&self, family: HookFamily) -> bool {
-        self.modules
+        if !self.has_modules.load(Ordering::Acquire) {
+            return false;
+        }
+        let table = self.snapshot();
+        table
             .values()
             .any(|m| !m.disabled.load(Ordering::Acquire) && m.hooks.offers(family))
     }
@@ -489,7 +622,11 @@ impl ModuleRegistry {
     /// it before building that hook's snapshot.
     #[must_use]
     pub fn handles_player_hook(&self, hook: PlayerHook) -> bool {
-        self.modules
+        if !self.has_modules.load(Ordering::Acquire) {
+            return false;
+        }
+        let table = self.snapshot();
+        table
             .values()
             .any(|m| !m.disabled.load(Ordering::Acquire) && m.hooks.offers_player_hook(hook))
     }
@@ -497,20 +634,42 @@ impl ModuleRegistry {
     /// Whether a panic disabled `id`. Unknown ids are not disabled.
     #[must_use]
     pub fn is_disabled(&self, id: &ModuleId) -> bool {
-        self.modules
+        if !self.has_modules.load(Ordering::Acquire) {
+            return false;
+        }
+        let table = self.snapshot();
+        table
             .get(id)
             .is_some_and(|m| m.disabled.load(Ordering::Acquire))
     }
 
     #[must_use]
-    pub fn descriptors(&self) -> Vec<&ModuleDescriptor> {
-        self.modules.values().map(|m| &m.descriptor).collect()
+    pub fn descriptors(&self) -> Vec<ModuleDescriptor> {
+        if !self.has_modules.load(Ordering::Acquire) {
+            return Vec::new();
+        }
+        let table = self.snapshot();
+        table.values().map(|m| m.descriptor.clone()).collect()
     }
 
     /// Return the execution adapter registered for `id`, if registered.
     #[must_use]
     pub fn executor_of(&self, id: &ModuleId) -> Option<ExecutorKind> {
-        self.modules.get(id).map(|m| m.hooks.executor_kind())
+        if !self.has_modules.load(Ordering::Acquire) {
+            return None;
+        }
+        let table = self.snapshot();
+        table.get(id).map(|m| m.hooks.executor_kind())
+    }
+
+    /// Return the active hot-reload generation for `id` (`1` initially, incremented on replace).
+    #[must_use]
+    pub fn generation_of(&self, id: &ModuleId) -> Option<u64> {
+        if !self.has_modules.load(Ordering::Acquire) {
+            return None;
+        }
+        let table = self.snapshot();
+        table.get(id).map(|m| m.generation)
     }
 
     /// Borrow the process-owned stateful module runtime host (#583 M2).
@@ -576,7 +735,7 @@ impl ModuleRegistry {
         &self,
         snapshot: &PlayerLoginSnapshot,
     ) -> HookOutcome<NotificationEffect> {
-        if !self.modules.is_empty() {
+        if !self.is_empty() {
             self.runtime.activate_incarnation(snapshot.guid);
         }
         self.dispatch_notifications(
@@ -594,7 +753,7 @@ impl ModuleRegistry {
             |hooks| hooks.player_for(PlayerHook::Logout),
             |module, _effects| module.on_logout(snapshot),
         );
-        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+        if !self.is_empty() || self.runtime.state_entry_count() > 0 {
             self.runtime
                 .on_lifecycle_event(StateLifecycleEvent::PlayerLogout(snapshot.guid));
         }
@@ -667,7 +826,7 @@ impl ModuleRegistry {
         snapshot: &WorldShutdownSnapshot,
     ) -> HookOutcome<WorldEffect> {
         let outcome = self.dispatch_world(|module, effects| module.on_shutdown(snapshot, effects));
-        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+        if !self.is_empty() || self.runtime.state_entry_count() > 0 {
             self.runtime
                 .on_lifecycle_event(StateLifecycleEvent::ServerShutdown);
         }
@@ -772,10 +931,18 @@ impl ModuleRegistry {
     /// panics is disabled and its decision discarded. The owner re-validates
     /// a replaced text; this registry does not know the client-text rules.
     pub fn dispatch_chat_message(&self, snapshot: &ChatMessageSnapshot) -> ChatOutcome {
+        if !self.has_modules.load(Ordering::Acquire) {
+            return ChatOutcome {
+                decision: ChatDecision::Allow,
+                denied_by: None,
+                disabled: Vec::new(),
+            };
+        }
+        let table = self.snapshot();
         let mut current = snapshot.clone();
         let mut replaced = false;
         let mut disabled = Vec::new();
-        for (id, entry) in &self.modules {
+        for (id, entry) in table.iter() {
             if entry.disabled.load(Ordering::Acquire) {
                 continue;
             }
@@ -828,12 +995,21 @@ impl ModuleRegistry {
         &self,
         snapshot: &XpGainSnapshot,
     ) -> Result<XpPolicyResolution, XpPolicyConflict> {
+        if !self.has_modules.load(Ordering::Acquire) {
+            return Ok(XpPolicyResolution {
+                base_xp: snapshot.base_xp,
+                final_xp: snapshot.base_xp,
+                trace: Vec::new(),
+                disabled: Vec::new(),
+            });
+        }
+        let table = self.snapshot();
         let mut running_xp = snapshot.base_xp;
         let mut trace = Vec::new();
         let mut disabled = Vec::new();
         let mut exclusive_owner: Option<ModuleId> = None;
 
-        for (id, entry) in &self.modules {
+        for (id, entry) in table.iter() {
             if entry.disabled.load(Ordering::Acquire) {
                 continue;
             }
@@ -924,7 +1100,7 @@ impl ModuleRegistry {
             |module, batch, id| module.on_died(snapshot, &mut WorldEffects::new(batch, id)),
             None,
         );
-        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+        if !self.is_empty() || self.runtime.state_entry_count() > 0 {
             self.runtime
                 .on_lifecycle_event(StateLifecycleEvent::EntityDespawn(snapshot.guid));
         }
@@ -954,7 +1130,14 @@ impl ModuleRegistry {
     ) -> HookOutcome<E> {
         let mut batch = EffectBatch::default();
         let mut disabled = Vec::new();
-        for (id, entry) in &self.modules {
+        if !self.has_modules.load(Ordering::Acquire) {
+            return HookOutcome {
+                effects: validated(batch),
+                disabled,
+            };
+        }
+        let table = self.snapshot();
+        for (id, entry) in table.iter() {
             if entry.disabled.load(Ordering::Acquire) {
                 continue;
             }

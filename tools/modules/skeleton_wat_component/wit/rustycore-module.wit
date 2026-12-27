@@ -1,0 +1,48 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+//
+// Canonical WebAssembly Component Model (WIT) contract for RustyCore
+// sandboxed gameplay modules (#99).
+//
+// Sandbox policy:
+// - Only `rustycore:module/host@0.1.0` may be imported.
+// - No WASI, filesystem, socket, clock, environment, or SQL imports are allowed.
+// - Deterministic fuel, linear memory, action count, and payload limits apply
+//   identically to Core Wasm ABI v1 and Component Model guests.
+
+package rustycore:module@0.1.0;
+
+interface host {
+    /// Queue a bounded self-directed system chat message (max 512 UTF-8 bytes).
+    /// Returns 0 on success, negative error code on budget/size/UTF-8 rejection.
+    emit-self-message: func(message: string) -> s32;
+
+    /// Read a u64 value from the module's host-managed character-scoped state.
+    state-get-u64: func(key: string) -> option<u64>;
+
+    /// Write a u64 value into the module's host-managed character-scoped state.
+    /// Returns 0 on success, negative error code on rejection.
+    state-set-u64: func(key: string, value: u64) -> s32;
+}
+
+world gameplay-module {
+    import host;
+
+    /// Must return 1 (CORE_WASM_ABI_VERSION / WIT ABI v1).
+    export abi-version: func() -> u32;
+
+    /// Capability bitmask (bit 0: xp.policy, bit 1: player.login,
+    /// bit 2: chat.message, bit 3: exclusive xp.policy).
+    export capabilities: func() -> u32;
+
+    /// Optional (required when bit 0 is set):
+    /// Returns encoded XpPolicyContribution: (tag << 32) | value.
+    export on-xp-gain: func(player-guid: u64, level: u8, base-xp: u32, source: u32) -> s64;
+
+    /// Optional (required when bit 1 is set): returns 0 on success.
+    export on-player-login: func(player-guid: u64, level: u8, map-id: u32, first-login: bool) -> s32;
+
+    /// Optional (required when bit 2 is set): returns 0=Allow, 1=Deny.
+    export on-chat-message: func(player-guid: u64, kind: u32, message-len: u32) -> s32;
+}

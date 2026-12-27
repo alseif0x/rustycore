@@ -1,0 +1,11 @@
+[module]
+id = "__MODULE_ID__"
+version = "0.1.0"
+display_name = "__MODULE_DISPLAY__"
+
+[native]
+abi_version = 1
+language = "c"
+source = "src/module.c"
+include_dir = "include"
+artifact = "dist/lib__MODULE_CRATE__.so"

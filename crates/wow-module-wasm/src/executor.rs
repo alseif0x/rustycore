@@ -468,11 +468,9 @@ impl WasmLoadedModule {
         self.capabilities
     }
 
-    /// Register this Wasm guest into `registry` under [`ExecutorKind::Wasm`].
-    pub fn register_into(
-        self,
-        registry: &mut ModuleRegistry,
-    ) -> Result<(), ModuleRegistrationError> {
+    /// Build [`ModuleHooks`] backed by this validated Core Wasm guest.
+    #[must_use]
+    pub fn into_hooks(self) -> (ModuleDescriptor, ModuleHooks) {
         let mut hooks = ModuleHooks::new().executor(ExecutorKind::Wasm);
         if self.capabilities.xp_policy() {
             hooks = hooks.xp_policy(Arc::clone(&self.adapter) as Arc<dyn XpPolicyModule>);
@@ -483,6 +481,15 @@ impl WasmLoadedModule {
         if self.capabilities.chat_decision() {
             hooks = hooks.chat(Arc::clone(&self.adapter) as Arc<dyn ChatModule>);
         }
-        registry.register_module(self.descriptor, hooks)
+        (self.descriptor, hooks)
+    }
+
+    /// Register this Wasm guest into `registry` under [`ExecutorKind::Wasm`].
+    pub fn register_into(
+        self,
+        registry: &mut ModuleRegistry,
+    ) -> Result<(), ModuleRegistrationError> {
+        let (descriptor, hooks) = self.into_hooks();
+        registry.register_module(descriptor, hooks)
     }
 }

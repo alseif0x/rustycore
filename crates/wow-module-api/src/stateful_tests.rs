@@ -582,3 +582,187 @@ fn state_store_compare_and_set_rejects_stale_outer_write_after_nested_mutation()
         Ok(Some((r2, &StateValue::U64(2))))
     );
 }
+
+#[test]
+fn registry_atomic_hot_reload_swaps_generation_recovers_panics_and_preserves_state() {
+    let mut registry = ModuleRegistry::new();
+    let id = ModuleId::new("mod.hot").unwrap();
+    let other_id = ModuleId::new("mod.other_excl").unwrap();
+
+    // Register initial panicking module at generation 1.
+    registry
+        .register_module(
+            desc("mod.hot"),
+            ModuleHooks::new()
+                .executor(ExecutorKind::Wasm)
+                .xp_policy(Arc::new(PanickingXpPolicy)),
+        )
+        .unwrap();
+    assert_eq!(registry.generation_of(&id), Some(1));
+
+    // Persist state before reload to prove reload/unload keeps runtime state intact.
+    let scope = StateScope::Character(42);
+    let key = StateKey::new("reloads.survive").unwrap();
+    registry
+        .runtime()
+        .set_state(&id, scope, key.clone(), StateValue::U64(777))
+        .unwrap();
+
+    let snapshot = XpGainSnapshot {
+        player_guid: ObjectGuid::create_player(1, 42),
+        level: 80,
+        base_xp: 100,
+        source: XpGainSource::Kill,
+    };
+
+    // First dispatch traps/panics -> module disabled.
+    let first = registry.dispatch_xp_gain_policy(&snapshot).unwrap();
+    assert_eq!(first.disabled, vec![id.clone()]);
+    assert!(registry.is_disabled(&id));
+
+    // Replacing unknown id fails with NotFound without touching existing modules.
+    assert_eq!(
+        registry.replace_module(
+            desc("mod.missing"),
+            ModuleHooks::new().xp_policy(Arc::new(FixedXpPolicy {
+                contribution: XpPolicyContribution::FlatBonus(10),
+                exclusive: false,
+            })),
+        ),
+        Err(ModuleRegistrationError::NotFound {
+            id: "mod.missing".to_owned(),
+        })
+    );
+
+    // Replacing with empty hooks fails closed and leaves generation 1 unchanged.
+    assert_eq!(
+        registry.replace_module(desc("mod.hot"), ModuleHooks::new()),
+        Err(ModuleRegistrationError::NoHooks {
+            id: "mod.hot".to_owned(),
+        })
+    );
+    assert_eq!(registry.generation_of(&id), Some(1));
+    assert!(registry.is_disabled(&id));
+
+    // Register a separate exclusive owner so conflict checks on hot-replace are verified.
+    registry
+        .register_module(
+            desc("mod.other_excl"),
+            ModuleHooks::new().xp_policy(Arc::new(FixedXpPolicy {
+                contribution: XpPolicyContribution::ExclusiveOverride(500),
+                exclusive: true,
+            })),
+        )
+        .unwrap();
+    assert_eq!(
+        registry.replace_module(
+            desc("mod.hot"),
+            ModuleHooks::new().xp_policy(Arc::new(FixedXpPolicy {
+                contribution: XpPolicyContribution::ExclusiveOverride(900),
+                exclusive: true,
+            })),
+        ),
+        Err(ModuleRegistrationError::ExclusivePolicyConflict {
+            family: HookFamily::XpPolicy,
+            existing: "mod.other_excl".to_owned(),
+            incoming: "mod.hot".to_owned(),
+        })
+    );
+    assert!(registry.unload_module(&other_id));
+
+    // Healthy atomic hot-replace: generation 1 -> 2, executor switches to DynamicNative,
+    // panic-disabled flag clears, and subsequent dispatches apply new behavior immediately.
+    let gen2 = registry
+        .replace_module(
+            desc("mod.hot"),
+            ModuleHooks::new()
+                .executor(ExecutorKind::DynamicNative)
+                .xp_policy(Arc::new(FixedXpPolicy {
+                    contribution: XpPolicyContribution::FlatBonus(55),
+                    exclusive: true,
+                })),
+        )
+        .unwrap();
+    assert_eq!(gen2, 2);
+    assert_eq!(registry.generation_of(&id), Some(2));
+    assert_eq!(registry.executor_of(&id), Some(ExecutorKind::DynamicNative));
+    assert!(!registry.is_disabled(&id));
+
+    // An exclusive owner can replace itself atomically without self-conflict.
+    let gen3 = registry
+        .replace_module(
+            desc("mod.hot"),
+            ModuleHooks::new()
+                .executor(ExecutorKind::DynamicNative)
+                .xp_policy(Arc::new(FixedXpPolicy {
+                    contribution: XpPolicyContribution::FlatBonus(80),
+                    exclusive: true,
+                })),
+        )
+        .unwrap();
+    assert_eq!(gen3, 3);
+    let after = registry.dispatch_xp_gain_policy(&snapshot).unwrap();
+    assert_eq!(after.final_xp, 180);
+
+    // Unloading removes callbacks cleanly while preserving runtime state ("disable is not purge").
+    assert!(registry.unload_module(&id));
+    assert!(!registry.unload_module(&id));
+    assert!(registry.is_empty());
+    assert_eq!(
+        registry.runtime().get_state(&id, &scope, &key),
+        Ok(Some(StateValue::U64(777)))
+    );
+
+    // Upsert re-registers cleanly at generation 1.
+    let gen_new = registry
+        .upsert_module(
+            desc("mod.hot"),
+            ModuleHooks::new()
+                .executor(ExecutorKind::Wasm)
+                .xp_policy(Arc::new(FixedXpPolicy {
+                    contribution: XpPolicyContribution::MultiplyPercent(200),
+                    exclusive: false,
+                })),
+        )
+        .unwrap();
+    assert_eq!(gen_new, 1);
+    assert_eq!(
+        registry
+            .dispatch_xp_gain_policy(&snapshot)
+            .unwrap()
+            .final_xp,
+        200
+    );
+
+    // State portability enforces portable=true across Native <-> DynamicNative <-> Wasm.
+    let bound = StateFormatVersion {
+        major: 1,
+        minor: 0,
+        portable: false,
+    };
+    let portable = StateFormatVersion {
+        major: 1,
+        minor: 0,
+        portable: true,
+    };
+    assert!(
+        validate_state_portability(
+            &id,
+            ExecutorKind::Native,
+            bound,
+            ExecutorKind::DynamicNative,
+            bound
+        )
+        .is_err()
+    );
+    assert!(
+        validate_state_portability(
+            &id,
+            ExecutorKind::Wasm,
+            portable,
+            ExecutorKind::DynamicNative,
+            portable
+        )
+        .is_ok()
+    );
+}

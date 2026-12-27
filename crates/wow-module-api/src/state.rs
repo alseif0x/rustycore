@@ -18,14 +18,17 @@ pub const MAX_STATE_VALUE_BYTES: usize = 4096;
 /// Maximum number of state entries one module may hold simultaneously in memory.
 pub const MAX_MODULE_STATE_KEYS: usize = 4096;
 
-/// Which execution adapter runs a registered module (#583, ADR-002).
+/// Which execution adapter runs a registered module (#583, #99, ADR-002).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ExecutorKind {
     /// Compiled-in trusted Rust crate (default).
     #[default]
     Native,
-    /// Operator-optional Wasmtime Core Wasm guest.
+    /// Operator-optional Wasmtime guest (Core Wasm ABI v1 or Component Model WIT).
     Wasm,
+    /// Operator-optional dynamically loaded native C-ABI shared library (`cdylib`).
+    /// Trusted in-process code (not sandboxed); versioned ABI enables restart-free hot-swap.
+    DynamicNative,
 }
 
 impl fmt::Display for ExecutorKind {
@@ -33,6 +36,7 @@ impl fmt::Display for ExecutorKind {
         match self {
             Self::Native => f.write_str("native"),
             Self::Wasm => f.write_str("wasm"),
+            Self::DynamicNative => f.write_str("dynamic_native"),
         }
     }
 }
