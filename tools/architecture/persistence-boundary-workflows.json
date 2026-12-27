@@ -10,10 +10,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -27,10 +25,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -44,10 +40,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -61,10 +55,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -78,10 +70,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -95,10 +85,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -112,10 +100,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -129,10 +115,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -146,10 +130,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -163,10 +145,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -180,10 +160,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -197,10 +175,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -214,10 +190,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -231,10 +205,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -248,10 +220,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -265,10 +235,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -282,10 +250,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -299,10 +265,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -316,10 +280,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -333,10 +295,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -350,10 +310,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -367,10 +325,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow preserves one explicit login connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -384,10 +340,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -401,10 +355,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -418,10 +370,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -435,10 +385,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -452,10 +400,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -469,10 +415,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -486,10 +430,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -503,10 +445,8 @@
         "login"
       ],
       "boundary": "BNet authentication capability",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -730,10 +670,8 @@
         "characters"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -748,10 +686,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow uses independent characters, login connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -765,10 +701,8 @@
         "characters"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow preserves one explicit characters connection/transaction across its current statement sequence.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -784,10 +718,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow uses independent characters, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -801,10 +733,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -818,10 +748,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -835,10 +763,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -852,10 +778,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -869,10 +793,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -886,10 +808,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -903,10 +823,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -920,10 +838,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -937,10 +853,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -954,10 +868,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -973,10 +885,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow uses independent characters, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -990,10 +900,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1007,10 +915,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1024,10 +930,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the world adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1044,10 +948,8 @@
         "world"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for characters, hotfix, login, world; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -1061,10 +963,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1078,10 +978,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1095,10 +993,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1112,10 +1008,8 @@
         "login"
       ],
       "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "This is a shared dependency/type surface for login; it does not itself imply a runtime transaction.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1132,10 +1026,8 @@
         "world"
       ],
       "boundary": "world-server typed database bootstrap composition root",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow uses independent characters, hotfix, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
@@ -1149,10 +1041,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (faction-change catalog validation, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1166,10 +1056,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (jump-charge catalog validation, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1184,10 +1072,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (vendor and auxiliary catalog validation, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent characters, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1201,10 +1087,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (player-choice catalog validation, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1218,10 +1102,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (trainer catalog validation, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1236,10 +1118,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (database pool open and realm list, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1253,10 +1133,8 @@
         "characters"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (GUID allocator startup initialization, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent characters pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1270,10 +1148,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (areatrigger template startup load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1287,10 +1163,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (canonical spawn metadata startup load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1304,10 +1178,8 @@
         "characters"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (mail and periodic maintenance loops, #48)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
@@ -1322,10 +1194,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (core DB2/hotfix static data load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1341,10 +1211,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (item/cinematic static data load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent characters, hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1359,10 +1227,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (skills and spells static data load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1377,10 +1243,8 @@
         "world"
       ],
       "boundary": "world-server startup composition phase split from app::run_inner (world static data load, C4-8 #1580/#1581)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
       "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
@@ -1424,10 +1288,8 @@
         "characters"
       ],
       "boundary": "world-server runtime persistence adapter wiring in SessionResources (#48)",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
+      "target_issues": [],
+      "stable_boundary": true,
       "connection_affinity": "The workflow acquires or uses the characters adapter as currently coded; no wider transaction is inferred.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
