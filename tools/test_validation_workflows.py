@@ -97,6 +97,7 @@ class ValidationWorkflowContractTests(unittest.TestCase):
         self.assertIn('if [[ "$WHOLE_WORKSPACE" == true ]]; then scope+=(--workspace); fi', workflow)
         self.assertIn("if: inputs.whole_workspace", workflow)
         self.assertIn("if-no-files-found: error", workflow)
+        self.assertIn("rustup target add wasm32-unknown-unknown", workflow)
 
         for block in run_blocks(workflow):
             self.assertNotIn("${{", block)

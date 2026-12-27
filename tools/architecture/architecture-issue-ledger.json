@@ -193,7 +193,7 @@
   "issues": [
     {
       "number": 99,
-      "state": "open",
+      "state": "closed",
       "title": "[ARCH.MODULES] External module ecosystem: native Rust and operator-optional Wasm",
       "kind": "epic",
       "parents": [
