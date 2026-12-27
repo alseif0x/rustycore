@@ -2,7 +2,7 @@
 //
 // Compile directly with:
 //   rustc --edition 2024 --target wasm32-unknown-unknown --crate-type cdylib -O \
-//     crates/wow-module-wasm/examples/rust_xp_policy_guest.rs -o rust_xp_policy_guest.wasm
+//     crates/wow-module-wasm/guests/rust_xp_policy_guest.rs -o rust_xp_policy_guest.wasm
 
 #![no_std]
 

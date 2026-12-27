@@ -1,0 +1,5 @@
+# Operator overrides for __MODULE_DISPLAY__.
+# Copy to <rustycore-root>/conf/modules/__MODULE_ID__.toml and run `rustycore-module sync`.
+enabled = true
+welcome_text = "__MODULE_DISPLAY__ is active."
+xp_percent = 125

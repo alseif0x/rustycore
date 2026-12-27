@@ -1,23 +1,20 @@
 # Native/Wasm modules, shared hooks and selective `hecs` — architecture plan
 
-**Current status (2026-12-06):** `#133`, `#578`, `#585`–`#589`, `#716`, `#718`, `#722`, `#735`, `#737`, `#743`, `#1241`, `#1263`, and legacy creature retirement (`#1355`/`#1356`) are integrated and closed. First-wave trusted module domain hooks, `example.milestones`, and module SQL are integrated (`#1444`; see [modules.md](modules.md)).
+**Current status (2026-12-27):** `#133`, `#578`, `#585`–`#589`, `#716`, `#718`, `#722`, `#735`, `#737`, `#743`, `#1241`, `#1263`, legacy creature retirement (`#1355`/`#1356`), first-wave domain hooks & guarded SQL (`#1444`), and the full architecture delivery chain **`#584` (core & C4 physical closure) → `#583` (stateful native + operator-optional Core Wasm ABI v1 product) → `#153` (independent terminal audit, `0` workspace/external exceptions)** are all **integrated and closed** on `3.4.3` (see [modules.md](modules.md) and [audit-153-terminal-report.md](audit-153-terminal-report.md)).
 
-The active architecture gate is:
-**`#584` (remaining core & C4 physical splits) → `#583` (native/Wasm module product) → `#153` (independent terminal audit).**
-
-`PORT_PLAN.md` and `#49` own overall port execution; this document is the active technical spec for `#584`/`#583`/`#153`. Historical September 2026 lab runs and per-PR delivery logs are preserved in Git history.
+`PORT_PLAN.md` and `#49` own overall port execution; this document preserves the technical specification and contracts ratified by `#584`/`#583`/`#153`, plus the deferred wider-ecosystem horizon under `#99`. Historical September 2026 lab runs and per-PR delivery logs are preserved in Git history.
 
 ## 1. Outcome and current boundaries
 
 RustyCore targets a **modular monolith with capability-specific contracts** supporting external gameplay extensions without forking core code. Zero optional modules never disables required first-party C++ base scripts.
 
-| Boundary | Delivered on `3.4.3` | Remaining acceptance |
+| Boundary | Delivered on `3.4.3` | Deferred wider ecosystem (`#99`) |
 | --- | --- | --- |
-| Canonical `Player`/`Map` authority | Canonical `Player`/`Map` ownership, single canonical creature runtime (`#1355`/`#1356`), split `wow-world-*` domain crates (`#1241`/`#1263`) | Remaining group/raid/pet/transport/vehicle lifecycles, inherited C4 physical splits (`#584`, [c4-physical-split-plan.md](c4-physical-split-plan.md)) |
-| External source/build modules | `#228`–`#231` API/compositor/CLI/typed config; `#1444` source API 2 hooks, `example.milestones`, guarded module SQL | Host-managed stateful modules, composable policies, durable rewards/receipts, operator lifecycle (`#583`) |
-| Private entity storage | Production private `HashMap` entity records; finite `hecs` V2 lab conformance passed | Production selective `hecs` integration and real-owner acceptance (`#584`); external-consumer proof (`#583`) |
-| Schema migration | `rustycore-db` immutable checksummed core & module migrations with tombstones/purge | Module state upgrade/recovery & executor-switch rejection workflow (`#583`) |
-| Wasm execution | Lab-validated Wasmtime / Core Wasm design; not yet in production | Bounded Wasm executor + Rust and C guest bindings, operator-optional activation (`#583`; hot reload excluded) |
+| Canonical `Player`/`Map` authority | Canonical `Player`/`Map`/group/raid/pet/transport/vehicle ownership, single canonical creature runtime (`#1355`/`#1356`), split `wow-world-*` crates, C4 physical closure (`#584`, closed) | None — audited in `#153` (`0` dependency exceptions, `0` legacy physical ceilings) |
+| External source/build modules | `#228`–`#231` API/compositor/CLI/typed config; `#1444` source API 2 hooks, `example.milestones`, guarded SQL; `#583` host-managed stateful modules, `XpPolicy`, `EncounterHost`, durable InnoDB receipts, git v1->v2 lifecycle; `#99` multi-template scaffolding (`native`, `native-v2`, `rust-wasm`, `c-wasm`) & `build-wasm` | Dynamic native ABI, restart-free hot reload |
+| Private entity storage | Production private `HashMap` entity records behind canonical `Map` ownership; finite `hecs` V2 lab conformance passed | Selective `hecs` remains reserved only if future profiling warrants it |
+| Schema migration | `rustycore-db` immutable checksummed core & module migrations with tombstones/purge, state-format portability & executor-switch rejection (`#583`) | None |
+| Wasm execution | Operator-optional Wasmtime Core Wasm ABI v1 (`crates/wow-module-wasm`, `include/rustycore_module_abi.h`, ADR-002 reconciled), Rust & Clang C guests, `--wasm-module` CLI loader, live 3-executor QA (`#583`, closed) | Component Model / WIT, additional guest languages beyond Rust/C, restart-free Wasm hot reload |
 
 ## 2. Authorities and execution adapters
 
@@ -64,7 +61,7 @@ Internal organization follows [module-design-guidelines.md](module-design-guidel
 ## 5. Selective private `hecs` decision
 
 - **Selected:** Private, selective `hecs` behind canonical `Map` ownership for composable map-local entity/behavior state, retaining cohesive `Player`/`Unit`/domain aggregates for invariants. No global ECS, scheduler replacement, or public ECS queries.
-- **Status:** The finite V2 conformance proof (frozen host, third-crate independent state, native + Rust-Wasm + C-Wasm mixed execution, stale-write rejection) passed within lab limits. Production `hecs` and Wasmtime integration remain open under `#584` and `#583`.
+- **Status:** The finite V2 conformance proof (frozen host, third-crate independent state, native + Rust-Wasm + C-Wasm mixed execution, stale-write rejection) passed within lab limits. Production Wasmtime Core Wasm ABI v1 integration shipped under `#583` (closed); private `hecs` storage remains reserved as an optional internal optimization if future profiling demands it.
 - **Reopen rule:** Reopen only for a demonstrated `hecs`-specific obstacle (unavoidable duplicate authority, contract failure, or unacceptable cost after bounded repair); fallback is cohesive aggregate + generic state registry.
 
 ## 6. Delivery sequence and `#583` acceptance

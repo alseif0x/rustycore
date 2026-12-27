@@ -23,7 +23,8 @@ class Workspace:
         (root / "crates").mkdir()
         for name in ("compose.py", "rustycore-module", "module_sql.py"):
             shutil.copy2(REPO_ROOT / "tools/modules" / name, root / "tools/modules" / name)
-        shutil.copytree(REPO_ROOT / "tools/modules/skeleton", root / "tools/modules/skeleton")
+        for template_dir in ("skeleton", "skeleton_native_v2", "skeleton_rust_wasm", "skeleton_c_wasm"):
+            shutil.copytree(REPO_ROOT / "tools/modules" / template_dir, root / "tools/modules" / template_dir)
         shutil.copytree(REPO_ROOT / "crates/wow-module-api", root / "crates/wow-module-api")
         shutil.copytree(REPO_ROOT / "crates/wow-core", root / "crates/wow-core")
         (root / "modules").mkdir()
@@ -33,6 +34,8 @@ class Workspace:
             root / "database/migrations/manifest.toml",
         )
         (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n", encoding="utf-8")
+        if (REPO_ROOT / "rust-toolchain.toml").is_file():
+            shutil.copy2(REPO_ROOT / "rust-toolchain.toml", root / "rust-toolchain.toml")
 
     def run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(

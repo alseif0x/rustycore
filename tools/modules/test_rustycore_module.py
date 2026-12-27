@@ -741,6 +741,98 @@ class SqlCompositorCheckTests(unittest.TestCase):
         self.assertFalse(self.cargo_log.exists())
 
 
+class EcosystemTemplateAndWasmBuildTests(unittest.TestCase):
+    """#99 multi-template scaffolding (native-v2, rust-wasm, c-wasm) and build-wasm CLI."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.ws = Workspace(pathlib.Path(self._tmp.name))
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_native_v2_template_scaffolds_and_composes_api_2(self) -> None:
+        created = self.ws.run("new", "demo.seasonal", "--template", "native-v2", "--json")
+        self.assertEqual(created.returncode, 0, created.stderr)
+        payload = json.loads(created.stdout)
+        self.assertEqual(payload["template"], "native-v2")
+        self.assertEqual(payload["path"], "modules/demo_seasonal")
+
+        self.assertEqual(self.ws.run("sync").returncode, 0)
+        self.assertEqual(self.ws.run("check").returncode, 0)
+        lock = (self.ws.root / "modules.lock.toml").read_text(encoding="utf-8")
+        self.assertIn('id = "demo.seasonal"', lock)
+        self.assertIn('source_api = "2"', lock)
+
+    def test_c_wasm_template_header_matches_canonical_abi_header(self) -> None:
+        canonical = (REPO_ROOT / "crates/wow-module-wasm/include/rustycore_module_abi.h").read_bytes()
+        template = (REPO_ROOT / "tools/modules/skeleton_c_wasm/include/rustycore_module_abi.h").read_bytes()
+        self.assertEqual(template, canonical)
+
+    def test_rust_and_c_wasm_templates_build_and_keep_native_compositor_neutral(self) -> None:
+        rust_new = self.ws.run("new", "wasm.rust_demo", "--template", "rust-wasm", "--json")
+        self.assertEqual(rust_new.returncode, 0, rust_new.stderr)
+        self.assertEqual(json.loads(rust_new.stdout)["template"], "rust-wasm")
+
+        c_new = self.ws.run("new", "wasm.c_demo", "--template", "c-wasm", "--json")
+        self.assertEqual(c_new.returncode, 0, c_new.stderr)
+        self.assertEqual(json.loads(c_new.stdout)["template"], "c-wasm")
+
+        # Wasm guest checkouts carry wasm-module.toml (not module.toml), so native sync/check stays neutral.
+        self.assertEqual(self.ws.run("sync").returncode, 0)
+        self.assertEqual(self.ws.run("check").returncode, 0)
+        self.assertEqual(json.loads(self.ws.run("list", "--json").stdout)["modules"], [])
+
+        if shutil.which("rustc"):
+            built_rust = self.ws.run("build-wasm", "wasm_rust_demo", "--json")
+            self.assertEqual(built_rust.returncode, 0, built_rust.stderr)
+            rust_info = json.loads(built_rust.stdout)
+            self.assertEqual(rust_info["id"], "wasm.rust_demo")
+            self.assertEqual(rust_info["language"], "rust")
+            self.assertEqual(rust_info["abi_version"], 1)
+            artifact = self.ws.root / rust_info["artifact"]
+            self.assertTrue(artifact.is_file())
+            self.assertTrue(artifact.read_bytes().startswith(b"\0asm"))
+
+        if shutil.which("clang") and shutil.which("wasm-ld"):
+            built_c = self.ws.run("build-wasm", "wasm_c_demo", "--json")
+            self.assertEqual(built_c.returncode, 0, built_c.stderr)
+            c_info = json.loads(built_c.stdout)
+            self.assertEqual(c_info["id"], "wasm.c_demo")
+            self.assertEqual(c_info["language"], "c")
+            self.assertEqual(c_info["abi_version"], 1)
+            artifact = self.ws.root / c_info["artifact"]
+            self.assertTrue(artifact.is_file())
+            self.assertTrue(artifact.read_bytes().startswith(b"\0asm"))
+
+    def test_standalone_out_dir_scaffolds_outside_modules_and_builds(self) -> None:
+        with tempfile.TemporaryDirectory() as external_tmp:
+            out_dir = pathlib.Path(external_tmp) / "ext_rust_wasm"
+            created = self.ws.run(
+                "new", "ext.rust_wasm", "--template", "rust-wasm", "--out-dir", str(out_dir), "--json"
+            )
+            self.assertEqual(created.returncode, 0, created.stderr)
+            self.assertTrue((out_dir / "wasm-module.toml").is_file())
+            if shutil.which("rustc"):
+                built = self.ws.run("build-wasm", str(out_dir), "--json")
+                self.assertEqual(built.returncode, 0, built.stderr)
+                info = json.loads(built.stdout)
+                self.assertTrue(pathlib.Path(info["artifact"]).read_bytes().startswith(b"\0asm"))
+
+    def test_build_wasm_rejects_missing_or_unsupported_abi(self) -> None:
+        missing = self.ws.run("build-wasm", "no_such_guest")
+        self.assertEqual(missing.returncode, 2)
+
+        bad_dir = self.ws.root / "modules/bad_abi"
+        bad_dir.mkdir(parents=True)
+        (bad_dir / "wasm-module.toml").write_text(
+            '[module]\nid = "bad.abi"\nversion = "0.1.0"\ndisplay_name = "Bad"\n\n'
+            '[wasm]\nabi_version = 99\nlanguage = "rust"\nsource = "src/lib.rs"\nartifact = "dist/a.wasm"\n',
+            encoding="utf-8",
+        )
+        bad = self.ws.run("build-wasm", "bad_abi")
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("unsupported wasm abi_version", bad.stderr)
 
 
 if __name__ == "__main__":
