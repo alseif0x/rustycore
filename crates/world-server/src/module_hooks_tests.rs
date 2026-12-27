@@ -372,7 +372,7 @@ fn the_world_update_dispatch_sits_after_the_tick_with_no_guard_in_scope() {
         .rfind("drop(manager);")
         .expect("the tick drops its guard");
     let game_events = source
-        .find("if !stop_after_tick && (game_event_scheduler.is_due(event_now) || forced_game_event_update)")
+        .find("&& (game_event_scheduler.is_due(event_now) || forced_game_event_update)")
         .expect("game events run in the tick");
     let stop = source
         .rfind("if stop_after_tick {")
@@ -546,7 +546,7 @@ fn the_creature_event_dispatch_sits_after_the_guards_of_the_tick() {
         .find("deliver_canonical_creature_phases_like_cpp(phases, &player_registry)")
         .expect("the creature phases are delivered");
     let guards_released = source
-        .find("(tick_summary, creature_phases, instance_expiry_updates, creature_module_events)\n            };")
+        .find("creature_module_events,\n                )\n            };")
         .expect("the tick's guarded block ends");
     assert!(guards_released < delivery && delivery < dispatch);
     assert_eq!(source.matches(".creature_events_like_cpp(").count(), 1);
@@ -581,9 +581,13 @@ fn the_process_hooks_follow_the_cpp_startup_and_shutdown_order() {
     let (mid, _) = rest
         .split_once("shutdown::supervise_and_shutdown_like_cpp(")
         .unwrap();
+    let (pre_listeners, post_listeners) = mid
+        .split_once("startup_runtime_helpers::spawn_and_bind_world_listeners_like_cpp(")
+        .unwrap();
     let src = format!(
-        "{pre_db}\n{}\n{mid}\n{}",
+        "{pre_db}\n{}\n{pre_listeners}\n{}\n{post_listeners}\n{}",
         include_str!("app/databases.rs"),
+        include_str!("app/startup_runtime_helpers.rs"),
         include_str!("app/shutdown.rs")
     );
     let at = |n: &str| src.find(n).unwrap_or_else(|| panic!("missing {n:?}"));
@@ -599,7 +603,7 @@ fn the_process_hooks_follow_the_cpp_startup_and_shutdown_order() {
     assert!(at("verify_world_db_version_like_cpp(") < config);
     assert!(at("set_realm_offline(&login_db, realm_id).await?;") < config);
     assert!(config < at("update_realm_list_once_like_cpp("));
-    assert!(at("if let Err(error) = set_realm_online(&login_db, realm_id)") < startup);
+    assert!(at("if let Err(error) = set_realm_online(login_db, realm_id)") < startup);
     assert!(at("let map_update_handle = spawn_canonical_map_update_loop(") < startup);
     assert!(at("wow_script::lifecycle::on_startup_like_cpp()") < startup);
     assert!(at("update_sessions_shutdown_flush_once_like_cpp(") < shutdown);

@@ -560,7 +560,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
     let canonical = shared_map_manager();
     canonical.lock().unwrap().create_world_map(0, 0);
     let registry = Arc::new(PlayerRegistry::new());
-    let (mut session, rx_inst, _rx_realm, guid) = spawn_session(
+    let (mut session, rx_inst, rx_realm, guid) = spawn_session(
         &canonical,
         &registry,
         218_001,
@@ -585,6 +585,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
         false,
     );
     while rx_inst.try_recv().is_ok() {}
+    while rx_realm.try_recv().is_ok() {}
 
     // 1. Positive: cast Enchant Chest on Vellum -> consumes 1 vellum (3 -> 2), creates scroll
     //    `38909` with `SMSG_ITEM_PUSH_RESULT`, awards +1 Enchanting skill (300 -> 301), vellum unenchanted.
@@ -631,7 +632,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
     assert_eq!(scroll_count, 1);
     assert_eq!(read_skill(&session, 333), 301);
     assert!(
-        std::iter::from_fn(|| rx_inst.try_recv().ok())
+        std::iter::from_fn(|| rx_realm.try_recv().ok())
             .any(|raw| WorldPacket::from_bytes(&raw).server_opcode()
                 == Some(ServerOpcodes::ItemPushResult)),
         "vellum scroll creation must emit SMSG_ITEM_PUSH_RESULT"
@@ -720,6 +721,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
 
     // 4. Non-vellum wrong-class item (Sword) rejected by `Item::IsFitToSpellRequirements` (`BadTargets`).
     while rx_inst.try_recv().is_ok() {}
+    while rx_realm.try_recv().is_ok() {}
     let target_sword = SpellTargetData {
         item: sword_guid,
         ..Default::default()
@@ -783,6 +785,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
         }
     }
     while rx_inst.try_recv().is_ok() {}
+    while rx_realm.try_recv().is_ok() {}
     let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         &mut session,
         &item_gen,
@@ -798,7 +801,7 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
         },
     )
     .await;
-    let pkts: Vec<Vec<u8>> = std::iter::from_fn(|| rx_inst.try_recv().ok()).collect();
+    let pkts: Vec<Vec<u8>> = std::iter::from_fn(|| rx_realm.try_recv().ok()).collect();
     assert!(pkts.iter().any(|raw| {
         let mut p = WorldPacket::from_bytes(raw);
         p.read_uint16().ok() == Some(ServerOpcodes::InventoryChangeFailure as u16)

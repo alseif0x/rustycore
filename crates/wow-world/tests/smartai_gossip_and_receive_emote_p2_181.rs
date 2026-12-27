@@ -457,12 +457,13 @@ fn setup_session(
 ) -> (
     WorldSession,
     flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
     Arc<Mutex<MapManager>>,
     Arc<PlayerRegistry>,
 ) {
     let (_in_tx, packet_rx) = flume::bounded(16);
     let (send_tx, send_rx) = flume::unbounded();
-    let (realm_tx, _realm_rx) = flume::unbounded();
+    let (realm_tx, realm_rx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
 
@@ -594,7 +595,7 @@ fn setup_session(
         CreatureSpawnCatalogsLikeCpp::empty_like_cpp(),
     ));
 
-    (session, send_rx, manager, registry)
+    (session, send_rx, realm_rx, manager, registry)
 }
 
 fn spawn_creature(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid, entry: u32, npc_flags: u32) {
@@ -715,7 +716,7 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     let creature_c =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, CREATURE_QG_HELLO_ENTRY, 3);
 
-    let (mut session, send_rx, manager, _registry) =
+    let (mut session, send_rx, realm_rx, manager, _registry) =
         setup_session(92_181, player_guid, &[creature_a, creature_b, creature_c]);
     spawn_creature(
         &manager,
@@ -789,8 +790,9 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     .await;
 
     let opcodes = drain_opcodes(&send_rx);
+    let realm_opcodes = drain_opcodes(&realm_rx);
     assert!(opcodes.contains(&(ServerOpcodes::SpellGo as u16)));
-    assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
+    assert!(realm_opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert_eq!(creature_faction(&manager, creature_a), 111);
     assert_eq!(player_hp(&manager, player_guid), 1_100);
 
@@ -805,8 +807,9 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     )
     .await;
     let opcodes = drain_opcodes(&send_rx);
+    let realm_opcodes = drain_opcodes(&realm_rx);
     assert!(opcodes.contains(&(ServerOpcodes::SpellGo as u16)));
-    assert!(opcodes.contains(&(ServerOpcodes::GossipComplete as u16)));
+    assert!(realm_opcodes.contains(&(ServerOpcodes::GossipComplete as u16)));
     assert_eq!(creature_faction(&manager, creature_a), 222);
     assert_eq!(player_hp(&manager, player_guid), 1_300);
 
@@ -823,6 +826,7 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     )
     .await;
     let _ = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&realm_rx);
 
     let select1 = make_gossip_select_packet(creature_a, MENU_BASE_ID as i32, 7_001);
     dispatch_opcode_fut(
@@ -833,7 +837,8 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     )
     .await;
     let opcodes = drain_opcodes(&send_rx);
-    assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
+    let realm_opcodes = drain_opcodes(&realm_rx);
+    assert!(realm_opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert!(
         !opcodes.contains(&(ServerOpcodes::NpcInteractionOpenResult as u16)),
         "SMART_ACTION_SEND_GOSSIP_MENU sets _gossipReturn=true and must suppress built-in bank open"
@@ -851,7 +856,8 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
     )
     .await;
     let opcodes = drain_opcodes(&send_rx);
-    assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
+    let realm_opcodes = drain_opcodes(&realm_rx);
+    assert!(realm_opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert!(!opcodes.contains(&(ServerOpcodes::NpcInteractionOpenResult as u16)));
 
     // 5. Creature C via CMSG_QUEST_GIVER_HELLO (`QuestHandler.cpp:98`):
@@ -865,8 +871,8 @@ async fn p2_181_creature_gossip_hello_and_select_dispatch_smart_ai_like_cpp() {
         qg_hello,
     )
     .await;
-    let opcodes = drain_opcodes(&send_rx);
-    assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
+    let realm_opcodes = drain_opcodes(&realm_rx);
+    assert!(realm_opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert_eq!(creature_faction(&manager, creature_c), 111);
 }
 
@@ -880,7 +886,7 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
     let go_b =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, GO_MENU_DOOR_ENTRY, 12);
 
-    let (mut session, send_rx, manager, _registry) =
+    let (mut session, send_rx, realm_rx, manager, _registry) =
         setup_session(92_182, player_guid, &[go_a, go_b]);
     spawn_gameobject(&manager, go_a, GO_FILTER_ENTRY);
     spawn_gameobject(&manager, go_b, GO_MENU_DOOR_ENTRY);
@@ -948,7 +954,8 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
     let mut use_b = WorldPacket::new_empty();
     use_b.write_packed_guid(&go_b);
     dispatch_opcode_fut(&mut session, &catalogs, ClientOpcodes::GameObjUse, use_b).await;
-    let opcodes = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&send_rx);
+    let opcodes = drain_opcodes(&realm_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipMessage as u16)));
     assert_eq!(
         go_state_raw(&manager, go_b),
@@ -976,7 +983,7 @@ async fn p2_181_gameobject_gossip_hello_report_use_and_select_dispatch_smart_ai_
         select_b,
     )
     .await;
-    let opcodes = drain_opcodes(&send_rx);
+    let opcodes = drain_opcodes(&realm_rx);
     assert!(opcodes.contains(&(ServerOpcodes::GossipComplete as u16)));
     assert_eq!(go_state_raw(&manager, go_b), 0);
 }
@@ -989,7 +996,7 @@ async fn p2_181_text_emote_dispatches_smart_ai_receive_emote_with_cooldown_like_
     let creature_d =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, CREATURE_EMOTE_ENTRY, 21);
 
-    let (mut session, send_rx, manager, _registry) =
+    let (mut session, send_rx, _realm_rx, manager, _registry) =
         setup_session(92_183, player_guid, &[creature_d]);
     spawn_creature(&manager, creature_d, CREATURE_EMOTE_ENTRY, 0);
 

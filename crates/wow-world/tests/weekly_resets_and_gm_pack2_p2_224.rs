@@ -546,7 +546,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let lock_mgr = Arc::new(RwLock::new(InstanceLockMgr::default()));
 
     // Spawn Admin GM (sec 3), Victim (sec 0), and Ally (sec 0).
-    let (mut gm, gm_inst, _gm_realm, _gm_cmd, gm_guid) = spawn_player(
+    let (mut gm, gm_inst, gm_realm, _gm_cmd, gm_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -557,7 +557,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         3,
         Position::new(100.0, 200.0, 10.0, 0.0),
     );
-    let (mut victim, victim_inst, _victim_realm, victim_cmd, victim_guid) = spawn_player(
+    let (mut victim, victim_inst, victim_realm, victim_cmd, victim_guid) = spawn_player(
         &canonical,
         &registry,
         &guilds,
@@ -746,14 +746,14 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     ));
 
     // 1. RBAC isolation: security=0 player cannot execute .kick or .npc add (treated as normal chat).
-    let _ = run_gm_cmd(&mut victim, &catalogs, &victim_inst, ".kick AdminGm").await;
+    let _ = run_gm_cmd(&mut victim, &catalogs, &victim_realm, ".kick AdminGm").await;
     assert!(
-        gm_inst.try_recv().is_ok() || victim_cmd.try_recv().is_err(),
+        gm_inst.try_recv().is_ok() || gm_realm.try_recv().is_ok() || victim_cmd.try_recv().is_err(),
         "sec=0 player must not kick AdminGm"
     );
 
     // 2. Moderation: .mute, .unmute, .kick, .ban account, .unban account.
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".mute TargetOne 15 spam").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".mute TargetOne 15 spam").await;
     assert!(out.contains("Muted TargetOne"), "mute reply: {out}");
     assert!(
         wow_world_core::account_mute_registry::effective_mute_time_from_core_like_cpp(
@@ -762,7 +762,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     );
     assert_eq!(mod_port.mutes.lock().unwrap().len(), 1);
 
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".unmute TargetOne").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".unmute TargetOne").await;
     assert!(out.contains("Unmuted TargetOne"), "unmute reply: {out}");
     assert_eq!(
         wow_world_core::account_mute_registry::effective_mute_time_from_core_like_cpp(
@@ -772,7 +772,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     );
     assert_eq!(mod_port.unmutes.lock().unwrap().len(), 1);
 
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".kick TargetOne testing").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".kick TargetOne testing").await;
     assert!(out.contains("Kicked player TargetOne"), "kick reply: {out}");
     assert!(matches!(
         victim_cmd.try_recv().expect("kick command queued"),
@@ -782,7 +782,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         ".ban character TargetOne 1d2h abuse",
     )
     .await;
@@ -793,7 +793,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         SessionCommand::KickLikeCpp(_)
     ));
 
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".unban character TargetOne").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".unban character TargetOne").await;
     assert!(
         out.contains("Unbanned account 924101"),
         "unban reply: {out}"
@@ -801,9 +801,9 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     assert_eq!(mod_port.unbans.lock().unwrap().len(), 1);
 
     // 3. World spawning: .npc add / near / delete & .gobject add / near / target / activate / delete.
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".npc add 1234").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".npc add 1234").await;
     assert!(out.contains("Stormwind Guard"), "npc add reply: {out}");
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".npc near 20").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".npc near 20").await;
     assert!(out.contains("Entry=1234"), "npc near reply: {out}");
     let spawned_npc_guid = {
         let g = canonical.lock().unwrap();
@@ -815,24 +815,24 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         &format!(".npc delete {}", spawned_npc_guid.counter()),
     )
     .await;
     assert!(out.contains("deleted from map"), "npc delete reply: {out}");
 
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject add 5555").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".gobject add 5555").await;
     assert!(out.contains("Iron Gate"), "gobject add reply: {out}");
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject near 20").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".gobject near 20").await;
     assert!(out.contains("Entry=5555"), "gobject near reply: {out}");
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject target 5555").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".gobject target 5555").await;
     assert!(out.contains("Iron Gate"), "gobject target reply: {out}");
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject activate 5555").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".gobject activate 5555").await;
     assert!(
         out.contains("Activated GameObject"),
         "gobject activate reply: {out}"
     );
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".gobject delete 5555").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".gobject delete 5555").await;
     assert!(
         out.contains("deleted from map"),
         "gobject delete reply: {out}"
@@ -840,42 +840,43 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
 
     // 4. Lookups: creature, item, object, quest, spell, tele.
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup creature stormwind")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup creature stormwind")
             .await
             .contains("1234")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup item hearth")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup item hearth")
             .await
             .contains("6948")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup object gate")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup object gate")
             .await
             .contains("5555")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup quest defend")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup quest defend")
             .await
             .contains("9001")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup spell fire")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup spell fire")
             .await
             .contains("133")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".lookup tele stormwind")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".lookup tele stormwind")
             .await
             .contains("77")
     );
 
     // 5. Send message, mail, money, items.
     while victim_inst.try_recv().is_ok() {}
+    while victim_realm.try_recv().is_ok() {}
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         ".send message TargetOne Warning!",
     )
     .await;
@@ -884,9 +885,11 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         "send message reply: {out}"
     );
     let mut saw_notification = false;
-    while let Ok(bytes) = victim_inst.try_recv() {
-        if u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::PrintNotification as u16 {
-            saw_notification = true;
+    for rx in [&victim_inst, &victim_realm] {
+        while let Ok(bytes) = rx.try_recv() {
+            if u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::PrintNotification as u16 {
+                saw_notification = true;
+            }
         }
     }
     assert!(
@@ -897,7 +900,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         ".send money TargetOne \"Reward\" \"Enjoy\" 50000",
     )
     .await;
@@ -905,7 +908,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
-        &gm_inst,
+        &gm_realm,
         ".send items TargetOne \"Gear\" \"Attached\" 6948:2",
     )
     .await;
@@ -932,7 +935,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         run_gm_cmd(
             &mut gm,
             &catalogs,
-            &gm_inst,
+            &gm_realm,
             ".guild create TargetOne \"Order\""
         )
         .await
@@ -942,14 +945,14 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         run_gm_cmd(
             &mut gm,
             &catalogs,
-            &gm_inst,
+            &gm_realm,
             ".guild invite AllyTwo \"Order\""
         )
         .await
         .contains("Added AllyTwo")
     );
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild rank AllyTwo 1")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".guild rank AllyTwo 1")
             .await
             .contains("rank order to 1")
     );
@@ -957,7 +960,7 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
         run_gm_cmd(
             &mut gm,
             &catalogs,
-            &gm_inst,
+            &gm_realm,
             ".guild rename \"Order\" \"Vanguard\""
         )
         .await
@@ -965,20 +968,20 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
     );
     assert!(guilds.guild_id_by_name_like_cpp("Vanguard").is_some());
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild uninvite AllyTwo")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".guild uninvite AllyTwo")
             .await
             .contains("Removed AllyTwo")
     );
     assert!(guilds.guild_id_for_player(&ally_guid).is_none());
     assert!(
-        run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".guild delete \"Vanguard\"")
+        run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".guild delete \"Vanguard\"")
             .await
             .contains("disbanded")
     );
     assert!(guilds.guild_id_for_player(&victim_guid).is_none());
 
     // 7. Instance admin: stats, listbinds, unbind.
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".instance stats").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".instance stats").await;
     assert!(
         out.contains("total active maps:"),
         "instance stats reply: {out}"
@@ -1016,9 +1019,9 @@ async fn gm_command_pack2_enforces_rbac_and_executes_moderation_spawn_lookup_sen
             now,
         );
     }
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".instance listbinds").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".instance listbinds").await;
     assert!(out.contains("Map=533"), "instance listbinds reply: {out}");
-    let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".instance unbind all").await;
+    let out = run_gm_cmd(&mut gm, &catalogs, &gm_realm, ".instance unbind all").await;
     assert!(out.contains("Unbound 1"), "instance unbind reply: {out}");
 
     clear_live_account_mute_entry_like_cpp(924_101);

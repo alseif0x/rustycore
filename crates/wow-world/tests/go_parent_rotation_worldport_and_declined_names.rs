@@ -182,10 +182,14 @@ fn spawn_world_session(
     name: &str,
     pos: Position,
     configure: impl FnOnce(&mut Player),
-) -> (WorldSession, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
-    let (rtx, _rrx) = flume::unbounded();
+    let (rtx, rrx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
 
@@ -268,7 +272,7 @@ fn spawn_world_session(
         core.install_realm_send_channel_for_test(rtx);
     }
     session.set_state(SessionState::LoggedIn);
-    (session, srx)
+    (session, srx, rrx)
 }
 
 #[test]
@@ -316,7 +320,7 @@ fn canonical_gameobject_parent_rotation_flows_through_values_update_and_visibili
     let registry = Arc::new(PlayerRegistry::new());
     registry.bind_canonical_map_manager(Arc::clone(&canonical));
     let viewer_guid = ObjectGuid::create_player(1, 63_101);
-    let (session, _rx) =
+    let (session, _rx, _rrx) =
         spawn_world_session(&canonical, &registry, viewer_guid, "Viewer", pos, |_| {});
 
     let nearby = visible_gameobjects_from_canonical_map_like_cpp(&session, 0, &pos, 90.0)
@@ -340,7 +344,7 @@ fn worldport_send_init_self_projects_live_combat_stats_display_id_visible_items_
     let item_guid = ObjectGuid::create_item(1, 88_201);
     let pos = Position::new(50.0, 60.0, 10.0, 1.5);
 
-    let (session, _rx) = spawn_world_session(
+    let (session, _rx, _rrx) = spawn_world_session(
         &canonical,
         &registry,
         player_guid,
@@ -435,7 +439,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     let latin_guid = ObjectGuid::create_player(1, 63_302);
     let missing_guid = ObjectGuid::create_player(1, 63_399);
 
-    let (mut session, srx) = spawn_world_session(
+    let (mut session, _srx, rrx) = spawn_world_session(
         &canonical,
         &registry,
         cyrillic_guid,
@@ -491,7 +495,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     };
 
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
-    let _ = drain_opcodes(&srx);
+    let _ = drain_opcodes(&rrx);
 
     // 1. Valid Russian Cyrillic declensions (mixed-case input normalized to Capitalized).
     dispatch(
@@ -505,7 +509,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     )
     .await;
     assert_eq!(
-        read_result(&srx),
+        read_result(&rrx),
         (DECLINED_NAMES_RESULT_SUCCESS_LIKE_CPP, cyrillic_guid)
     );
     assert_eq!(
@@ -534,7 +538,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     )
     .await;
     assert_eq!(
-        read_result(&srx),
+        read_result(&rrx),
         (DECLINED_NAMES_RESULT_ERROR_LIKE_CPP, latin_guid)
     );
 
@@ -550,7 +554,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     )
     .await;
     assert_eq!(
-        read_result(&srx),
+        read_result(&rrx),
         (DECLINED_NAMES_RESULT_ERROR_LIKE_CPP, missing_guid)
     );
 
@@ -566,7 +570,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
     )
     .await;
     assert_eq!(
-        read_result(&srx),
+        read_result(&rrx),
         (DECLINED_NAMES_RESULT_ERROR_LIKE_CPP, cyrillic_guid)
     );
     assert_eq!(port.saved.lock().unwrap().len(), 1);

@@ -231,7 +231,11 @@ fn setup_session(
     registry: Arc<PlayerRegistry>,
     spell_store: Arc<wow_data::SpellStore>,
     spell_misc_store: Arc<SpellMiscStore>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let handle = {
         let mut mgr = canonical.lock().unwrap();
         let mut player = Box::new(Player::new(Some(1), false));
@@ -251,7 +255,7 @@ fn setup_session(
     };
     let (_ptx, prx) = flume::bounded(8);
     let (stx, srx) = flume::unbounded();
-    let (rtx, _rrx) = flume::unbounded();
+    let (rtx, rrx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
     let mut session = WorldSession::new(
@@ -343,7 +347,7 @@ fn setup_session(
         },
         Default::default(),
     );
-    (session, srx)
+    (session, srx, rrx)
 }
 
 fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>, opcode: ServerOpcodes) -> Vec<Vec<u8>> {
@@ -428,7 +432,7 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
     let caster_guid = ObjectGuid::create_player(1, 51_001);
     let near_guid = ObjectGuid::create_player(1, 51_002);
     let far_guid = ObjectGuid::create_player(1, 51_003);
-    let (mut caster, caster_rx) = setup_session(
+    let (mut caster, caster_inst_rx, caster_rx) = setup_session(
         Arc::clone(&canonical),
         caster_guid,
         "Caster",
@@ -440,7 +444,7 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
         Arc::clone(&spell_store),
         Arc::clone(&misc_store),
     );
-    let (_near, near_rx) = setup_session(
+    let (_near, near_inst_rx, near_rx) = setup_session(
         Arc::clone(&canonical),
         near_guid,
         "NearbyEs",
@@ -452,7 +456,7 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
         Arc::clone(&spell_store),
         Arc::clone(&misc_store),
     );
-    let (_far, far_rx) = setup_session(
+    let (_far, far_inst_rx, far_rx) = setup_session(
         Arc::clone(&canonical),
         far_guid,
         "Distant",
@@ -507,9 +511,14 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
     .expect("SPELL_SAY executes");
     assert!(take_spell_batch5_signals_like_cpp(caster_guid).is_empty());
 
-    let caster_chats = drain_opcodes(&caster_rx, ServerOpcodes::Chat);
-    let near_chats = drain_opcodes(&near_rx, ServerOpcodes::Chat);
-    let far_chats = drain_opcodes(&far_rx, ServerOpcodes::Chat);
+    let drain_both = |a: &flume::Receiver<Vec<u8>>, b: &flume::Receiver<Vec<u8>>| {
+        let mut out = drain_opcodes(a, ServerOpcodes::Chat);
+        out.extend(drain_opcodes(b, ServerOpcodes::Chat));
+        out
+    };
+    let caster_chats = drain_both(&caster_inst_rx, &caster_rx);
+    let near_chats = drain_both(&near_inst_rx, &near_rx);
+    let far_chats = drain_both(&far_inst_rx, &far_rx);
     assert_eq!(caster_chats.len(), 1);
     assert_eq!(near_chats.len(), 1);
     assert!(far_chats.is_empty());
@@ -534,11 +543,11 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
     )
     .await
     .expect("SPELL_WHISPER executes");
-    assert!(drain_opcodes(&caster_rx, ServerOpcodes::Chat).is_empty());
-    let whisper_frames = drain_opcodes(&near_rx, ServerOpcodes::Chat);
+    assert!(drain_both(&caster_inst_rx, &caster_rx).is_empty());
+    let whisper_frames = drain_both(&near_inst_rx, &near_rx);
     assert_eq!(whisper_frames.len(), 1);
     assert!(String::from_utf8_lossy(&whisper_frames[0]).contains("Linea Femenina"));
-    assert!(drain_opcodes(&far_rx, ServerOpcodes::Chat).is_empty());
+    assert!(drain_both(&far_inst_rx, &far_rx).is_empty());
 
     // 3. Unknown broadcast_text_id is a clean no-op.
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -554,7 +563,7 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
     )
     .await
     .expect("unknown BCT executes");
-    let caster_w = drain_opcodes(&caster_rx, ServerOpcodes::Chat);
+    let caster_w = drain_both(&caster_inst_rx, &caster_rx);
     assert!(
         caster_w.is_empty(),
         "expected 0 caster chats on whisper, got {}: {:?}",
@@ -564,7 +573,7 @@ async fn send_chat_broadcast_text_delivers_localized_spatial_and_whisper_frames(
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .collect::<Vec<_>>()
     );
-    assert!(drain_opcodes(&near_rx, ServerOpcodes::Chat).is_empty());
+    assert!(drain_both(&near_inst_rx, &near_rx).is_empty());
 }
 
 #[tokio::test]
@@ -693,7 +702,7 @@ async fn no_actions_and_disarm_gates_enforce_cast_and_melee_parity() {
     ]);
 
     let player_guid = ObjectGuid::create_player(1, 52_001);
-    let (mut session, rx) = setup_session(
+    let (mut session, rx, _rrx) = setup_session(
         Arc::clone(&canonical),
         player_guid,
         "Warrior",
@@ -1155,7 +1164,7 @@ async fn regen_auras_refresh_live_mana_regen_and_drive_combat_hp_and_prevent_pow
     ]);
 
     let player_guid = ObjectGuid::create_player(1, 53_001);
-    let (mut session, _rx) = setup_session(
+    let (mut session, _rx, _rrx) = setup_session(
         Arc::clone(&canonical),
         player_guid,
         "Priest",

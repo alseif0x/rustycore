@@ -259,7 +259,7 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         &[],
         Position::new(10.0, 20.0, 5.0, 0.0),
     );
-    let (mut player, player_inst_rx, _player_realm_rx, _player_guid) = spawn_test_session(
+    let (mut player, player_inst_rx, player_realm_rx, _player_guid) = spawn_test_session(
         &canonical,
         &registry,
         2122,
@@ -270,7 +270,7 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         Position::new(50.0, 60.0, 5.0, 0.0),
     );
     // Security=0 player with explicit RBAC grant for `.gps`, and security=3 admin with explicit deny for `.tele`.
-    let (mut granted_player, granted_inst_rx, _, _) = spawn_test_session(
+    let (mut granted_player, _granted_inst_rx, granted_realm_rx, _) = spawn_test_session(
         &canonical,
         &registry,
         2123,
@@ -280,7 +280,7 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         &[(RBAC_PERM_COMMAND_GPS, true)],
         Position::new(15.0, 25.0, 5.0, 0.0),
     );
-    let (mut denied_admin, denied_inst_rx, _, _) = spawn_test_session(
+    let (mut denied_admin, _denied_inst_rx, denied_realm_rx, _) = spawn_test_session(
         &canonical,
         &registry,
         2124,
@@ -292,9 +292,9 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     );
 
     // 1. Non-GM stealth passthrough: `.tele Goldshire` is NOT executed and passes through as Say chat.
-    drain_packets(&player_inst_rx);
+    drain_packets(&player_realm_rx);
     send_say(&mut player, &catalogs, ".tele Goldshire").await;
-    let player_pkts = drain_packets(&player_inst_rx);
+    let player_pkts = drain_packets(&player_realm_rx);
     assert!(
         player_pkts
             .iter()
@@ -308,9 +308,9 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     assert!((player_pos.x - 50.0).abs() < 0.01);
 
     // 2. Explicit RBAC grant lets security=0 player run `.gps`, while explicit RBAC deny blocks security=3 `.tele`.
-    drain_packets(&granted_inst_rx);
+    drain_packets(&granted_realm_rx);
     send_say(&mut granted_player, &catalogs, ".gps").await;
-    let granted_pkts = drain_packets(&granted_inst_rx);
+    let granted_pkts = drain_packets(&granted_realm_rx);
     assert!(
         granted_pkts.iter().any(|(op, raw)| {
             *op == Some(ServerOpcodes::Chat)
@@ -319,9 +319,9 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         "explicit RBAC grant should execute .gps for security=0 player"
     );
 
-    drain_packets(&denied_inst_rx);
+    drain_packets(&denied_realm_rx);
     send_say(&mut denied_admin, &catalogs, ".tele Goldshire").await;
-    let denied_pkts = drain_packets(&denied_inst_rx);
+    let denied_pkts = drain_packets(&denied_realm_rx);
     assert!(
         denied_pkts.iter().any(|(op, raw)| {
             *op == Some(ServerOpcodes::Chat)
@@ -362,8 +362,9 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     assert!(gm_flag && gm_fly && !gm_vis);
 
     // 4. `.tele Goldshire` and `.go xyz 300 400 20` (same-map near teleports).
+    drain_packets(&admin_realm_rx);
     send_say(&mut admin, &catalogs, ".tele Goldshire").await;
-    let tele_pkts = drain_packets(&admin_inst_rx);
+    let tele_pkts = drain_packets(&admin_realm_rx);
     assert!(
         tele_pkts.iter().any(|(op, raw)| {
             *op == Some(ServerOpcodes::Chat)
@@ -373,7 +374,7 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     );
 
     send_say(&mut admin, &catalogs, ".go xyz 300 400 20").await;
-    let go_pkts = drain_packets(&admin_inst_rx);
+    let go_pkts = drain_packets(&admin_realm_rx);
     assert!(
         go_pkts.iter().any(|(op, raw)| {
             *op == Some(ServerOpcodes::Chat)
@@ -523,16 +524,16 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         2_500,
         "cheat god must prevent .damage from reducing health"
     );
-    drain_packets(&admin_inst_rx);
+    drain_packets(&admin_realm_rx);
     send_say(&mut admin, &catalogs, ".cheat status").await;
-    let cheat_pkts = drain_packets(&admin_inst_rx);
+    let cheat_pkts = drain_packets(&admin_realm_rx);
     assert!(cheat_pkts.iter().any(|(op, raw)| {
         *op == Some(ServerOpcodes::Chat) && String::from_utf8_lossy(raw).contains("god=ON")
     }));
 
-    drain_packets(&admin_inst_rx);
+    drain_packets(&admin_realm_rx);
     send_say(&mut admin, &catalogs, ".die").await;
-    let die_msgs: Vec<String> = drain_packets(&admin_inst_rx)
+    let die_msgs: Vec<String> = drain_packets(&admin_realm_rx)
         .into_iter()
         .filter(|(op, _)| *op == Some(ServerOpcodes::Chat))
         .map(|(_, raw)| String::from_utf8_lossy(&raw).into_owned())
@@ -578,17 +579,19 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
     let _ = admin.core().with_owned_player_mut_like_cpp(|p| {
         p.unit_mut().set_target(npc_guid);
     });
-    drain_packets(&admin_inst_rx);
+    drain_packets(&admin_realm_rx);
     send_say(&mut admin, &catalogs, ".npc info").await;
-    let npc_pkts = drain_packets(&admin_inst_rx);
+    let npc_pkts = drain_packets(&admin_realm_rx);
     assert!(npc_pkts.iter().any(|(op, raw)| {
         *op == Some(ServerOpcodes::Chat) && String::from_utf8_lossy(raw).contains("Entry=299")
     }));
 
     // 9. `.summon RegularJoe` delivers SMSG_SUMMON_REQUEST and records pending_summon on RegularJoe.
     drain_packets(&player_inst_rx);
+    drain_packets(&player_realm_rx);
     send_say(&mut admin, &catalogs, ".summon RegularJoe").await;
-    let summon_pkts = drain_packets(&player_inst_rx);
+    let mut summon_pkts = drain_packets(&player_inst_rx);
+    summon_pkts.extend(drain_packets(&player_realm_rx));
     assert!(
         summon_pkts
             .iter()

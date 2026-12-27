@@ -247,7 +247,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
     let guid = ObjectGuid::create_player(1, 63_001);
 
     // Seed level-80 player with initial customization (10 -> 100) and 2500 copper.
-    let (mut session, srx, _rrx) = attach_live_player(
+    let (mut session, srx, rrx) = attach_live_player(
         guid,
         80,
         1,
@@ -322,7 +322,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
     let chair_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 191_028, 1);
 
     // 1. Not sitting on barber chair -> BARBER_SHOP_RESULT_NOT_ON_CHAIR_LIKE_CPP (2).
-    let _ = drain_opcodes(&srx);
+    let _ = drain_opcodes(&rrx);
     dispatch(
         &mut session,
         &catalogs,
@@ -330,7 +330,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
         build_alter_appearance_pkt(1, 1, 1, &[(10, 101)]),
     )
     .await;
-    let pkts = drain_opcodes(&srx);
+    let pkts = drain_opcodes(&rrx);
     let res = pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::BarberShopResult as u16)
@@ -355,6 +355,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
         )
     );
     let _ = drain_opcodes(&srx);
+    let _ = drain_opcodes(&rrx);
 
     // 2. Both option 10 (2000) and option 20 (1500) changed -> cost = 3500 > 2500 -> NO_MONEY!
     dispatch(
@@ -364,7 +365,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
         build_alter_appearance_pkt(1, 1, 1, &[(10, 101), (20, 200)]),
     )
     .await;
-    let pkts = drain_opcodes(&srx);
+    let pkts = drain_opcodes(&rrx);
     let res = pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::BarberShopResult as u16)
@@ -388,7 +389,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
         build_alter_appearance_pkt(1, 1, 1, &[(10, 100), (20, 200)]),
     )
     .await;
-    let pkts = drain_opcodes(&srx);
+    let pkts = drain_opcodes(&rrx);
     let res = pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::BarberShopResult as u16)
@@ -441,7 +442,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
     );
 
     // 4. ConfirmBarbersChoice: changing option 10 costs 2000 > remaining 1000 -> emits NO_MONEY!
-    let _ = drain_opcodes(&srx);
+    let _ = drain_opcodes(&rrx);
     dispatch(
         &mut session,
         &catalogs,
@@ -449,7 +450,7 @@ async fn barber_shop_cost_copper_mutation_aura_override_and_criteria_match_cpp()
         build_confirm_barbers_choice_pkt(&[(10, 102)]),
     )
     .await;
-    let pkts = drain_opcodes(&srx);
+    let pkts = drain_opcodes(&rrx);
     let res = pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::BarberShopResult as u16)
@@ -638,10 +639,10 @@ async fn gossip_select_option_battlemaster_dispatches_real_battlefield_list() {
         make_select(bm_guid, 700, 1),
     )
     .await;
-    let low_inst = drain_opcodes(&low_srx);
+    let _low_inst = drain_opcodes(&low_srx);
     let low_realm = drain_opcodes(&low_rrx);
     assert!(
-        low_inst
+        low_realm
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::PrintNotification as u16)
     );
