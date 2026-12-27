@@ -272,9 +272,16 @@ fn build_catalogs_with_goober_spell() -> CreatureTextCatalogsLikeCpp {
     catalogs
 }
 
-#[test]
-fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishing_hole_charges_and_despawn_delay()
+/// Serialize tests in this binary that drain the process-global corpse-decay dirty map queue
+/// (`wow_map::take_pending_corpse_decay_dirty_maps_like_cpp`) so parallel test execution
+/// never steals dirty map keys queued by `periodic_remove_old_corpses_*`.
+static CORPSE_DECAY_DIRTY_QUEUE_TEST_LOCK: tokio::sync::Mutex<()> =
+    tokio::sync::Mutex::const_new(());
+
+#[tokio::test]
+async fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishing_hole_charges_and_despawn_delay()
  {
+    let _queue_lock = CORPSE_DECAY_DIRTY_QUEUE_TEST_LOCK.lock().await;
     let manager = shared_map_manager();
     manager
         .lock()
@@ -862,6 +869,7 @@ fn spawn_corpse_on_map(
 #[tokio::test]
 async fn periodic_remove_old_corpses_converts_expired_corpses_to_bones_deletes_db_and_removes_old_bones()
  {
+    let _queue_lock = CORPSE_DECAY_DIRTY_QUEUE_TEST_LOCK.lock().await;
     // 1. Verify 20-minute WUPDATE_CORPSES cadence helper.
     let mut sched = CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(BASE_UNIX);
     assert!(
