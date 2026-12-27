@@ -415,6 +415,20 @@ class FullValidationTests(unittest.TestCase):
         plan = self.build("--plan")
         self.assertNotIn("Coverage required", plan)
 
+    def test_docker_files_and_checker_are_covered(self):
+        self.write("Dockerfile", "FROM scratch\n")
+        self.write(".dockerignore", "*\n")
+        self.write("docker-compose.yml", "services: {}\n")
+        self.commit()
+        plan = self.build("--plan")
+        self.assertIn("Docker and Compose contracts:", plan)
+        self.assertNotIn("Coverage required", plan)
+        self.write("tools/ci/check_docker_config.py", "# docker checker fixture\n")
+        self.commit()
+        plan = self.build("--plan")
+        self.assertIn("Docker config checker regression tests:", plan)
+        self.assertNotIn("Coverage required", plan)
+
 
 if __name__ == "__main__":
     unittest.main()

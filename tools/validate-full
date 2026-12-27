@@ -18,6 +18,8 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 GLOBAL_BUILD = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".protoc-version"}
 REPO_CONFIG_FILES = {".gitignore", ".gitattributes"}
+DOCKER_FILES = {"Dockerfile", ".dockerignore", "docker-compose.yml"}
+DOCKER_CONFIG_TOOLS = {"tools/ci/check_docker_config.py", "tools/ci/test_check_docker_config.py"}
 REPO_CONFIG_PREFIXES = (".agents/", ".claude/", ".codex/", ".github/workflows/", "docs/")
 MODULE_INPUTS = {"modules.lock.toml", "crates/world-server/src/app.rs",
                  "crates/world-server/src/entry.rs", "crates/world-server/src/lib.rs"}
@@ -155,6 +157,8 @@ def quick_plan(files, base):
     if changed_md:
         commands.append(("Changed Markdown links", [sys.executable, str(HERE / "ci/check_doc_links.py"),
                                                   *changed_md]))
+    if files & (DOCKER_FILES | DOCKER_CONFIG_TOOLS):
+        commands.append(("Docker and Compose contracts", [sys.executable, str(HERE / "ci/check_docker_config.py")]))
     commands.append(("Workspace formatting", ["cargo", "fmt", "--all", "--check"]))
     return commands
 
@@ -204,6 +208,13 @@ def build_plan(files, base, head):
     if files & DOCUMENT_LINK_TOOLS:
         commands.append(("Markdown link checker regression tests",
                          [sys.executable, "tools/ci/test_check_doc_links.py"]))
+    if files & (DOCKER_FILES | DOCKER_CONFIG_TOOLS | {"rust-toolchain.toml", ".protoc-version"}):
+        if all(Path(name).is_file() for name in DOCKER_FILES):
+            commands.append(("Docker and Compose contracts",
+                             [sys.executable, str(HERE / "ci/check_docker_config.py")]))
+    if files & DOCKER_CONFIG_TOOLS:
+        commands.append(("Docker config checker regression tests",
+                         [sys.executable, str(HERE / "ci/test_check_docker_config.py")]))
     for manifest in ("tools/wow-test-bot/Cargo.toml", "tools/architecture/handler-contract-check/Cargo.toml"):
         directory = Path(manifest).parent
         if global_build(files) or any(Path(p).is_relative_to(directory) for p in files):
@@ -248,7 +259,7 @@ def build_plan(files, base, head):
             continue
         if path.startswith("tools/full-validation/") or path in FULL_TOOLS:
             continue
-        if path in WORKFLOW_CONTRACT_TOOLS | DOCUMENT_LINK_TOOLS:
+        if path in WORKFLOW_CONTRACT_TOOLS | DOCUMENT_LINK_TOOLS | DOCKER_FILES | DOCKER_CONFIG_TOOLS:
             continue
         if not Path(path).exists() and not Path(path).is_symlink():
             # Deleting retired non-crate files is checked by diff hygiene, link checks,

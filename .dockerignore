@@ -1,0 +1,34 @@
+# Deny everything by default so local credentials (*.conf, .env, *.pem, *.key),
+# Git metadata, logs, and target caches never enter the Docker build context.
+*
+
+# Workspace manifests and pinned toolchain metadata
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!.protoc-version
+!.cargo/
+!.cargo/config.toml
+
+# Workspace crates, migrations, SQL, module lockfile, and compile-time inputs
+!crates/
+!database/
+!sql/
+!modules.lock.toml
+!docs/migration/inventory/cpp-world-config-registry.tsv
+!configs/
+!schemas/
+!modules/
+!LICENSE
+!NOTICE
+
+# Exclude nested build artifacts, caches, logs, and local secret-bearing files
+**/target/
+**/__pycache__/
+**/*.pyc
+**/*.log
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.conf
+!configs/*.conf.example
