@@ -51,14 +51,11 @@ use super::{
     game_event_quest_complete_response_from_summary_like_cpp,
     game_event_spawn_creatures_and_gameobjects_for_event_like_cpp,
     game_event_spawn_for_event_like_cpp, game_event_spawn_pools_for_event_like_cpp,
-    game_event_spawn_pools_like_cpp,
-    game_event_unspawn_creatures_and_gameobjects_for_event_like_cpp,
-    game_event_unspawn_for_event_like_cpp, game_event_unspawn_pools_for_event_like_cpp,
-    game_event_unspawn_pools_like_cpp, game_event_update_npc_flags_like_cpp,
-    game_event_update_npc_vendor_like_cpp, game_event_update_world_states_like_cpp,
-    get_address_for_client_with_local_networks, half_max_core_stuck_time_like_cpp,
-    install_canonical_spawn_group_initializer_like_cpp, is_ffa_pvp_realm_type_like_cpp,
-    is_pvp_realm_type_like_cpp, kick_all_sessions_like_cpp,
+    game_event_spawn_pools_like_cpp, game_event_unspawn_for_event_like_cpp,
+    game_event_update_npc_flags_like_cpp, game_event_update_npc_vendor_like_cpp,
+    game_event_update_world_states_like_cpp, get_address_for_client_with_local_networks,
+    half_max_core_stuck_time_like_cpp, install_canonical_spawn_group_initializer_like_cpp,
+    is_ffa_pvp_realm_type_like_cpp, is_pvp_realm_type_like_cpp, kick_all_sessions_like_cpp,
     load_loaded_grid_area_triggers_like_cpp, load_world_config_from, loot_drop_rates_like_cpp,
     loot_quest_required_from_signed_db_like_cpp,
     materialize_game_event_quest_complete_db_bridge_like_cpp,
@@ -109,6 +106,10 @@ use wow_persistence::{
     RespawnPersistenceMutationKeyLikeCpp, RespawnPersistenceMutationLikeCpp,
     RespawnPersistenceMutationOutcomeLikeCpp, RespawnPersistencePortLikeCpp,
     RespawnPersistenceRowLikeCpp,
+};
+use wow_world_spawn::game_event_unspawn::{
+    game_event_unspawn_creatures_and_gameobjects_for_event_like_cpp,
+    game_event_unspawn_pools_for_event_like_cpp, game_event_unspawn_pools_like_cpp,
 };
 
 #[derive(Default)]

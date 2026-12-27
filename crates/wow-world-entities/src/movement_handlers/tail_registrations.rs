@@ -159,7 +159,7 @@ where
     })
 }
 
-/// Register the mechanical `CMSG_MOVE_*` tail (53 macro entries and the direct
+/// Register the mechanical `CMSG_MOVE_*` tail (55 macro entries and the direct
 /// `CMSG_MOVE_SPLINE_DONE` entry).
 pub fn register_movement_tail_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,

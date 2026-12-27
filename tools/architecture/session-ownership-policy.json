@@ -21580,6 +21580,21 @@
           "self_type": "SessionCore",
           "trait_path": null,
           "kind": "method",
+          "name": "send_packet_instance_like_cpp",
+          "visibility": "pub",
+          "signature": "fn send_packet_instance_like_cpp < P : wow_packet :: ServerPacket > (& self , pkt : & P) -> bool",
+          "cfg": [],
+          "availability": {
+            "production": true,
+            "test": true
+          }
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::publication::operations",
+          "self_type": "SessionCore",
+          "trait_path": null,
+          "kind": "method",
           "name": "send_player_values_update_like_cpp",
           "visibility": "pub",
           "signature": "fn send_player_values_update_like_cpp (& self , update : & wow_entities :: PlayerValuesUpdate)",
@@ -22233,7 +22248,7 @@
       ],
       "call_sites": [
         {
-          "module": "crate::app",
+          "module": "crate::app::startup_runtime_helpers",
           "callee": "create_session",
           "argument_count": 18,
           "cfg": [],
@@ -26596,7 +26611,7 @@
           "visibility": "",
           "cfg": [],
           "fingerprint": "& player_registry",
-          "count": 4
+          "count": 3
         },
         {
           "package": "world-server",
@@ -26683,10 +26698,10 @@
           "enclosing": "fn run_inner",
           "registry": "PlayerRegistry",
           "operation": "argument_escape",
-          "symbol": "spawn_mail_and_auction_expiry_loop_like_cpp",
+          "symbol": "spawn_mail_and_maintenance_loop_like_cpp",
           "visibility": "",
           "cfg": [],
-          "fingerprint": "Arc :: clone (& player_registry)",
+          "fingerprint": "& player_registry",
           "count": 1
         },
         {
@@ -26895,6 +26910,45 @@
           "visibility": "",
           "cfg": [],
           "fingerprint": "PendingInvites :: new ()",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::app::startup_runtime_helpers",
+          "source": "crates/world-server/src/app/startup_runtime_helpers.rs",
+          "enclosing": "fn spawn_mail_and_maintenance_loop_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "type_reference",
+          "symbol": "player_registry",
+          "visibility": "pub (super)",
+          "cfg": [],
+          "fingerprint": "& Arc < PlayerRegistry >",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::app::startup_runtime_helpers",
+          "source": "crates/world-server/src/app/startup_runtime_helpers.rs",
+          "enclosing": "fn spawn_mail_and_maintenance_loop_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "clone",
+          "symbol": "clone",
+          "visibility": "pub (super)",
+          "cfg": [],
+          "fingerprint": "player_registry",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::app::startup_runtime_helpers",
+          "source": "crates/world-server/src/app/startup_runtime_helpers.rs",
+          "enclosing": "fn spawn_mail_and_maintenance_loop_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "argument_escape",
+          "symbol": "spawn_mail_and_auction_expiry_loop_like_cpp",
+          "visibility": "pub (super)",
+          "cfg": [],
+          "fingerprint": "Arc :: clone (player_registry)",
           "count": 1
         },
         {

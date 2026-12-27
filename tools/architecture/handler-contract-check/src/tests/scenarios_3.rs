@@ -617,8 +617,8 @@ fn movement_tail_macros_are_owned_by_the_tail_and_counted_once() {
     .expect("the real movement tail source is inside the closed registration grammar");
     assert_eq!(report.direct_submissions, 0);
     assert_eq!(
-        report.registration_macro_invocations, 53,
-        "the tail invokes 28 + 16 + 9 statement macros"
+        report.registration_macro_invocations, 55,
+        "the tail invokes 30 + 16 + 9 statement macros"
     );
     assert_eq!(
         report.registration_macro_names,
@@ -642,7 +642,7 @@ fn movement_tail_contract_accounts_for_one_direct_entry_and_the_trainer_tail_for
     .expect("the real movement tail registrar matches its finite contract");
     assert_eq!(
         tail.entries, 1,
-        "only MoveSplineDone is a direct entry; the other 53 are macro-origin"
+        "only MoveSplineDone is a direct entry; the other 55 are macro-origin"
     );
 
     let trainer = crate::registrations::analyze_contract_source(
