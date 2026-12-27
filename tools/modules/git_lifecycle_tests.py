@@ -23,7 +23,15 @@ class Workspace:
         (root / "crates").mkdir()
         for name in ("compose.py", "rustycore-module", "module_sql.py"):
             shutil.copy2(REPO_ROOT / "tools/modules" / name, root / "tools/modules" / name)
-        for template_dir in ("skeleton", "skeleton_native_v2", "skeleton_rust_wasm", "skeleton_c_wasm"):
+        for template_dir in (
+            "skeleton",
+            "skeleton_native_v2",
+            "skeleton_rust_wasm",
+            "skeleton_c_wasm",
+            "skeleton_cpp_wasm",
+            "skeleton_wat_component",
+            "skeleton_native_cdylib",
+        ):
             shutil.copytree(REPO_ROOT / "tools/modules" / template_dir, root / "tools/modules" / template_dir)
         shutil.copytree(REPO_ROOT / "crates/wow-module-api", root / "crates/wow-module-api")
         shutil.copytree(REPO_ROOT / "crates/wow-core", root / "crates/wow-core")

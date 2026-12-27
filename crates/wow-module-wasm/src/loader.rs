@@ -21,14 +21,36 @@ use wow_module_api::{
     ModuleVersion, StateFormatVersion, StatePortabilityError,
 };
 
-use crate::{WasmExecutionLimits, WasmLoadedModule, WasmModuleError};
+use crate::component::is_wasm_component_bytes;
+use crate::{
+    DynamicArtifactKind, DynamicNativeError, DynamicNativeLoadedModule, HotReloadController,
+    WasmComponentLoadedModule, WasmExecutionLimits, WasmLoadedModule, WasmModuleError,
+};
 
-/// Parsed `--wasm-module <id>=<path>` operator specification.
+/// Parsed `--wasm-module <id>=<path>` or `--native-module <id>=<path>` specification.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WasmCliSpec {
     pub id: ModuleId,
     pub version: ModuleVersion,
     pub path: PathBuf,
+}
+
+/// Complete parsed operator CLI arguments for dynamic Wasm & Native modules (`#99`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ParsedRuntimeCliArgs {
+    pub passthrough_args: Vec<String>,
+    pub wasm_specs: Vec<WasmCliSpec>,
+    pub native_specs: Vec<WasmCliSpec>,
+    pub limits: WasmExecutionLimits,
+    /// Optional restart-free hot-reload poll interval in seconds (`0` = disabled).
+    pub hot_reload_interval_secs: u64,
+}
+
+/// Runtime dynamic-module handles produced before `world_server` starts.
+pub struct LoadedRuntimeModules {
+    pub passthrough_args: Vec<String>,
+    pub controller: Arc<HotReloadController>,
+    pub hot_reload_interval_secs: u64,
 }
 
 /// Errors returned while parsing or loading operator `--wasm-module` arguments.
@@ -60,6 +82,13 @@ pub enum WasmCliLoadError {
         #[source]
         source: WasmModuleError,
     },
+    #[error("failed to load dynamic native module {id} from {path:?}: {source}")]
+    LoadDynamicNative {
+        id: String,
+        path: PathBuf,
+        #[source]
+        source: DynamicNativeError,
+    },
     #[error("failed to register Wasm module {id}: {source}")]
     RegisterModule {
         id: String,
@@ -74,18 +103,21 @@ pub enum WasmCliLoadError {
     },
 }
 
-/// Parse operator Wasm CLI flags out of `args`, preserving all other arguments in order.
+/// Parse operator Wasm + Dynamic Native + Hot-Reload CLI flags out of `args`,
+/// preserving all other arguments in order (`#99`).
 ///
 /// Supported flags:
-/// - `--wasm-module <id>=<path>` / `--wasm-module=<id>=<path>` (repeatable)
+/// - `--wasm-module <id>=<path>` / `--wasm-module=<id>=<path>` (repeatable; auto-detects Core Wasm ABI v1 or WIT Component Model)
+/// - `--native-module <id>=<path>` / `--native-module=<id>=<path>` (repeatable; Dynamic Native C-ABI v1 `.so`)
 /// - `--wasm-fuel <u64>` / `--wasm-fuel=<u64>`
 /// - `--wasm-memory-bytes <usize>` / `--wasm-memory-bytes=<usize>`
-pub fn parse_wasm_cli_args(
-    args: Vec<String>,
-) -> Result<(Vec<String>, Vec<WasmCliSpec>, WasmExecutionLimits), WasmCliLoadError> {
+/// - `--module-hot-reload-secs <u64>` / `--module-hot-reload-secs=<u64>` (`0` disables polling)
+pub fn parse_runtime_cli_args(args: Vec<String>) -> Result<ParsedRuntimeCliArgs, WasmCliLoadError> {
     let mut passthrough = Vec::with_capacity(args.len());
-    let mut specs = Vec::new();
+    let mut wasm_specs = Vec::new();
+    let mut native_specs = Vec::new();
     let mut limits = WasmExecutionLimits::default();
+    let mut hot_reload_interval_secs = 0u64;
     let mut iter = args.into_iter();
 
     while let Some(arg) = iter.next() {
@@ -93,9 +125,16 @@ pub fn parse_wasm_cli_args(
             let value = iter
                 .next()
                 .ok_or(WasmCliLoadError::MissingFlagValue("--wasm-module"))?;
-            specs.push(parse_spec(&value)?);
+            wasm_specs.push(parse_spec(&value)?);
         } else if let Some(value) = arg.strip_prefix("--wasm-module=") {
-            specs.push(parse_spec(value)?);
+            wasm_specs.push(parse_spec(value)?);
+        } else if arg == "--native-module" {
+            let value = iter
+                .next()
+                .ok_or(WasmCliLoadError::MissingFlagValue("--native-module"))?;
+            native_specs.push(parse_spec(&value)?);
+        } else if let Some(value) = arg.strip_prefix("--native-module=") {
+            native_specs.push(parse_spec(value)?);
         } else if arg == "--wasm-fuel" {
             let value = iter
                 .next()
@@ -110,27 +149,43 @@ pub fn parse_wasm_cli_args(
             limits.max_memory_bytes = parse_nonzero_usize("--wasm-memory-bytes", &value)?;
         } else if let Some(value) = arg.strip_prefix("--wasm-memory-bytes=") {
             limits.max_memory_bytes = parse_nonzero_usize("--wasm-memory-bytes", value)?;
+        } else if arg == "--module-hot-reload-secs" {
+            let value = iter.next().ok_or(WasmCliLoadError::MissingFlagValue(
+                "--module-hot-reload-secs",
+            ))?;
+            hot_reload_interval_secs = parse_u64("--module-hot-reload-secs", &value)?;
+        } else if let Some(value) = arg.strip_prefix("--module-hot-reload-secs=") {
+            hot_reload_interval_secs = parse_u64("--module-hot-reload-secs", value)?;
         } else {
             passthrough.push(arg);
         }
     }
 
-    Ok((passthrough, specs, limits))
+    Ok(ParsedRuntimeCliArgs {
+        passthrough_args: passthrough,
+        wasm_specs,
+        native_specs,
+        limits,
+        hot_reload_interval_secs,
+    })
 }
 
-/// Extract `--wasm-module` flags from `args`, validate and register every Wasm
-/// guest into `registry` before startup, and return remaining server arguments.
-pub fn extract_and_load_cli_modules(
+/// Legacy Core Wasm CLI parser (preserves `#583` callers).
+pub fn parse_wasm_cli_args(
     args: Vec<String>,
-    registry: &mut ModuleRegistry,
-) -> Result<Vec<String>, WasmCliLoadError> {
-    let (passthrough, specs, limits) = parse_wasm_cli_args(args)?;
-    if specs.is_empty() {
-        return Ok(passthrough);
-    }
+) -> Result<(Vec<String>, Vec<WasmCliSpec>, WasmExecutionLimits), WasmCliLoadError> {
+    let parsed = parse_runtime_cli_args(args)?;
+    Ok((parsed.passthrough_args, parsed.wasm_specs, parsed.limits))
+}
 
+fn load_and_register_specs(
+    parsed: &ParsedRuntimeCliArgs,
+    registry: &ModuleRegistry,
+    controller: Option<&HotReloadController>,
+) -> Result<(), WasmCliLoadError> {
     let runtime = Arc::clone(registry.runtime());
-    for spec in specs {
+
+    for spec in &parsed.wasm_specs {
         let id_str = spec.id.as_str().to_owned();
         if registry.executor_of(&spec.id).is_some() {
             return Err(WasmCliLoadError::RegisterModule {
@@ -150,12 +205,33 @@ pub fn extract_and_load_cli_modules(
                     source,
                 }
             })?;
-        let loaded = WasmLoadedModule::load(descriptor, &bytes, Arc::clone(&runtime), limits)
+        let (caps, flavor, desc, hooks) = if is_wasm_component_bytes(&bytes) {
+            let loaded = WasmComponentLoadedModule::load(
+                descriptor,
+                &bytes,
+                Arc::clone(&runtime),
+                parsed.limits,
+            )
             .map_err(|source| WasmCliLoadError::LoadModule {
                 id: id_str.clone(),
                 path: spec.path.clone(),
                 source,
             })?;
+            let caps = loaded.capabilities().bits();
+            let (d, h) = loaded.into_hooks();
+            (caps, "component-wit", d, h)
+        } else {
+            let loaded =
+                WasmLoadedModule::load(descriptor, &bytes, Arc::clone(&runtime), parsed.limits)
+                    .map_err(|source| WasmCliLoadError::LoadModule {
+                        id: id_str.clone(),
+                        path: spec.path.clone(),
+                        source,
+                    })?;
+            let caps = loaded.capabilities().bits();
+            let (d, h) = loaded.into_hooks();
+            (caps, "core-abi-v1", d, h)
+        };
         runtime
             .activate_state_format(
                 &spec.id,
@@ -170,24 +246,134 @@ pub fn extract_and_load_cli_modules(
                 id: id_str.clone(),
                 source,
             })?;
-        let caps = loaded.capabilities().bits();
-        loaded
-            .register_into(registry)
+        registry
+            .upsert_module(desc, hooks)
             .map_err(|source| WasmCliLoadError::RegisterModule {
                 id: id_str.clone(),
                 source,
             })?;
+        if let Some(ctrl) = controller {
+            ctrl.track_loaded(
+                spec.id.clone(),
+                spec.version,
+                spec.path.clone(),
+                DynamicArtifactKind::Wasm,
+                parsed.limits,
+                &bytes,
+            );
+        }
+        info!(
+            module_id = %id_str,
+            path = %spec.path.display(),
+            format = flavor,
+            capabilities = format_args!("0x{caps:02x}"),
+            fuel_per_call = parsed.limits.fuel_per_call,
+            max_memory_bytes = parsed.limits.max_memory_bytes,
+            "Loaded operator Wasm module into production ModuleRegistry"
+        );
+    }
+
+    for spec in &parsed.native_specs {
+        let id_str = spec.id.as_str().to_owned();
+        if registry.executor_of(&spec.id).is_some() {
+            return Err(WasmCliLoadError::RegisterModule {
+                id: id_str.clone(),
+                source: ModuleRegistrationError::DuplicateId { id: id_str },
+            });
+        }
+        let bytes = std::fs::read(&spec.path).map_err(|source| WasmCliLoadError::ReadArtifact {
+            id: id_str.clone(),
+            path: spec.path.clone(),
+            source,
+        })?;
+        let descriptor =
+            ModuleDescriptor::new(&id_str, spec.version, &id_str).map_err(|source| {
+                WasmCliLoadError::RegisterModule {
+                    id: id_str.clone(),
+                    source,
+                }
+            })?;
+        let loaded = DynamicNativeLoadedModule::load_from_path(
+            descriptor,
+            &spec.path,
+            Arc::clone(&runtime),
+            parsed.limits,
+        )
+        .map_err(|source| WasmCliLoadError::LoadDynamicNative {
+            id: id_str.clone(),
+            path: spec.path.clone(),
+            source,
+        })?;
+        let caps = loaded.capabilities().bits();
+        runtime
+            .activate_state_format(
+                &spec.id,
+                ExecutorKind::DynamicNative,
+                StateFormatVersion {
+                    major: 1,
+                    minor: 0,
+                    portable: true,
+                },
+            )
+            .map_err(|source| WasmCliLoadError::StatePortability {
+                id: id_str.clone(),
+                source,
+            })?;
+        let (desc, hooks) = loaded.into_hooks();
+        registry
+            .upsert_module(desc, hooks)
+            .map_err(|source| WasmCliLoadError::RegisterModule {
+                id: id_str.clone(),
+                source,
+            })?;
+        if let Some(ctrl) = controller {
+            ctrl.track_loaded(
+                spec.id.clone(),
+                spec.version,
+                spec.path.clone(),
+                DynamicArtifactKind::DynamicNative,
+                parsed.limits,
+                &bytes,
+            );
+        }
         info!(
             module_id = %id_str,
             path = %spec.path.display(),
             capabilities = format_args!("0x{caps:02x}"),
-            fuel_per_call = limits.fuel_per_call,
-            max_memory_bytes = limits.max_memory_bytes,
-            "Loaded operator Core Wasm module into production ModuleRegistry"
+            "Loaded operator Dynamic Native C-ABI v1 module into production ModuleRegistry"
         );
     }
 
-    Ok(passthrough)
+    Ok(())
+}
+
+/// Extract `--wasm-module` / `--native-module` / `--module-hot-reload-secs` flags,
+/// load every artifact into the shared `Arc<ModuleRegistry>`, and return a
+/// [`HotReloadController`] plus remaining server arguments (`#99`).
+pub fn extract_and_load_runtime_modules(
+    args: Vec<String>,
+    registry: Arc<ModuleRegistry>,
+) -> Result<LoadedRuntimeModules, WasmCliLoadError> {
+    let parsed = parse_runtime_cli_args(args)?;
+    let controller = Arc::new(HotReloadController::new(Arc::clone(&registry)));
+    load_and_register_specs(&parsed, &registry, Some(&controller))?;
+    Ok(LoadedRuntimeModules {
+        passthrough_args: parsed.passthrough_args,
+        controller,
+        hot_reload_interval_secs: parsed.hot_reload_interval_secs,
+    })
+}
+
+/// Extract `--wasm-module` / `--native-module` flags from `args`, validate and
+/// register every guest into `registry` before startup, and return remaining
+/// server arguments.
+pub fn extract_and_load_cli_modules(
+    args: Vec<String>,
+    registry: &mut ModuleRegistry,
+) -> Result<Vec<String>, WasmCliLoadError> {
+    let parsed = parse_runtime_cli_args(args)?;
+    load_and_register_specs(&parsed, registry, None)?;
+    Ok(parsed.passthrough_args)
 }
 
 fn parse_spec(raw: &str) -> Result<WasmCliSpec, WasmCliLoadError> {
@@ -210,6 +396,14 @@ fn parse_spec(raw: &str) -> Result<WasmCliSpec, WasmCliLoadError> {
         },
         path: PathBuf::from(path_part),
     })
+}
+
+fn parse_u64(flag: &'static str, raw: &str) -> Result<u64, WasmCliLoadError> {
+    raw.parse::<u64>()
+        .map_err(|_| WasmCliLoadError::InvalidLimit {
+            flag,
+            value: raw.to_owned(),
+        })
 }
 
 fn parse_nonzero_u64(flag: &'static str, raw: &str) -> Result<u64, WasmCliLoadError> {

@@ -99,6 +99,7 @@ fn encode_executor(executor: ExecutorKind) -> &'static str {
     match executor {
         ExecutorKind::Native => "native",
         ExecutorKind::Wasm => "wasm",
+        ExecutorKind::DynamicNative => "dynamic_native",
     }
 }
 
@@ -106,6 +107,7 @@ fn decode_executor(raw: &str) -> Result<ExecutorKind, ModuleDurableStateError> {
     match raw {
         "native" => Ok(ExecutorKind::Native),
         "wasm" => Ok(ExecutorKind::Wasm),
+        "dynamic_native" => Ok(ExecutorKind::DynamicNative),
         other => Err(ModuleDurableStateError::CorruptRow(format!(
             "unknown executor {other:?}"
         ))),
@@ -576,6 +578,10 @@ mod tests {
         assert_eq!(
             decode_executor(encode_executor(wow_module_api::ExecutorKind::Wasm)).unwrap(),
             wow_module_api::ExecutorKind::Wasm
+        );
+        assert_eq!(
+            decode_executor(encode_executor(wow_module_api::ExecutorKind::DynamicNative)).unwrap(),
+            wow_module_api::ExecutorKind::DynamicNative
         );
     }
 }

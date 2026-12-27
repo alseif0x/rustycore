@@ -22,6 +22,35 @@ async fn main() -> Result<ExitCode> {
     // No modules are installed; this is the no-op compositor.
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(feature = "wasm-modules")]
-    let args = wow_module_wasm::extract_and_load_cli_modules(args, &mut modules)?;
-    world_server::run_with_modules(args, modules).await
+    {
+        let modules = std::sync::Arc::new(modules);
+        let loaded = wow_module_wasm::extract_and_load_runtime_modules(
+            args,
+            std::sync::Arc::clone(&modules),
+        )?;
+        let args = loaded.passthrough_args;
+        let _hot_reload_task = (loaded.hot_reload_interval_secs > 0
+            && loaded.controller.tracked_count() > 0)
+            .then(|| {
+                let controller = std::sync::Arc::clone(&loaded.controller);
+                let interval_secs = loaded.hot_reload_interval_secs;
+                tokio::spawn(async move {
+                    let mut ticker =
+                        tokio::time::interval(std::time::Duration::from_secs(interval_secs));
+                    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                    ticker.tick().await;
+                    loop {
+                        ticker.tick().await;
+                        let ctrl = std::sync::Arc::clone(&controller);
+                        let _ =
+                            tokio::task::spawn_blocking(move || ctrl.reload_all_changed()).await;
+                    }
+                })
+            });
+        world_server::run_with_shared_modules(args, modules).await
+    }
+    #[cfg(not(feature = "wasm-modules"))]
+    {
+        world_server::run_with_modules(args, modules).await
+    }
 }

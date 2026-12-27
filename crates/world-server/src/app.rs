@@ -9,7 +9,10 @@ use wow_database::player::spell_acquisition_adapter::spell_acquisition_port;
 
 #[path = "entry.rs"]
 mod entry;
-pub use entry::{run, run_with_composition, run_with_modules};
+pub use entry::{
+    run, run_with_composition, run_with_modules, run_with_shared_composition,
+    run_with_shared_modules,
+};
 macro_rules! load_db2_arc_like_cpp {
     ($ty:path, $dir:expr, $loc:expr, $ctx:literal, $fmt:literal, $len:ident) => {{
         let store = Arc::new(<$ty>::load($dir, $loc).context($ctx)?);

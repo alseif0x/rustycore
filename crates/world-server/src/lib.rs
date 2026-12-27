@@ -205,7 +205,10 @@ use process::*;
 // ── Main ─────────────────────────────────────────────────────────
 
 mod app;
-pub use app::{run, run_with_composition, run_with_modules};
+pub use app::{
+    run, run_with_composition, run_with_modules, run_with_shared_composition,
+    run_with_shared_modules,
+};
 
 async fn set_realm_online(login_db: &LoginDatabase, realm_id: u16) -> Result<()> {
     login_db
