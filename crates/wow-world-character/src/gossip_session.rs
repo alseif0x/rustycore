@@ -375,6 +375,23 @@ pub async fn handle_gossip_hello<H: CharacterLoginHostLikeCpp>(host: &mut H, hel
     if let Some(access) = gossip_access.as_ref() {
         if let Some(msg) = build_gossip_menu(host, access.entry, access.npc_flags, hello.unit).await
         {
+            // C++ `Player::SendPreparedGossip` (`Player.cpp:13647-13651`):
+            // when the gossip menu has no options and the quest menu is
+            // non-empty, redirect to `SendPreparedQuest(source)` so the client
+            // receives `SMSG_QUEST_GIVER_QUEST_LIST_MESSAGE` / direct quest
+            // details instead of a 0-option `SMSG_GOSSIP_MESSAGE`.
+            if msg.gossip_options.is_empty()
+                && !msg.gossip_text.is_empty()
+                && (access.npc_flags & NPCFlags1::QUEST_GIVER.bits()) != 0
+                && host.use_represented_creature_questgiver_like_cpp(hello.unit, access.entry)
+            {
+                info!(
+                    "SendPreparedGossip redirected 0-option/{}-quest menu to SendPreparedQuest for entry {}",
+                    msg.gossip_text.len(),
+                    access.entry
+                );
+                return;
+            }
             info!(
                 "Sending GossipMessage with {} options and {} quests for entry {}",
                 msg.gossip_options.len(),

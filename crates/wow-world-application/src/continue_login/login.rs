@@ -37,8 +37,9 @@ pub async fn handle_continue_player_login_with_catalogs_like_cpp<H: ContinueLogi
     // Send ResumeComms only when using ConnectTo flow.
     // In direct login (no session_mgr), the client didn't go through ConnectTo
     // and doesn't expect ResumeComms — sending it causes a disconnect.
+    // C++ `CharacterHandler.cpp:1036`: `ResumeComms(CONNECTION_TYPE_INSTANCE)`.
     if host.core().session_mgr().is_some() {
-        host.send_packet(&ResumeComms);
+        host.core().send_packet_instance_like_cpp(&ResumeComms);
     }
 
     let Some(player_lifecycle_port) = host

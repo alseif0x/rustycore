@@ -101,13 +101,44 @@ impl SessionCore {
         self.driver.time_synchronization.next_counter += 1;
     }
 
-    /// Send a server packet back to the client via the instance (default) channel.
-    /// Enqueue one packet, reporting whether it was accepted.
+    /// Send a server packet back to the client on its C++ `Opcodes.cpp` default
+    /// `ConnectionType` (`CONNECTION_TYPE_REALM` vs `CONNECTION_TYPE_INSTANCE`).
     ///
-    /// The channel can be closed, and swallowing that made every caller unable
-    /// to tell a delivered packet from a discarded one. Callers that record a
-    /// publication need the difference; the rest ignore the value as before.
+    /// C++ anchor: `WorldSession::SendPacket` (`WorldSession.cpp:228-249`).
+    /// In single-connection / pre-`ConnectTo` mode, `realm_route_tx()` falls
+    /// back to `send_tx()` so single-channel callers and unit tests keep
+    /// receiving every packet on their sole channel.
     pub fn send_packet<P: wow_packet::ServerPacket>(&self, pkt: &P) -> bool {
+        if self.state == SessionState::Disconnecting {
+            return false;
+        }
+        let data = pkt.to_bytes();
+        let is_realm = P::OPCODE.is_realm_connection_like_cpp();
+        if std::env::var_os("RUSTYCORE_LOGIN_TRACE").is_some() {
+            info!(
+                account = self.account_id,
+                opcode = ?P::OPCODE,
+                realm_connection = is_realm,
+                bytes = data.len(),
+                "RUST_LOGIN_TRACE send_packet"
+            );
+        }
+        let tx = if is_realm {
+            self.transport.connection.realm_route_tx()
+        } else {
+            self.send_tx()
+        };
+        if tx.send(data).is_err() {
+            warn!("Send channel closed for account {}", self.account_id);
+            return false;
+        }
+        true
+    }
+
+    /// Send a server packet explicitly on the instance connection, matching
+    /// C++ per-packet `CONNECTION_TYPE_INSTANCE` overrides such as
+    /// `CharacterHandler.cpp:1036` (`ResumeComms(CONNECTION_TYPE_INSTANCE)`).
+    pub fn send_packet_instance_like_cpp<P: wow_packet::ServerPacket>(&self, pkt: &P) -> bool {
         if self.state == SessionState::Disconnecting {
             return false;
         }
@@ -116,8 +147,9 @@ impl SessionCore {
             info!(
                 account = self.account_id,
                 opcode = ?P::OPCODE,
+                realm_connection = false,
                 bytes = data.len(),
-                "RUST_LOGIN_TRACE send_packet"
+                "RUST_LOGIN_TRACE send_packet_instance"
             );
         }
         if self.send_tx().send(data).is_err() {
@@ -127,8 +159,8 @@ impl SessionCore {
         true
     }
 
-    /// Attempts to enqueue one instance-channel packet without waiting for
-    /// socket-writer capacity.
+    /// Attempts to enqueue one packet on its C++ `Opcodes.cpp` default
+    /// connection without waiting for socket-writer capacity.
     ///
     /// This is deliberately narrow rather than a replacement for the normal
     /// packet API. Object-owned loot uses it while holding its short authority
@@ -138,15 +170,22 @@ impl SessionCore {
             return false;
         }
         let data = pkt.to_bytes();
+        let is_realm = P::OPCODE.is_realm_connection_like_cpp();
         if std::env::var_os("RUSTYCORE_LOGIN_TRACE").is_some() {
             info!(
                 account = self.account_id,
                 opcode = ?P::OPCODE,
+                realm_connection = is_realm,
                 bytes = data.len(),
                 "RUST_LOGIN_TRACE try_send_packet"
             );
         }
-        match self.send_tx().try_send(data) {
+        let tx = if is_realm {
+            self.transport.connection.realm_route_tx()
+        } else {
+            self.send_tx()
+        };
+        match tx.try_send(data) {
             Ok(()) => true,
             Err(flume::TrySendError::Full(_)) => {
                 warn!(

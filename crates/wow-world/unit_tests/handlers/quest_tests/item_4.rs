@@ -197,19 +197,19 @@ async fn quest_giver_accept_raises_the_quest_accepted_hook_once_like_cpp() {
         .collect();
     assert_eq!(
         opcodes,
-        vec![
-            Some(wow_constants::ServerOpcodes::Chat),
-            Some(wow_constants::ServerOpcodes::UpdateObject),
-        ],
-        "Map publishes the slot after the module message; no QUEST_GIVER_QUEST_COMPLETE on accept"
+        vec![Some(wow_constants::ServerOpcodes::UpdateObject)],
+        "Instance channel carries UpdateObject only; no QUEST_GIVER_QUEST_COMPLETE on accept"
     );
     assert_eq!(
         realm_rx
             .try_iter()
             .map(|bytes| wow_packet::WorldPacket::from_bytes(&bytes).server_opcode())
             .collect::<Vec<_>>(),
-        vec![Some(wow_constants::ServerOpcodes::GossipComplete)],
-        "C++ SendCloseGossip closes the gossip on realm"
+        vec![
+            Some(wow_constants::ServerOpcodes::Chat),
+            Some(wow_constants::ServerOpcodes::GossipComplete),
+        ],
+        "C++ Opcodes.cpp routes both SMSG_CHAT (system message) and SMSG_GOSSIP_COMPLETE on CONNECTION_TYPE_REALM in order"
     );
 }
 
