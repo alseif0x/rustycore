@@ -733,52 +733,49 @@ fn refresh_preserves_combined_scan_publication_and_stale_refusal() {
         Position::new(12.0, 0.0, 0.0, 0.0),
     );
 
-    for guid in [
+    session.core.client_visible_guids_like_cpp.extend([
         gameobject_guid,
         creature_guid,
         stale_gameobject_guid,
         stateless_gameobject_guid,
         stale_creature_guid,
-    ] {
-        session.core.client_visible_guids_like_cpp.insert(guid);
-    }
+    ]);
 
-    let mut packet_update = wow_packet::packets::update::UnitDataValuesDeltaUpdate::default();
-    packet_update.changed_object_type_mask = 1 << TYPEID_UNIT;
-    packet_update.unit_data_mask[113 / 32] |= 1 << (113 % 32);
-    packet_update.unit_data_mask[114 / 32] |= 1 << (114 % 32);
-    packet_update.npc_flags = [
+    let mut u = wow_packet::packets::update::UnitDataValuesDeltaUpdate::default();
+    u.changed_object_type_mask = 1 << TYPEID_UNIT;
+    u.unit_data_mask[113 / 32] |= 1 << (113 % 32);
+    u.unit_data_mask[114 / 32] |= 1 << (114 % 32);
+    u.npc_flags = [
         (UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32) | wow_constants::unit::NPCFlags1::GOSSIP.bits(),
         0,
     ];
-    let expected_spell_click_packet =
-        unit_pkt_update_to_obj(&session, creature_guid, 571, packet_update).to_bytes();
-    let expected_gameobject_packet = expected_gameobject_dynamic_flags_update_like_cpp(
-        gameobject_guid,
-        571,
-        wow_entities::GO_DYNFLAG_LO_ACTIVATE
-            | wow_entities::GO_DYNFLAG_LO_SPARKLE
-            | wow_entities::GO_DYNFLAG_LO_HIGHLIGHT,
-    );
-
+    let mut go_guids = [gameobject_guid, stateless_gameobject_guid];
+    go_guids.sort();
+    let active = 0xFFFF_0000
+        | wow_entities::GO_DYNFLAG_LO_ACTIVATE
+        | wow_entities::GO_DYNFLAG_LO_SPARKLE
+        | wow_entities::GO_DYNFLAG_LO_HIGHLIGHT;
+    let mut blocks = Vec::new();
+    for g in go_guids {
+        let f = if g == gameobject_guid {
+            active
+        } else {
+            0xFFFF_0000
+        };
+        blocks.extend(
+            crate::session::represented_gameobject_dynamic_flags_update_like_cpp(g, 571, f)
+                .unwrap()
+                .blocks,
+        );
+    }
+    blocks.extend(unit_pkt_update_to_obj(&session, creature_guid, 571, u).blocks);
+    let expected = wow_packet::packets::update::UpdateObject::create_world_objects(blocks, 571);
     assert_eq!(
         session.update_visible_gameobjects_or_spell_clicks_like_cpp(),
-        3,
-        "both canonical quest gameobjects (explicit and canonical-fallback state) and the spell-click creature refresh, while stale absent-owner entries remain refused"
+        3
     );
-    let mut frames = Vec::new();
-    while let Ok(frame) = send_rx.try_recv() {
-        frames.push(frame);
-    }
-    assert_eq!(frames.len(), 3);
-    assert!(
-        frames[..2].contains(&expected_gameobject_packet),
-        "explicit gameobject update published in the gameobject pass before spell-click"
-    );
-    assert_eq!(
-        frames[2], expected_spell_click_packet,
-        "spell-click update published after the gameobject updates"
-    );
+    assert_eq!(send_rx.try_recv().unwrap(), expected.to_bytes());
+    assert!(send_rx.try_recv().is_err());
 }
 
 /// #1263 F6-8B. Visibility candidate selection reads the canonical

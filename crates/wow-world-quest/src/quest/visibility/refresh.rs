@@ -4,17 +4,20 @@
 //! Complete gameobject and spell-click visibility refresh scans.
 //!
 //! C++ anchor: `Player::UpdateVisibleGameobjectsOrSpellClicks`
-//! (`src/server/game/Entities/Player/Player.cpp:24433` at
-//! `a5f8da2ebf5424bf0450ca4e08843ecbf72577bd`). Moved out of the Session
-//! boundary under #1263 F4. The scans keep their skip gates, the selected
-//! eligibility/condition reads and the GameObject-then-spell-click
-//! publication order; only the access path changed. The World adapter lends
-//! the participants and the two packet projections it cannot reach from this
-//! crate, and holds no scan order of its own.
+//! (`src/server/game/Entities/Player/Player.cpp:24433-24496` at
+//! `a5f8da2ebf5424bf0450ca4e08843ecbf72577bd`) and `UpdateData::BuildPacket`
+//! (`src/server/game/Entities/Object/Updates/UpdateData.cpp:40-63`). Moved out
+//! of the Session boundary under #1263 F4 and repaired to emit one combined
+//! `SMSG_UPDATE_OBJECT` packet per refresh under #1340 after paired live
+//! C++/Rust 3.4.3.54261 capture (`docs/architecture/captures/`). The scans keep
+//! their skip gates, the selected eligibility/condition reads, canonical
+//! template hydration for untouched in-world quest GameObjects, and the
+//! deterministic GameObject-then-spell-click block order inside the single
+//! combined packet.
 
 use wow_core::ObjectGuid;
 use wow_data::spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP;
-use wow_packet::packets::update::{UnitDataValuesDeltaUpdate, UpdateObject};
+use wow_packet::packets::update::{UnitDataValuesDeltaUpdate, UpdateBlock, UpdateObject};
 use wow_world_core::session::{SessionCatalogs, VisibilityRefreshAccessLikeCpp};
 use wow_world_entities::{RepresentedGameObjectUseState, WorldEntitiesState};
 
@@ -58,27 +61,26 @@ pub trait VisibilityRefreshHostLikeCpp {
     ) -> UpdateObject;
 }
 
-/// C++ `Player::UpdateVisibleGameobjectsOrSpellClicks` GameObject half.
-///
-/// Preserved skips: a visible identity that is not a gameobject, a missing
-/// canonical gameobject (absent owner), a missing represented use-state, a
-/// gameobject that neither advances an active objective nor is for quests, and
-/// a `DynamicFlags` update the projection refuses to build. None of them
-/// publishes.
-pub fn update_visible_gameobjects_like_cpp<H>(
-    host: &H,
-    cx: &VisibilityRefreshCxLikeCpp<'_>,
-) -> usize
-where
-    H: VisibilityRefreshHostLikeCpp,
-{
-    let mut sent = 0;
-    let visible_guids = cx
+fn sorted_visible_guids_like_cpp(cx: &VisibilityRefreshCxLikeCpp<'_>) -> Vec<ObjectGuid> {
+    let mut guids = cx
         .access
         .client_visible_guids_snapshot_like_cpp()
         .into_iter()
         .collect::<Vec<_>>();
-    for guid in visible_guids {
+    guids.sort();
+    guids
+}
+
+fn collect_visible_gameobject_refresh_blocks_like_cpp<H>(
+    host: &H,
+    cx: &VisibilityRefreshCxLikeCpp<'_>,
+    visible_guids: &[ObjectGuid],
+    blocks: &mut Vec<UpdateBlock>,
+) where
+    H: VisibilityRefreshHostLikeCpp,
+{
+    let map_id = cx.access.player_map_id_like_cpp();
+    for &guid in visible_guids {
         if !guid.is_game_object() {
             continue;
         }
@@ -94,12 +96,26 @@ where
         } else if let Some((go_type, dynamic_flags, gameobject_flags)) =
             cx.access.canonical_gameobject_refresh_state_like_cpp(guid)
         {
-            RepresentedGameObjectUseState {
+            let mut hydrated = RepresentedGameObjectUseState {
                 go_type: Some(go_type),
                 dynamic_flags,
                 gameobject_flags,
                 ..Default::default()
+            };
+            if let Some(template) = cx
+                .catalogs
+                .gameobject_template_lifecycle_store()
+                .and_then(|store| store.get(access.entry))
+            {
+                let template_data =
+                    wow_entities::GameObjectTemplateData::new(template.go_type, template.data);
+                hydrated.chest_loot_source = template_data.chest_loot_source_like_cpp();
+                hydrated.goober_use_source = template_data.goober_use_source_like_cpp();
+                hydrated.gathering_node_loot_id = template_data
+                    .gathering_node_use_source_like_cpp()
+                    .map(|source| source.loot_id);
             }
+            hydrated
         } else {
             continue;
         };
@@ -124,48 +140,32 @@ where
 
         let dynamic_flags =
             host.visibility_refresh_gameobject_dynamic_flags_like_cpp(access.entry, &state);
-        let Some(update) = represented_gameobject_dynamic_flags_update_like_cpp(
-            guid,
-            cx.access.player_map_id_like_cpp(),
-            dynamic_flags,
-        ) else {
+        let Some(update) =
+            represented_gameobject_dynamic_flags_update_like_cpp(guid, map_id, dynamic_flags)
+        else {
             continue;
         };
-        cx.access.send_packet(&update);
-        sent += 1;
+        blocks.extend(update.blocks);
     }
-
-    sent
 }
 
-/// C++ `Player::UpdateVisibleGameobjectsOrSpellClicks` creature/spell-click half.
-///
-/// Preserved skips: an absent spell-click store or condition store aborts the
-/// whole scan without publishing, a visible identity that is not a creature or
-/// vehicle, a missing represented creature snapshot (absent owner), a creature
-/// without `UNIT_NPC_FLAG_SPELLCLICK`, and click bounds whose any row has no
-/// conditions for the spell-click event.
-pub fn update_visible_spell_clicks_like_cpp<H>(
+fn collect_visible_spell_click_refresh_blocks_like_cpp<H>(
     host: &H,
     cx: &VisibilityRefreshCxLikeCpp<'_>,
-) -> usize
-where
+    visible_guids: &[ObjectGuid],
+    blocks: &mut Vec<UpdateBlock>,
+) where
     H: VisibilityRefreshHostLikeCpp,
 {
     let Some(spell_click_store) = cx.catalogs.spell_catalogs.npc_spell_click_store.as_ref() else {
-        return 0;
+        return;
     };
     let Some(condition_store) = cx.catalogs.condition_store.as_ref() else {
-        return 0;
+        return;
     };
 
-    let mut sent = 0;
-    let visible_guids = cx
-        .access
-        .client_visible_guids_snapshot_like_cpp()
-        .into_iter()
-        .collect::<Vec<_>>();
-    for guid in visible_guids {
+    let map_id = cx.access.player_map_id_like_cpp();
+    for &guid in visible_guids {
         if !guid.is_creature_or_vehicle() {
             continue;
         }
@@ -197,21 +197,81 @@ where
         packet_update.unit_data_mask[113 / 32] |= 1 << (113 % 32);
         packet_update.unit_data_mask[114 / 32] |= 1 << (114 % 32);
         packet_update.npc_flags = [creature.npc_flags, 0];
-        let update = host.visibility_refresh_unit_npc_flags_update_like_cpp(
-            guid,
-            cx.access.player_map_id_like_cpp(),
-            packet_update,
-        );
-        cx.access.send_packet(&update);
-        sent += 1;
+        let update =
+            host.visibility_refresh_unit_npc_flags_update_like_cpp(guid, map_id, packet_update);
+        blocks.extend(update.blocks);
     }
-
-    sent
 }
 
-/// The combined refresh, preserving the established publication order: every
-/// GameObject update of the first scan precedes every spell-click update of the
-/// second.
+/// Publish all collected `UPDATETYPE_VALUES` blocks in one combined
+/// `SMSG_UPDATE_OBJECT` packet (`Player.cpp:24438,24494-24495`;
+/// `UpdateData.cpp:40-63`). Suppresses emission when zero objects qualified.
+fn publish_combined_refresh_blocks_like_cpp(
+    cx: &VisibilityRefreshCxLikeCpp<'_>,
+    blocks: Vec<UpdateBlock>,
+) -> usize {
+    let count = blocks.len();
+    if count == 0 {
+        return 0;
+    }
+    let update = UpdateObject {
+        map_id: cx.access.player_map_id_like_cpp(),
+        num_updates: count as u32,
+        destroy_guids: Vec::new(),
+        out_of_range_guids: Vec::new(),
+        blocks,
+    };
+    cx.access.send_packet(&update);
+    count
+}
+
+/// C++ `Player::UpdateVisibleGameobjectsOrSpellClicks` GameObject half.
+///
+/// Preserved skips: a visible identity that is not a gameobject, a missing
+/// canonical gameobject (absent owner), a missing represented use-state, a
+/// gameobject that neither advances an active objective nor is for quests, and
+/// a `DynamicFlags` update the projection refuses to build. None of them
+/// publishes; qualifying blocks are combined into one `SMSG_UPDATE_OBJECT`.
+pub fn update_visible_gameobjects_like_cpp<H>(
+    host: &H,
+    cx: &VisibilityRefreshCxLikeCpp<'_>,
+) -> usize
+where
+    H: VisibilityRefreshHostLikeCpp,
+{
+    let visible_guids = sorted_visible_guids_like_cpp(cx);
+    let mut blocks = Vec::new();
+    collect_visible_gameobject_refresh_blocks_like_cpp(host, cx, &visible_guids, &mut blocks);
+    publish_combined_refresh_blocks_like_cpp(cx, blocks)
+}
+
+/// C++ `Player::UpdateVisibleGameobjectsOrSpellClicks` creature/spell-click half.
+///
+/// Preserved skips: an absent spell-click store or condition store aborts the
+/// whole scan without publishing, a visible identity that is not a creature or
+/// vehicle, a missing represented creature snapshot (absent owner), a creature
+/// without `UNIT_NPC_FLAG_SPELLCLICK`, and click bounds whose any row has no
+/// conditions for the spell-click event. Qualifying blocks are combined into
+/// one `SMSG_UPDATE_OBJECT`.
+pub fn update_visible_spell_clicks_like_cpp<H>(
+    host: &H,
+    cx: &VisibilityRefreshCxLikeCpp<'_>,
+) -> usize
+where
+    H: VisibilityRefreshHostLikeCpp,
+{
+    let visible_guids = sorted_visible_guids_like_cpp(cx);
+    let mut blocks = Vec::new();
+    collect_visible_spell_click_refresh_blocks_like_cpp(host, cx, &visible_guids, &mut blocks);
+    publish_combined_refresh_blocks_like_cpp(cx, blocks)
+}
+
+/// Complete C++ `Player::UpdateVisibleGameobjectsOrSpellClicks` combined
+/// publication (`Player.cpp:24433-24496`): collects all qualifying GameObject
+/// `ObjectData::DynamicFlags` and creature/vehicle `UnitData::NpcFlags[0]`
+/// `UPDATETYPE_VALUES` blocks into one `UpdateObject` packet (deterministic
+/// GameObject-before-spell-click block order) and sends nothing when zero
+/// objects qualify.
 pub fn update_visible_gameobjects_or_spell_clicks_like_cpp<H>(
     host: &H,
     cx: &VisibilityRefreshCxLikeCpp<'_>,
@@ -219,7 +279,14 @@ pub fn update_visible_gameobjects_or_spell_clicks_like_cpp<H>(
 where
     H: VisibilityRefreshHostLikeCpp,
 {
-    update_visible_gameobjects_like_cpp(host, cx) + update_visible_spell_clicks_like_cpp(host, cx)
+    let visible_guids = sorted_visible_guids_like_cpp(cx);
+    if visible_guids.is_empty() {
+        return 0;
+    }
+    let mut blocks = Vec::new();
+    collect_visible_gameobject_refresh_blocks_like_cpp(host, cx, &visible_guids, &mut blocks);
+    collect_visible_spell_click_refresh_blocks_like_cpp(host, cx, &visible_guids, &mut blocks);
+    publish_combined_refresh_blocks_like_cpp(cx, blocks)
 }
 
 /// The GameObject `DynamicFlags` values update the refresh publishes.

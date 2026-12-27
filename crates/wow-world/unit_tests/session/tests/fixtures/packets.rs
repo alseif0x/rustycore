@@ -43,7 +43,7 @@ pub(in crate::session::tests) fn expected_gameobject_dynamic_flags_update_like_c
     crate::session::represented_gameobject_dynamic_flags_update_like_cpp(
         guid,
         map_id,
-        dynamic_flags,
+        0xFFFF_0000 | dynamic_flags,
     )
     .expect("dynamic flags update")
     .to_bytes()

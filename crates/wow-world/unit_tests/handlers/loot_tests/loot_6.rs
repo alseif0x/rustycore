@@ -244,7 +244,7 @@ async fn loot_release_gathering_node_sets_local_active_state_like_cpp() {
                 changed_object_type_mask: 1 << wow_entities::TYPEID_OBJECT,
                 object_data_mask: 0x05,
                 entry_id: 0,
-                dynamic_flags: wow_entities::GO_DYNFLAG_LO_DEPLETED,
+                dynamic_flags: 0xFFFF_0000 | wow_entities::GO_DYNFLAG_LO_DEPLETED,
                 scale: 0.0,
             }),
             game_object_data_mask: 0,

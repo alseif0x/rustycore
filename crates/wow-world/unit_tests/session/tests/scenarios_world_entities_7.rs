@@ -62,7 +62,7 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
     assert_eq!(visible[0].state, wow_entities::GoState::Active as i8);
     assert_eq!(
         visible[0].dynamic_flags,
-        wow_entities::GO_DYNFLAG_LO_DEPLETED,
+        0xFFFF_0000 | wow_entities::GO_DYNFLAG_LO_DEPLETED,
         "C++ GameObjectData::DynamicFlags create uses viewer-dependent GetGoStateFor"
     );
 
@@ -82,7 +82,7 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
         wow_entities::GoState::Ready as i8,
         "expired Rust per-player state must not override C++ GetGoState fallback"
     );
-    assert_eq!(visible_after_expiry[0].dynamic_flags, 0);
+    assert_eq!(visible_after_expiry[0].dynamic_flags, 0xFFFF_0000);
 }
 #[test]
 fn visible_gameobjects_falls_back_to_typed_canonical_data_like_cpp() {
@@ -253,7 +253,7 @@ fn visible_gameobjects_canonical_create_uses_viewer_dynamic_flags_like_cpp() {
     assert_eq!(visible[0].guid, gameobject_guid);
     assert_eq!(
         visible[0].dynamic_flags,
-        wow_entities::GO_DYNFLAG_LO_ACTIVATE,
+        0xFFFF_0000 | wow_entities::GO_DYNFLAG_LO_ACTIVATE,
         "C++ ViewerDependentValue<DynamicFlagsTag> sets ACTIVATE for GM chest create"
     );
 }
