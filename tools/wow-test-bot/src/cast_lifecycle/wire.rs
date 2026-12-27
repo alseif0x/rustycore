@@ -4,8 +4,8 @@ use super::*;
 
 mod decode;
 pub(super) use self::decode::{
-    Cursor, decode_event, parse_loot_coin_removed, parse_loot_money_notify, parse_loot_release,
-    write_msb_bits,
+    decode_event, parse_loot_coin_removed, parse_loot_money_notify, parse_loot_release,
+    write_msb_bits, Cursor,
 };
 
 pub(super) fn build_action_packet(action: &Action) -> (u16, Vec<u8>) {

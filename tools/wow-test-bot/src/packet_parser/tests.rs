@@ -12,7 +12,7 @@ fn chat_payload(msg_type: u8, sender: &str, text: &str) -> Vec<u8> {
     data.extend_from_slice(&[0x00, 0x00]); // account
     data.extend_from_slice(&[0x00, 0x00]); // target
     data.extend_from_slice(&[0u8; 20]); // addresses, achievement, time, spell
-    // 11+11+5+7+12+15+4 = 65 bits, MSB first, padded to 9 bytes.
+                                        // 11+11+5+7+12+15+4 = 65 bits, MSB first, padded to 9 bytes.
     let fields: [(u64, u32); 7] = [
         (sender.len() as u64, 11),
         (0, 11),

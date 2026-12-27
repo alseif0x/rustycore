@@ -345,14 +345,12 @@ async fn party_action_without_realm_fails_without_instance_send() {
     .unwrap();
 
     assert!(controller.evidence.sent_packets.is_empty());
-    assert!(
-        controller
-            .evidence
-            .failure
-            .as_deref()
-            .unwrap()
-            .contains("party_invite_response requires a realm connection")
-    );
+    assert!(controller
+        .evidence
+        .failure
+        .as_deref()
+        .unwrap()
+        .contains("party_invite_response requires a realm connection"));
     assert!(controller.evidence.trace.iter().any(|entry| {
         entry.action.as_deref() == Some("party_invite_response")
             && entry.kind == TraceKind::ActionFailed
@@ -717,22 +715,18 @@ async fn instance_eof_is_fatal_during_actions_even_with_a_previous_logout_marker
         )
         .await
         .unwrap();
-        assert!(
-            controller
-                .evidence
-                .failure
-                .as_deref()
-                .unwrap()
-                .contains("cast lifecycle instance packet: connection closed")
-        );
-        assert!(
-            controller
-                .evidence
-                .trace
-                .iter()
-                .any(|entry| entry.action.as_deref() == Some("wait")
-                    && entry.kind == TraceKind::ActionFailed)
-        );
+        assert!(controller
+            .evidence
+            .failure
+            .as_deref()
+            .unwrap()
+            .contains("cast lifecycle instance packet: connection closed"));
+        assert!(controller
+            .evidence
+            .trace
+            .iter()
+            .any(|entry| entry.action.as_deref() == Some("wait")
+                && entry.kind == TraceKind::ActionFailed));
         assert!(!controller.evidence.logout_confirmed);
     }
 }

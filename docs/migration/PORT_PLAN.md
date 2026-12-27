@@ -2,13 +2,14 @@
 
 Use [#49](https://github.com/alseif0x/rustycore/issues/49) for live milestone dependencies and [STATE.md](STATE.md) for what has landed on `3.4.3`. The [refactor completion plan](../architecture/refactor-completion-plan.md) owns the remaining `#584 → #583 → #153` architecture sequence. Historical September 2026 dispositions and original lane prerequisites are preserved in Git at [`d287f333`](https://github.com/alseif0x/rustycore/blob/d287f333d69d643ccfd7f84426e51a925836bded/docs/migration/PORT_PLAN.md).
 
-## Current execution status (Part-1 complete; ready for Part-2 inventory)
+## Current execution status (`3.4.3` parity complete — `2026-12-27`)
 
-- **Closed Part-1 milestones & architecture chain:**
-  - All Part-1 functional milestones (`M0`–`M6`, including `#12`, `#13`, `#27`, `#29`–`#46`, `#51`, `#54`–`#56`, `#63`, `#486`, `#1339`, `#1341`, `#1342`, `#1354`, `#1361`, `#1412`, `#1438`, `#1474`, `#1481`).
-  - Complete architecture programme chain: `#584` (core architecture & C4 physical splits) → `#583` (stateful native + operator-optional Core Wasm modules) → `#153` (independent terminal audit, `0` workspace/external baseline exceptions; see [audit-153-terminal-report.md](../architecture/audit-153-terminal-report.md)).
-  - Playable Part-1 exit gate `#47` (`M6.2`: periodic-save under load, `0` non-FFI Rust warnings across all 58 crates, and the Part-1 playable scenario matrix below).
-- **Next gate:** The fresh whole-port Part-2 inventory (`L1`–`L28`, measured at `7e4bb4fcc` against C++ `a5f8da2eb`) is recorded in [part2-inventory.md](part2-inventory.md) and posted on `#48`, unlocking execution of the Part-2 implementation waves (`P2.1` Guilds/Petitions → `P2.2` SmartAI → `P2.3` Battlegrounds/Arenas → `P2.4` LFG → `P2.5` Pets/Stables → `P2.6` Remaining world/item/spell/aura parity). Open non-blocking trackers retained outside Part 1: `#1340` (action-specific gameobject/spell-click combined-packet visibility capture) and `#99` (wider future module ecosystem). (`#65` historical C++ reconciliation is closed; remaining Part-2 source-evidence items are tracked under `#48`/L26.)
+- **Closed Part-1, Architecture, Part-2, and post-Part-2 deliverables on `3.4.3`:**
+  - All Part-1 functional milestones (`M0`–`M6`, `#47`) and historical C++ reconciliation (`#65`).
+  - Complete architecture programme chain: `#584` (core architecture & C4 physical splits) → `#583` (stateful native + operator-optional Core Wasm ABI v1 modules) → `#153` (independent terminal audit, `0` workspace/external baseline exceptions; see [audit-153-terminal-report.md](../architecture/audit-153-terminal-report.md)).
+  - **Part-2 full `3.4.3` parity (`#48`, closed):** completed Waves `P2.1`–`P2.258` across ledgers `L1`–`L28` (see [part2-inventory.md](part2-inventory.md)), all 6 Track A `3.4.3.54261` capture-gated wire holds (`584` registered handlers), and `1,167/1,167` `L20` first-party C++ content scripts (`#1738`–`#2062`).
+  - **Post-Part-2 hardening (`#2063`–`#2066`):** 93 `ServerOpcodes` `ConnectionType` fixes + 0-option gossip redirect (`#2063`); `#1340` **closed** with paired live C++/Rust `3.4.3.54261` byte-for-byte combined `SMSG_UPDATE_OBJECT` & `pathProgress = 0xFFFF` parity (`#2064`); extended real-client gameplay QA + cold-restart durability + Stockade instance entry/exit ([extended-gameplay-qa-54261-2026-12-27.md](../architecture/captures/extended-gameplay-qa-54261-2026-12-27.md)); full 58-crate `cargo fmt --all -- --check` & hotspot headroom extractions (`#2065`); and `#99` bounded ecosystem deliverables (`native-v2`/`rust-wasm`/`c-wasm` scaffolding, `build-wasm`, ADR-002 reconciliation, `#2066`).
+- **Remaining open trackers:** Only `#49` (master index) and `#99` (deferred post-`3.4.3` wider module ecosystem: Component Model/WIT, additional guest languages beyond Rust/C, dynamic native ABI, restart-free hot reload) remain open.
 
 ## Part 1 acceptance — verified playable scenario matrix (`#47` closeout)
 
