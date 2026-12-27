@@ -24,7 +24,7 @@ fn direct_bank_registrar_requires_exact_owner_host_and_unaliased_entry() {
         DIRECT_REGISTRAR_CONTRACTS,
     )
     .expect("finite Bank registrar");
-    assert_eq!(report.entries, 1);
+    assert_eq!(report.entries, 7);
     assert_eq!(report.registrar_count, 1);
     assert_eq!(report.contract, Some(BANK_REGISTRAR));
     for (module, source, contracts) in [

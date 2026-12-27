@@ -70,7 +70,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
         .melee
         .plan
         .events
-        .append(&mut outcome.player_melee.plan.events);
+        .extend(outcome.player_melee.plan.events.drain(..));
     let mut selection = admission.objects.clone();
     {
         let mut manager = manager
@@ -342,7 +342,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
                 )
                 .map(|(_, events)| events)
                 .unwrap_or_default();
-                events.append(&mut prepared.state.creature_victim_absorb_events);
+                events.extend(prepared.state.creature_victim_absorb_events.drain(..));
                 events
             };
             if !absorb_events.is_empty() {
