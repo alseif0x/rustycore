@@ -705,10 +705,8 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                         .map_mut()
                         .with_creature_mut_like_cpp(guid, |creature| {
                             let entry = creature.entry();
-                            let name = creature_names
-                                .and_then(|names| names.get(&entry))
-                                .cloned()
-                                .unwrap_or_else(|| format!("Creature {entry}"));
+                            let name =
+                                catalogs.resolve_creature_name_like_cpp(entry, creature_names);
                             let speaker = CreatureTextSpeakerLikeCpp {
                                 guid,
                                 entry,

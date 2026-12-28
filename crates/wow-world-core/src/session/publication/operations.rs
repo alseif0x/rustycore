@@ -346,4 +346,138 @@ impl crate::session::HubRef<'_> {
                 data,
             ));
     }
+
+    /// Build `UF::StableInfo` entries from canonical `Player::PetStable`
+    /// (`Player::AddPetToUpdateFields`, `Player.cpp:27551-27562`).
+    ///
+    /// Returns `Some((stable_info, MAX_PET_STABLES))` when the player owns at
+    /// least one Hunter pet in active or stabled slots, matching C++
+    /// `Player::_LoadPetStable` (`Player.cpp:27973-27986`) which leaves
+    /// `ActivePlayerData::PetStable` unset until a Hunter pet is added.
+    pub fn active_player_pet_stable_create_data_like_cpp(
+        &self,
+    ) -> Option<(wow_packet::packets::update::StableInfoValuesUpdate, u8)> {
+        use wow_entities::MAX_PET_STABLES;
+        use wow_packet::packets::update::StableInfoValuesUpdate;
+
+        let (pets, stable_master) = self.collect_active_player_stable_pets_like_cpp()?;
+        if pets.is_empty() && stable_master.is_empty() {
+            return None;
+        }
+        Some((
+            StableInfoValuesUpdate {
+                stable_info_mask: 0x07,
+                pets,
+                pets_update_mask: None,
+                stable_master,
+            },
+            MAX_PET_STABLES as u8,
+        ))
+    }
+
+    fn collect_active_player_stable_pets_like_cpp(
+        &self,
+    ) -> Option<(
+        Vec<wow_packet::packets::update::StablePetInfoValuesUpdate>,
+        ObjectGuid,
+    )> {
+        use wow_entities::{PetSaveMode, PetType};
+        use wow_packet::packets::update::StablePetInfoValuesUpdate;
+
+        const PET_STABLE_ACTIVE_LIKE_CPP: u8 = 0x01;
+        const PET_STABLE_INACTIVE_LIKE_CPP: u8 = 0x02;
+
+        self.core.with_owned_player_like_cpp(|player| {
+            let lifecycle = &player.gameplay_state().pet_lifecycle;
+            let stable = &lifecycle.stable;
+            let mut out = Vec::new();
+            for (idx, slot) in stable.active_pets.iter().enumerate() {
+                if let Some(pet) = slot
+                    && pet.pet_type == PetType::Hunter
+                {
+                    out.push(StablePetInfoValuesUpdate {
+                        stable_pet_mask: 0xFF,
+                        pet_slot: idx as u32,
+                        pet_number: pet.pet_number,
+                        creature_id: pet.creature_id,
+                        display_id: pet.display_id,
+                        experience_level: u32::from(pet.level),
+                        name: pet.name.clone(),
+                        pet_flags: PET_STABLE_ACTIVE_LIKE_CPP,
+                    });
+                }
+            }
+            let first_stable_slot = PetSaveMode::stable_slot(0) as u32;
+            for (idx, slot) in stable.stabled_pets.iter().enumerate() {
+                if let Some(pet) = slot
+                    && pet.pet_type == PetType::Hunter
+                {
+                    out.push(StablePetInfoValuesUpdate {
+                        stable_pet_mask: 0xFF,
+                        pet_slot: first_stable_slot + idx as u32,
+                        pet_number: pet.pet_number,
+                        creature_id: pet.creature_id,
+                        display_id: pet.display_id,
+                        experience_level: u32::from(pet.level),
+                        name: pet.name.clone(),
+                        pet_flags: PET_STABLE_INACTIVE_LIKE_CPP,
+                    });
+                }
+            }
+            (out, lifecycle.stable_master)
+        })
+    }
+
+    /// Publish `ActivePlayerData::PetStable` (`Player::SetStableMaster` /
+    /// `Player::AddPetToUpdateFields`, `Player.cpp:27551-27562, 27731-27739`)
+    /// via `SMSG_UPDATE_OBJECT` VALUES update.
+    ///
+    /// When `include_pets` is true (`HandleRequestStabledPets`), includes all
+    /// `PetType::Hunter` active (`PET_STABLE_ACTIVE = 0x01`) and stabled
+    /// (`PET_STABLE_INACTIVE = 0x02`) pets along with `NumStableSlots` so the
+    /// 3.4.3 client opens `PetStableFrame` populated from canonical `PetStable`.
+    /// When `include_pets` is false (`HandleCloseInteraction`), updates only
+    /// `StableMaster` to `ObjectGuid::EMPTY`.
+    pub fn send_active_player_pet_stable_update_like_cpp(
+        &self,
+        stable_master: ObjectGuid,
+        include_pets: bool,
+    ) {
+        use wow_entities::MAX_PET_STABLES;
+        use wow_packet::packets::update::{
+            ActivePlayerDataValuesUpdate, StableInfoValuesUpdate, UpdateObject,
+        };
+
+        let Some(guid) = self.core.player_guid() else {
+            return;
+        };
+
+        let pets = if include_pets {
+            self.collect_active_player_stable_pets_like_cpp()
+                .map(|(pets, _)| pets)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+
+        let mut data = ActivePlayerDataValuesUpdate::default();
+        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 102);
+        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 122);
+        if include_pets {
+            set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 123);
+            data.num_stable_slots = MAX_PET_STABLES as u8;
+        }
+        data.pet_stable = Some(StableInfoValuesUpdate {
+            stable_info_mask: if include_pets { 0x07 } else { 0x05 },
+            pets,
+            pets_update_mask: None,
+            stable_master,
+        });
+        self.core
+            .send_packet(&UpdateObject::full_active_player_values_update(
+                guid,
+                self.core.player_map_id_like_cpp(),
+                data,
+            ));
+    }
 }

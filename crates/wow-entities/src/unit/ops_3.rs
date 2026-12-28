@@ -19,7 +19,11 @@ impl Unit {
         }
     }
     pub(super) fn mark_unit_data(&mut self, bit: usize) {
-        self.unit_data_changes.set(UNIT_DATA_PARENT_BIT);
+        // C++ generated `UF::UnitData` scalar `UpdateField<T, BlockBit, Bit>`
+        // (`UpdateFields.h:200-313`) groups scalar fields into 32-bit blocks
+        // whose parent bit is `0`, `32`, `64`, or `96` (`bit & !31`).
+        let parent_bit = bit & !31;
+        self.unit_data_changes.set(parent_bit);
         self.unit_data_changes.set(bit);
         // C++ generated UpdateField setters call AddToObjectUpdateIfNeeded on
         // the owning Unit. Keep the canonical map queue in sync whenever a

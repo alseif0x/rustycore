@@ -125,10 +125,7 @@ pub fn dispatch_canonical_creature_lifecycle_talks_like_cpp(
                 .map_mut()
                 .with_creature_mut_like_cpp(event.creature_guid, |creature| {
                     let entry = creature.entry();
-                    let name = creature_names
-                        .and_then(|names| names.get(&entry))
-                        .cloned()
-                        .unwrap_or_else(|| format!("Creature {entry}"));
+                    let name = catalogs.resolve_creature_name_like_cpp(entry, creature_names);
                     let speaker = CreatureTextSpeakerLikeCpp {
                         guid: event.creature_guid,
                         entry,

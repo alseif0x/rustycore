@@ -99,6 +99,28 @@ impl MovementHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession 
                 self, mover_guid, ack_index, move_time,
             );
             if action == wow_world_core::session::movement_protocol::MoveTeleportAckActionLikeCpp::Accepted {
+                // C++ `WorldSession::HandleMoveTeleportAck` (`MovementHandler.cpp:279`) ->
+                // `plMover->UpdatePosition(dest, true)` -> `Map::PlayerRelocation` ensures
+                // the destination grid is loaded so creatures/gameobjects in the target cell
+                // become visible immediately without waiting for a grid-crossing move or relog.
+                let map_id = self.core().player_map_id_like_cpp();
+                let instance_id = self
+                    .core()
+                    .current_canonical_player_map_key_like_cpp()
+                    .filter(|key| key.map_id == u32::from(map_id))
+                    .map(|key| key.instance_id);
+                if let Some(pos) = crate::session::hub_ref(self).player_position_like_cpp() {
+                    let outcome = (catalogs.player_grid_loader)(map_id, instance_id, pos);
+                    tracing::debug!(
+                        account = self.core().account_id,
+                        map_id,
+                        ?instance_id,
+                        grid_loaded_now = outcome.grid_loaded_now,
+                        creature_records_added = outcome.creature_records_added,
+                        gameobject_records_added = outcome.gameobject_records_added,
+                        "C++ HandleMoveTeleportAck destination grid loaded"
+                    );
+                }
                 let resurrection_catalogs = wow_world_entities::ResurrectionOperationCatalogs {
                     item_guid_generator: catalogs.id_generators.item.as_ref(),
                     creature_spawns: catalogs.creature_spawns.as_ref(),

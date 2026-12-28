@@ -65,8 +65,32 @@ impl<'a> GameObjectHandlerCxLikeCpp<'a> {
         self.interaction
             .reset_player_interaction_if_source_like_cpp(self.hub.shared(), request.source_guid);
 
-        // C++ also clears Player::StableMaster when it matches SourceGuid. Rust
-        // does not expose represented stable-master state yet.
+        // C++ `WorldSession::HandleCloseInteraction` (`MiscHandler.cpp:1158-1159`):
+        // `if (_player->GetStableMaster() == closeInteraction.SourceGuid)
+        //      _player->SetStableMaster(ObjectGuid::Empty);`
+        if !request.source_guid.is_empty() {
+            let cleared_stable_master = self
+                .hub
+                .core
+                .with_owned_player_mut_like_cpp(|player| {
+                    let lifecycle = &mut player.gameplay_state_mut().pet_lifecycle;
+                    if lifecycle.stable_master == request.source_guid {
+                        lifecycle.stable_master = wow_core::ObjectGuid::EMPTY;
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false);
+            if cleared_stable_master {
+                self.hub
+                    .shared()
+                    .send_active_player_pet_stable_update_like_cpp(
+                        wow_core::ObjectGuid::EMPTY,
+                        false,
+                    );
+            }
+        }
     }
 
     /// CMSG_GAMEOBJ_REPORT_USE — records the client-side use of a gameobject.

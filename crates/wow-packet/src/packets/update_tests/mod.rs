@@ -215,6 +215,8 @@ fn test_player_create_data_with_farsight(farsight_object: ObjectGuid) -> PlayerC
         self_res_spells: Vec::new(),
         no_reagent_cost_mask: [0; 4],
         trait_configs: Vec::new(),
+        num_stable_slots: 0,
+        pet_stable: None,
         update_field_flags: None,
         rune_state: None,
     }

@@ -343,13 +343,11 @@ fn build_speaker(
     map_id: u16,
     instance_id: u32,
     guid: ObjectGuid,
+    catalogs: &CreatureTextCatalogsLikeCpp,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> CreatureTextSpeakerLikeCpp {
     let entry = creature.entry();
-    let name = creature_names
-        .and_then(|names| names.get(&entry))
-        .cloned()
-        .unwrap_or_else(|| format!("Creature {entry}"));
+    let name = catalogs.resolve_creature_name_like_cpp(entry, creature_names);
     CreatureTextSpeakerLikeCpp {
         guid,
         entry,
@@ -385,7 +383,14 @@ pub(crate) fn apply_smart_action_to_creature(
             ..
         } => {
             if !catalogs.texts.is_empty() && !recipients.is_empty() {
-                let speaker = build_speaker(creature, map_id, instance_id, guid, creature_names);
+                let speaker = build_speaker(
+                    creature,
+                    map_id,
+                    instance_id,
+                    guid,
+                    catalogs,
+                    creature_names,
+                );
                 let whisper_target = if use_talk_target {
                     target.invoker.or_else(|| target.stored.first().copied())
                 } else {

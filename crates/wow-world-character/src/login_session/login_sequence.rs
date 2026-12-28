@@ -598,6 +598,16 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
             .account_transmog_active_player_rows_like_cpp();
         let trait_configs =
             load_active_player_trait_configs_like_cpp(host, trait_node_entries, guid).await;
+        // C++ `Player::LoadFromDB` (`Player.cpp:17663`, `_LoadPetStable`):
+        // hydrate canonical `PetStable` before building the self `CreateObject`
+        // so `ActivePlayerData::PetStable` is populated on login.
+        {
+            let (_state, mut hub) = host.split_lifecycle_mut();
+            let _ = wow_world_core::session::hydrate_session_pet_stable_from_directory_like_cpp(
+                &mut hub,
+            )
+            .await;
+        }
         let player_customizations = load_player_customizations_like_cpp(host, guid).await;
         {
             let (state, mut hub) = host.split_lifecycle_mut();
@@ -720,6 +730,12 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
             trait_configs,
         );
         player_pkt.set_player_self_res_spells(self_res_spells);
+        if let Some((pet_stable, num_stable_slots)) = host
+            .hub_ref()
+            .active_player_pet_stable_create_data_like_cpp()
+        {
+            player_pkt.set_player_pet_stable_like_cpp(Some(pet_stable), num_stable_slots);
+        }
         player_pkt.set_player_no_reagent_cost_mask_like_cpp(no_reagent_cost_mask);
         player_pkt.set_player_explored_zones(explored_zones);
         player_pkt.set_player_summon_guid_like_cpp(summon);

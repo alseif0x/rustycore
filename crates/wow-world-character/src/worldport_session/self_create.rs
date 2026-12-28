@@ -424,6 +424,12 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
         trait_configs,
     );
     player_pkt.set_player_self_res_spells(self_res_spells);
+    if let Some((pet_stable, num_stable_slots)) = host
+        .hub_ref()
+        .active_player_pet_stable_create_data_like_cpp()
+    {
+        player_pkt.set_player_pet_stable_like_cpp(Some(pet_stable), num_stable_slots);
+    }
     player_pkt.set_player_no_reagent_cost_mask_like_cpp(no_reagent_cost_mask);
     player_pkt.set_player_explored_zones(explored_zones);
     player_pkt.set_player_summon_guid_like_cpp(summon);

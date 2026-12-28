@@ -181,6 +181,34 @@ impl Default for CreatureTextCatalogsLikeCpp {
 }
 
 impl CreatureTextCatalogsLikeCpp {
+    /// Resolve a creature's display name for `SMSG_CHAT` `SenderName`
+    /// (`Creature::GetNameForLocaleIdx`), preferring explicit overrides,
+    /// then `creature_template.name` from `summon_templates.template_store`,
+    /// and falling back to `"Creature {entry}"` only when no template is loaded.
+    #[must_use]
+    pub fn resolve_creature_name_like_cpp(
+        &self,
+        entry: u32,
+        creature_names: Option<&HashMap<u32, String>>,
+    ) -> String {
+        if let Some(name) = creature_names
+            .and_then(|names| names.get(&entry))
+            .filter(|name| !name.is_empty())
+        {
+            return name.clone();
+        }
+        if let Some(name) = self
+            .summon_templates
+            .as_ref()
+            .and_then(|summon| summon.template_store.get(entry))
+            .map(|tpl| tpl.name.as_str())
+            .filter(|name| !name.is_empty())
+        {
+            return name.to_string();
+        }
+        format!("Creature {entry}")
+    }
+
     #[must_use]
     pub fn from_loaded_parts_like_cpp(
         texts: Arc<CreatureTextStoreLikeCpp>,

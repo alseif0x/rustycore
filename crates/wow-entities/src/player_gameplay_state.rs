@@ -581,6 +581,9 @@ pub enum PlayerTransferRecovery {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlayerPetLifecycleStateLikeCpp {
     pub stable: crate::PetStable,
+    /// Active stable master NPC GUID mirrored in `ActivePlayerData::PetStable.StableMaster`
+    /// (`Player::SetStableMaster`, `Player.cpp:27723-27739`, `MiscHandler.cpp:1158-1159`).
+    pub stable_master: wow_core::ObjectGuid,
     /// Complete empty result from the current Player's `character_pet` query.
     pub character_rows_empty_authority_complete: bool,
     pub temporary_unsummoned_pet_number: u32,

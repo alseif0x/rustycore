@@ -721,6 +721,8 @@ impl UpdateObject {
             self_res_spells: Vec::new(),
             no_reagent_cost_mask: [0; 4],
             trait_configs: Vec::new(),
+            num_stable_slots: 0,
+            pet_stable: None,
             quest_log,
             update_field_flags: None,
             rune_state: None,
@@ -853,6 +855,26 @@ impl UpdateObject {
             } = block
             {
                 create_data.self_res_spells = self_res_spells;
+                return;
+            }
+        }
+    }
+    /// Populate `ActivePlayerData::PetStable` and `NumStableSlots` on the self CREATE block
+    /// (`Player::_LoadPetStable` -> `Player::AddPetToUpdateFields`, `UpdateFields.cpp:3127, 3139`).
+    pub fn set_player_pet_stable_like_cpp(
+        &mut self,
+        pet_stable: Option<StableInfoValuesUpdate>,
+        num_stable_slots: u8,
+    ) {
+        for block in &mut self.blocks {
+            if let UpdateBlock::CreateObject {
+                create_data,
+                is_self: true,
+                ..
+            } = block
+            {
+                create_data.pet_stable = pet_stable;
+                create_data.num_stable_slots = num_stable_slots;
                 return;
             }
         }

@@ -295,6 +295,18 @@ async fn handle_npc_direct_interaction<H: CharacterLoginHostLikeCpp>(
     } else if npc_flags & DIRECT_TABARD_DESIGNER_LIKE_CPP != 0 {
         host.send_packet(&NpcInteractionOpenResult::new(hello.unit, 14));
     } else if npc_flags & DIRECT_STABLE_MASTER_LIKE_CPP != 0 {
+        {
+            let (_state, mut hub) = host.split_lifecycle_mut();
+            let _ = wow_world_core::session::hydrate_session_pet_stable_from_directory_like_cpp(
+                &mut hub,
+            )
+            .await;
+        }
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            player.gameplay_state_mut().pet_lifecycle.stable_master = hello.unit;
+        });
+        host.hub_ref()
+            .send_active_player_pet_stable_update_like_cpp(hello.unit, true);
         host.send_packet(&NpcInteractionOpenResult::new(hello.unit, 22));
     } else if npc_flags & DIRECT_GUILD_BANKER_LIKE_CPP != 0 {
         host.send_packet(&NpcInteractionOpenResult::new(hello.unit, 10));
@@ -881,7 +893,22 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             host.send_packet(&AuctionHelloResponse::open(npc_guid, auction_house_id));
         }
         12 => {
-            // Stable Master
+            // Stable Master (`Player::OnGossipSelect`, `Player.cpp:13760-13763, 13856-13864`):
+            // set `StableMaster` and publish `ActivePlayerData::PetStable` before
+            // sending `SMSG_NPC_INTERACTION_OPEN_RESULT(StableMaster)`.
+            {
+                let (_state, mut hub) = host.split_lifecycle_mut();
+                let _ =
+                    wow_world_core::session::hydrate_session_pet_stable_from_directory_like_cpp(
+                        &mut hub,
+                    )
+                    .await;
+            }
+            let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+                player.gameplay_state_mut().pet_lifecycle.stable_master = npc_guid;
+            });
+            host.hub_ref()
+                .send_active_player_pet_stable_update_like_cpp(npc_guid, true);
             host.send_packet(&NpcInteractionOpenResult::new(npc_guid, 22));
         }
         other => {
