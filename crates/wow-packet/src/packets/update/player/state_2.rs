@@ -820,7 +820,7 @@ impl PlayerCreateData {
         buf.write_int32(0);
 
         // NumStableSlots
-        buf.write_uint8(0);
+        buf.write_uint8(self.num_stable_slots);
         trace(buf, "dynamic_sizes");
 
         for value in &self.heirlooms {
@@ -872,7 +872,7 @@ impl PlayerCreateData {
         // SortBagsRightToLeft, InsertItemsLeftToRight, PetStable has value
         buf.write_bit(false);
         buf.write_bit(false);
-        buf.write_bits(0, 1); // PetStable.HasValue = false
+        buf.write_bits(self.pet_stable.is_some() as u32, 1);
         buf.flush_bits();
 
         // ResearchHistory.WriteCreate: CompletedProjects.Size (i32)
@@ -897,7 +897,23 @@ impl PlayerCreateData {
         for trait_config in &self.trait_configs {
             write_trait_config_create_data(buf, trait_config);
         }
-        // PetStable (not present)
+        if let Some(pet_stable) = &self.pet_stable {
+            // C++ `UF::StableInfo::WriteCreate` (`UpdateFields.cpp:2799-2807`).
+            buf.write_uint32(pet_stable.pets.len() as u32);
+            buf.write_packed_guid(&pet_stable.stable_master);
+            for pet in &pet_stable.pets {
+                // C++ `UF::StablePetInfo::WriteCreate` (`UpdateFields.cpp:2730-2741`).
+                buf.write_uint32(pet.pet_slot);
+                buf.write_uint32(pet.pet_number);
+                buf.write_uint32(pet.creature_id);
+                buf.write_uint32(pet.display_id);
+                buf.write_uint32(pet.experience_level);
+                buf.write_uint8(pet.pet_flags);
+                buf.write_bits(pet.name.len() as u32, 8);
+                buf.write_string(&pet.name);
+                buf.flush_bits();
+            }
+        }
 
         buf.flush_bits();
         trace(buf, "end");

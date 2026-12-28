@@ -249,13 +249,17 @@ impl Player {
         }
     }
 
-    pub(super) fn mark_player_data(&mut self, bit: usize) {
-        self.player_data_changes.set(PLAYER_DATA_PARENT_BIT);
-        self.player_data_changes.set(bit);
+    fn queue_object_update(&mut self) {
         self.unit
             .world_mut()
             .object_mut()
             .add_to_object_update_if_needed();
+    }
+
+    pub(super) fn mark_player_data(&mut self, bit: usize) {
+        self.player_data_changes.set(PLAYER_DATA_PARENT_BIT);
+        self.player_data_changes.set(bit);
+        self.queue_object_update();
     }
 
     pub(super) fn mark_player_data_array(
@@ -266,20 +270,21 @@ impl Player {
     ) {
         self.player_data_changes.set(parent_bit);
         self.player_data_changes.set(first_element_bit + index);
-        self.unit
-            .world_mut()
-            .object_mut()
-            .add_to_object_update_if_needed();
+        self.queue_object_update();
     }
 
     pub(super) fn mark_active_player_data(&mut self, bit: usize) {
-        self.active_player_data_changes
-            .set(ACTIVE_PLAYER_DATA_PARENT_BIT);
+        // C++ `UF::ActivePlayerData` scalar sections (`UpdateFields.h:614-740`):
+        // 1..=37 -> 0, 39..=69 -> 38, 71..=101 -> 70, 103..=123 -> 102.
+        let parent_bit = match bit {
+            39..=69 => 38,
+            71..=101 => 70,
+            103..=123 => 102,
+            _ => ACTIVE_PLAYER_DATA_PARENT_BIT,
+        };
+        self.active_player_data_changes.set(parent_bit);
         self.active_player_data_changes.set(bit);
-        self.unit
-            .world_mut()
-            .object_mut()
-            .add_to_object_update_if_needed();
+        self.queue_object_update();
     }
 
     pub(super) fn mark_active_player_data_section(&mut self, parent_bit: usize, bit: usize) {
@@ -287,10 +292,7 @@ impl Player {
             .set(ACTIVE_PLAYER_DATA_PARENT_BIT);
         self.active_player_data_changes.set(parent_bit);
         self.active_player_data_changes.set(bit);
-        self.unit
-            .world_mut()
-            .object_mut()
-            .add_to_object_update_if_needed();
+        self.queue_object_update();
     }
 
     pub(super) fn mark_active_player_data_array(
@@ -302,9 +304,6 @@ impl Player {
         self.active_player_data_changes.set(parent_bit);
         self.active_player_data_changes
             .set(first_element_bit + index);
-        self.unit
-            .world_mut()
-            .object_mut()
-            .add_to_object_update_if_needed();
+        self.queue_object_update();
     }
 }

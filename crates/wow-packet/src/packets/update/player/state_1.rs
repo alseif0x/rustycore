@@ -941,6 +941,10 @@ pub struct PlayerCreateData {
     pub no_reagent_cost_mask: [u32; 4],
     /// ActivePlayerData::TraitConfigs.
     pub trait_configs: Vec<TraitConfigCreateData>,
+    /// ActivePlayerData::NumStableSlots (`UpdateFields.h:739`).
+    pub num_stable_slots: u8,
+    /// ActivePlayerData::PetStable (`UpdateFields.h:738`, `UpdateFields.cpp:3127, 3139`).
+    pub pet_stable: Option<StableInfoValuesUpdate>,
     /// Optional C++ `Player::GetUpdateFieldFlagsFor(target)` bitmask override
     /// (`Owner=0x01`, `PartyMember=0x02`, `UnitAll=0x04`, `Empath=0x08`).
     /// When `None`, defaults to `0x03` for `is_self` and `0x00` otherwise.

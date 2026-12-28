@@ -271,19 +271,23 @@ pub fn send_taxi_menu_like_cpp(hub: &mut HubMut<'_>, unit_guid: ObjectGuid) {
     };
 
     let reachable = catalog.reachable_nodes_mask_like_cpp(curloc);
-    let mut known_mask = if fm.entry == GRIMWING_EBON_HOLD_ENTRY_LIKE_CPP {
+    // C++ `WorldSession::SendTaxiMenu` (`TaxiHandler.cpp:99-119`): honor both
+    // Grimwing (Ebon Hold) and `.cheat taxi on` (`Player::isTaxiCheater()`).
+    let (is_taxi_cheater, player_known_mask) = hub
+        .shared()
+        .core
+        .with_owned_player_like_cpp(|player| {
+            let state = player.gameplay_state();
+            (
+                state.gm_cheats.taxi,
+                state.taxi.known_node_mask_like_cpp().to_vec(),
+            )
+        })
+        .unwrap_or_default();
+    let mut known_mask = if is_taxi_cheater || fm.entry == GRIMWING_EBON_HOLD_ENTRY_LIKE_CPP {
         catalog.all_nodes_mask_like_cpp().to_vec()
     } else {
-        hub.shared()
-            .core
-            .with_owned_player_like_cpp(|player| {
-                player
-                    .gameplay_state()
-                    .taxi
-                    .known_node_mask_like_cpp()
-                    .to_vec()
-            })
-            .unwrap_or_default()
+        player_known_mask
     };
 
     let target_len = reachable.len().max(known_mask.len()).div_ceil(8).max(1) * 8;
@@ -621,15 +625,17 @@ pub fn activate_taxi_with_network_like_cpp(
         return true;
     }
 
-    let Some((src_known, dst_known, busy, money, player_class)) =
+    let Some((taxi_cheater, src_known, dst_known, busy, money, player_class)) =
         hub.shared().core.with_owned_player_like_cpp(|player| {
-            let taxi = &player.gameplay_state().taxi;
+            let state = player.gameplay_state();
+            let taxi = &state.taxi;
             let unit_flags = player.unit().unit_flags_like_cpp();
             let in_combat = player.unit().subsystems().combat.has_combat();
             let busy = in_combat
                 || unit_flags.contains(UnitFlags::STUNNED)
                 || unit_flags.contains(UnitFlags::REMOVE_CLIENT_CONTROL);
             (
+                state.gm_cheats.taxi,
                 taxi.is_taximask_node_known_like_cpp(curloc),
                 taxi.is_taximask_node_known_like_cpp(destination_node),
                 busy,
@@ -641,7 +647,9 @@ pub fn activate_taxi_with_network_like_cpp(
         return true;
     };
 
-    if !src_known || !dst_known {
+    // C++ `WorldSession::HandleActivateTaxiOpcode` (`TaxiHandler.cpp:186-193`):
+    // skip visited-node check when `.cheat taxi on` (`Player::isTaxiCheater()`) is active.
+    if !taxi_cheater && (!src_known || !dst_known) {
         hub.shared()
             .core
             .packet_publication_access_like_cpp()

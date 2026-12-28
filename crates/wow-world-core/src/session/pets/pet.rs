@@ -419,6 +419,7 @@ impl crate::session::HubRef<'_> {
         if canonical.is_none() && self.core.player_handle_like_cpp.is_none() {
             return Some(PlayerPetLifecycleStateLikeCpp {
                 stable: self.fixtures.pets.represented_pet_stable_like_cpp.clone(),
+                stable_master: wow_core::ObjectGuid::EMPTY,
                 character_rows_empty_authority_complete: self
                     .fixtures
                     .pets

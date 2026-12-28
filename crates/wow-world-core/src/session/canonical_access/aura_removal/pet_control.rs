@@ -143,6 +143,7 @@ impl DismountPetAccessLikeCpp<'_, '_> {
         if canonical.is_none() && self.core.player_handle_like_cpp.is_none() {
             return Some(PlayerPetLifecycleStateLikeCpp {
                 stable: self.fixtures.stable.clone(),
+                stable_master: wow_core::ObjectGuid::EMPTY,
                 character_rows_empty_authority_complete: *self.fixtures.empty_authority,
                 temporary_unsummoned_pet_number: *self.fixtures.temporary_number,
                 old_pet_spell: *self.fixtures.old_spell,

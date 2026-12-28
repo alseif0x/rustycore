@@ -142,11 +142,21 @@ impl<'a> NpcHandlerCxLikeCpp<'a> {
             &mut self.hub,
         )
         .await;
+        // C++ `WorldSession::HandleRequestStabledPets` (`NPCHandler.cpp:419`) ->
+        // `_player->SetStableMaster(packet.StableMaster)` (`Player.cpp:27731-27739`):
+        // record the active stable master on canonical `Player` state and publish
+        // `ActivePlayerData::PetStable` VALUES update so the client opens `PetStableFrame`.
+        let _ = self.hub.core.with_owned_player_mut_like_cpp(|player| {
+            player.gameplay_state_mut().pet_lifecycle.stable_master = request.stable_master;
+        });
+        self.hub
+            .shared()
+            .send_active_player_pet_stable_update_like_cpp(request.stable_master, true);
         debug!(
             account = self.hub.shared().core.account_id,
             stable_master = ?request.stable_master,
             hydrated_pets = ?hydrated,
-            "RequestStabledPets validated and hydrated"
+            "RequestStabledPets validated, hydrated, and published PetStable"
         );
     }
 

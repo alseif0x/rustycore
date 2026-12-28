@@ -318,6 +318,7 @@ impl WorldSession {
             };
             *player.pet_lifecycle_state_mut_like_cpp() = PlayerPetLifecycleStateLikeCpp {
                 stable: self.fixtures.pets.represented_pet_stable_like_cpp.clone(),
+                stable_master: wow_core::ObjectGuid::EMPTY,
                 character_rows_empty_authority_complete: self
                     .fixtures
                     .pets
