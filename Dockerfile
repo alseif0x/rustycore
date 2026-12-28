@@ -68,17 +68,6 @@ RUN set -eux; \
         "${out_dir}/rustycore-db" \
         /app/out/
 
-FROM builder AS builder-world-modules
-
-RUN set -eux; \
-    out_dir="target/${CARGO_PROFILE}"; \
-    if [ "${CARGO_PROFILE}" = "dev" ]; then out_dir="target/debug"; fi; \
-    cargo build --locked --profile "${CARGO_PROFILE}" \
-        -p world-modules \
-        --features wasm-modules; \
-    install -d /app/out; \
-    install -m 0755 "${out_dir}/world-modules" /app/out/world-modules
-
 FROM debian:bookworm-slim AS runtime-base
 
 RUN apt-get update \
@@ -124,6 +113,19 @@ USER rustycore
 EXPOSE 8085 8086
 ENTRYPOINT ["/usr/local/bin/world-server"]
 CMD ["--config", "/etc/rustycore/worldserver.conf"]
+
+FROM builder AS builder-world-modules
+
+ARG CARGO_PROFILE=release
+
+RUN set -eux; \
+    out_dir="target/${CARGO_PROFILE}"; \
+    if [ "${CARGO_PROFILE}" = "dev" ]; then out_dir="target/debug"; fi; \
+    cargo build --locked --profile "${CARGO_PROFILE}" \
+        -p world-modules \
+        --features wasm-modules; \
+    install -d /app/out; \
+    install -m 0755 "${out_dir}/world-modules" /app/out/world-modules
 
 FROM runtime-base AS world-modules
 
