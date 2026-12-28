@@ -62,6 +62,23 @@ def check_dockerfile(root: Path) -> list[str]:
         if not re.search(r"^USER\s+rustycore\s*$", stage_body, re.MULTILINE):
             errors.append(f"Dockerfile stage `{target}` must run as non-root `USER rustycore`")
 
+    world_match = re.search(r"^FROM\s+\S+\s+AS\s+world-server\s*$", text, re.MULTILINE)
+    mod_builder_match = re.search(r"^FROM\s+\S+\s+AS\s+builder-world-modules\s*$", text, re.MULTILINE)
+    if mod_builder_match:
+        if world_match and mod_builder_match.start() < world_match.start():
+            errors.append(
+                "Dockerfile stage `builder-world-modules` must appear after `world-server` "
+                "so legacy builders skip optional Wasm builds for core targets"
+            )
+        tail = text[mod_builder_match.end():]
+        next_stage = re.search(r"^FROM\s+", tail, re.MULTILINE)
+        body = tail[: next_stage.start()] if next_stage else tail
+        if not re.search(r"^ARG\s+CARGO_PROFILE=", body, re.MULTILINE):
+            errors.append(
+                "Dockerfile stage `builder-world-modules` must re-declare `ARG CARGO_PROFILE=...` "
+                "(ARG scope resets on every FROM)"
+            )
+
     return errors
 
 

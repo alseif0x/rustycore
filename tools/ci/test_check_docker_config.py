@@ -35,6 +35,26 @@ class DockerConfigCheckTests(unittest.TestCase):
             self.assertTrue(any("sha256sum --check" in e for e in errors), errors)
             self.assertTrue(any("rustycore-db" in e and "USER rustycore" in e for e in errors), errors)
 
+    def test_detects_optional_module_builder_ordering_and_missing_arg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.98.0"\n', encoding="utf-8")
+            (root / ".protoc-version").write_text("28.3\n", encoding="utf-8")
+            (root / "Dockerfile").write_text(
+                'FROM rust:1.98.0-bookworm AS builder\n'
+                'RUN test "28.3" = "28.3" && sha256sum --check\n'
+                'FROM builder AS builder-world-modules\n'
+                'RUN cargo build --profile "${CARGO_PROFILE}"\n'
+                'FROM runtime-base AS rustycore-db\nUSER rustycore\n'
+                'FROM runtime-base AS bnet-server\nUSER rustycore\n'
+                'FROM runtime-base AS world-server\nUSER rustycore\n'
+                'FROM runtime-base AS world-modules\nUSER rustycore\n',
+                encoding="utf-8",
+            )
+            errors = check_docker_config.check_dockerfile(root)
+            self.assertTrue(any("appear after `world-server`" in e for e in errors), errors)
+            self.assertTrue(any("re-declare `ARG CARGO_PROFILE=" in e for e in errors), errors)
+
     def test_detects_hardcoded_compose_password_and_auto_migrate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
