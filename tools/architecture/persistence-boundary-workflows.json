@@ -9768,6 +9768,141 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "fn broadcast_text_locale_row_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Decode ID, Text_lang, and Text1_lang before returning the current BroadcastTextLocale row.",
+      "failure_and_unknown_commit": "A missing, non-integer, out-of-range, or non-string consumed field becomes one typed Failed outcome before domain publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "fn broadcast_text_row_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Decode all 17 consumed BroadcastText columns before returning the current row.",
+      "failure_and_unknown_commit": "A missing, non-integer, out-of-range, or non-string consumed field becomes one typed Failed outcome before domain publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "fn read_integer_checked_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one SqlResult integer column from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Try the represented signed and unsigned SQL integer widths without fabricating a default.",
+      "failure_and_unknown_commit": "A missing or non-integer consumed field becomes one typed Failed outcome before domain publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "fn string_field_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one SqlResult string column from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Read an Option<String> column and normalize SQL NULL text columns to an empty string.",
+      "failure_and_unknown_commit": "A missing or non-string consumed field becomes one typed Failed outcome before domain publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "impl MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::new",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "The adapter stores exactly one Hotfix database handle.",
+      "current_order": "Construction introduces no runtime order beyond the port methods.",
+      "failure_and_unknown_commit": "Construction performs no I/O and implies no commit outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_hotfix_rows_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single startup Hotfix read via HotfixStatements::SEL_BROADCAST_TEXT; implies no transaction.",
+      "current_order": "Query and fully decode every broadcast_text row before returning the loaded batch.",
+      "failure_and_unknown_commit": "Any query or decode error becomes one typed Failed outcome; no partial batch crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_locale_hotfix_rows_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single startup Hotfix read per locale via HotfixStatements::SEL_BROADCAST_TEXT_LOCALE; implies no transaction.",
+      "current_order": "Bind the locale parameter, query, and fully decode every broadcast_text_locale row before returning the loaded batch.",
+      "failure_and_unknown_commit": "Any query or decode error becomes one typed Failed outcome; no partial batch crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "This module surface is confined to the Hotfix adapter and does not imply a wider transaction.",
+      "current_order": "Shared module syntax introduces no order beyond the typed port workflows.",
+      "failure_and_unknown_commit": "Shared module syntax introduces no additional failure or commit guarantee."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::broadcast_text_adapter",
+      "source": "crates/wow-database/src/hotfix/broadcast_text_adapter.rs",
+      "enclosing": "struct MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "The adapter owns exactly one shared Hotfix database handle.",
+      "current_order": "The handle surface introduces no runtime order beyond the port methods.",
+      "failure_and_unknown_commit": "The handle surface performs no I/O and implies no commit outcome."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::hotfix::chr_specialization_adapter",
       "source": "crates/wow-database/src/hotfix/chr_specialization_adapter.rs",
       "enclosing": "fn chr_specialization_row_like_cpp",

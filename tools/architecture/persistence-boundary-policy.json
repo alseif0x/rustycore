@@ -19401,6 +19401,276 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::fn broadcast_text_locale_row_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "fn broadcast_text_locale_row_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow fn broadcast_text_locale_row_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Pure decoding of one SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Decode ID, Text_lang, and Text1_lang before returning the current BroadcastTextLocale row.",
+      "failure_and_unknown_commit": "A missing, non-integer, out-of-range, or non-string consumed field becomes one typed Failed outcome before domain publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::fn broadcast_text_row_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "fn broadcast_text_row_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow fn broadcast_text_row_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Pure decoding of one SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Decode all 17 consumed BroadcastText columns before returning the current row.",
+      "failure_and_unknown_commit": "A missing, non-integer, out-of-range, or non-string consumed field becomes one typed Failed outcome before domain publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::fn read_integer_checked_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "fn read_integer_checked_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow fn read_integer_checked_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Pure decoding of one SqlResult integer column from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Try the represented signed and unsigned SQL integer widths without fabricating a default.",
+      "failure_and_unknown_commit": "A missing or non-integer consumed field becomes one typed Failed outcome before domain publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::fn string_field_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "fn string_field_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow fn string_field_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Pure decoding of one SqlResult string column from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Read an Option<String> column and normalize SQL NULL text columns to an empty string.",
+      "failure_and_unknown_commit": "A missing or non-string consumed field becomes one typed Failed outcome before domain publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::impl MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::new",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::new"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow impl MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::new in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "The adapter stores exactly one Hotfix database handle.",
+      "current_order": "Construction introduces no runtime order beyond the port methods.",
+      "failure_and_unknown_commit": "Construction performs no I/O and implies no commit outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_hotfix_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_hotfix_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_hotfix_rows_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Single startup Hotfix read via HotfixStatements::SEL_BROADCAST_TEXT; implies no transaction.",
+      "current_order": "Query and fully decode every broadcast_text row before returning the loaded batch.",
+      "failure_and_unknown_commit": "Any query or decode error becomes one typed Failed outcome; no partial batch crosses the port.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_locale_hotfix_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_locale_hotfix_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow impl wow_persistence::BroadcastTextHotfixPersistencePortLikeCpp for MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp::load_broadcast_text_locale_hotfix_rows_like_cpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "Single startup Hotfix read per locale via HotfixStatements::SEL_BROADCAST_TEXT_LOCALE; implies no transaction.",
+      "current_order": "Bind the locale parameter, query, and fully decode every broadcast_text_locale row before returning the loaded batch.",
+      "failure_and_unknown_commit": "Any query or decode error becomes one typed Failed outcome; no partial batch crosses the port.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow module in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "This module surface is confined to the Hotfix adapter and does not imply a wider transaction.",
+      "current_order": "Shared module syntax introduces no order beyond the typed port workflows.",
+      "failure_and_unknown_commit": "Shared module syntax introduces no additional failure or commit guarantee.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::broadcast_text_adapter:crates/wow-database/src/hotfix/broadcast_text_adapter.rs::struct MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/broadcast_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::broadcast_text_adapter"
+      ],
+      "enclosings": [
+        "struct MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for SQLx-free BroadcastText and BroadcastTextLocale Hotfix loading (#2074) currently owns the complete wow-database workflow struct MariaDbBroadcastTextHotfixPersistenceAdapterLikeCpp in crates/wow-database/src/hotfix/broadcast_text_adapter.rs.",
+      "connection_affinity": "The adapter owns exactly one shared Hotfix database handle.",
+      "current_order": "The handle surface introduces no runtime order beyond the port methods.",
+      "failure_and_unknown_commit": "The handle surface performs no I/O and implies no commit outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::hotfix::chr_specialization_adapter:crates/wow-database/src/hotfix/chr_specialization_adapter.rs::fn chr_specialization_row_like_cpp",
       "source_class": "production",
       "packages": [
