@@ -222,6 +222,7 @@ fn test_player_create_data_with_farsight(farsight_object: ObjectGuid) -> PlayerC
     }
 }
 
+mod pet_stable;
 mod scenarios_1;
 mod scenarios_2;
 mod scenarios_3;

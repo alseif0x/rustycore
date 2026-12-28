@@ -123,7 +123,7 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                             continue;
                         };
                         (p.unit(), Some(p))
-                    } else if cand_guid.is_creature() {
+                    } else if cand_guid.is_creature_or_vehicle() {
                         let Some(c) = map.get_typed_creature(cand_guid) else {
                             continue;
                         };
@@ -238,7 +238,7 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                     *targets.entry(owner_guid).or_insert(0) |= bit;
                 }
                 for cand_guid in map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius) {
-                    if !cand_guid.is_creature() {
+                    if !cand_guid.is_creature_or_vehicle() {
                         continue;
                     }
                     let Some(c) = map.get_typed_creature(cand_guid) else {
@@ -352,7 +352,7 @@ fn unit_guid_in_range_and_phase_like_cpp<
         map.get_typed_player(target_guid).map(|p| p.unit())
     } else if target_guid.is_pet() {
         map.get_typed_pet(target_guid).map(|p| p.creature().unit())
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         map.get_typed_creature(target_guid).map(|c| c.unit())
     } else {
         None

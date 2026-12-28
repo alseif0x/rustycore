@@ -165,7 +165,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                     }
                 }
             }
-        } else if caster_guid.is_creature() {
+        } else if caster_guid.is_creature_or_vehicle() {
             let _ = self
                 .player
                 .mutate_creature_spell_history_like_cpp(caster_guid, |history| {

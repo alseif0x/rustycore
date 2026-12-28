@@ -93,8 +93,12 @@ pub async fn load_inventory_for_login_like_cpp<H: CharacterLoginHostLikeCpp>(
                     let item_context = item_context_value.unwrap_or(ItemContext::None);
                     let item_enchantment_values =
                         loaded_item_enchantments_like_cpp(&item.enchantments);
-                    let item_enchantments_are_representable =
-                        item.enchantments.trim().is_empty() || item_enchantment_values.is_some();
+                    // C++ `Item::LoadFromDB` (`Item.cpp:714-724`): an exact 39-token (13*3)
+                    // string loads all slots, while empty or all-zero legacy strings (such as
+                    // 3.3.5a 12*3 = 36-zero rows) represent zero enchantments with zero save
+                    // loss; only malformed strings with non-zero tokens fail closed.
+                    let item_enchantments_are_representable = item_enchantment_values.is_some()
+                        || item.enchantments.split_whitespace().all(|tok| tok == "0");
                     let item_gem_ids_are_representable =
                         item.gems.iter().all(|(item_id, _, _)| *item_id >= 0);
                     let storage_template =
@@ -412,9 +416,8 @@ pub async fn load_inventory_for_login_like_cpp<H: CharacterLoginHostLikeCpp>(
                         let item_context = item_context_value.unwrap_or(ItemContext::None);
                         let item_enchantment_values =
                             loaded_item_enchantments_like_cpp(&item.enchantments);
-                        let item_enchantments_are_representable =
-                            item.enchantments.trim().is_empty()
-                                || item_enchantment_values.is_some();
+                        let item_enchantments_are_representable = item_enchantment_values.is_some()
+                            || item.enchantments.split_whitespace().all(|tok| tok == "0");
                         let item_gem_ids_are_representable =
                             item.gems.iter().all(|(item_id, _, _)| *item_id >= 0);
                         let storage_template =

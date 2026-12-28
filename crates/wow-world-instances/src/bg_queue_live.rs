@@ -368,6 +368,7 @@ pub fn send_battleground_list_for_npc_like_cpp(
 
     let pkt = BattlefieldList {
         battlemaster_guid: unit_guid,
+        battlemaster_param: 0,
         battlemaster_list_id: bg_type_id as i32,
         min_level: meta.min_level,
         max_level: meta.max_level,
@@ -419,6 +420,7 @@ pub(crate) fn handle_live_battlefield_list_like_cpp(
     let meta = battlemaster_lists.queue_meta_for_like_cpp(list_id_u32);
     let pkt = BattlefieldList {
         battlemaster_guid: ObjectGuid::EMPTY,
+        battlemaster_param: 0,
         battlemaster_list_id: list_id,
         min_level: meta.min_level,
         max_level: meta.max_level,
@@ -506,6 +508,7 @@ pub(crate) fn handle_live_battlemaster_join_like_cpp(
     battlemaster_lists: &BattlemasterListStore,
     queue_ids: &[u64],
     roles: u8,
+    join_as_group: bool,
 ) {
     let Some(player_guid) = cx.hub.shared().core.player_guid() else {
         return;
@@ -620,7 +623,7 @@ pub(crate) fn handle_live_battlemaster_join_like_cpp(
                     range_max,
                     join_time_secs: now_secs,
                     join_time_ms: now_ms,
-                    as_group: false,
+                    as_group: join_as_group,
                     role: roles,
                     invited_instance_id: None,
                     invite_expires_ms: None,
@@ -632,7 +635,7 @@ pub(crate) fn handle_live_battlemaster_join_like_cpp(
                     average_wait_time: 0,
                     wait_time: 0,
                     unused920: 0,
-                    as_group: false,
+                    as_group: join_as_group,
                     eligible_for_matchmaking: true,
                     suspended_queue: false,
                 };

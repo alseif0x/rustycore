@@ -96,6 +96,7 @@ pub async fn ensure_represented_creature_kill_loot_like_cpp<H: LootSessionHostLi
         host,
         creature_guid,
         loot_owner_guid,
+        creature.position,
         creature.level,
         creature.entry,
         creature.loot_id,
@@ -139,10 +140,12 @@ pub fn install_represented_creature_kill_loot_if_current_like_cpp<H: LootSession
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn ensure_represented_creature_loot_like_cpp<H: LootSessionHostLikeCpp>(
     host: &mut H,
     creature_guid: ObjectGuid,
     loot_owner_guid: ObjectGuid,
+    creature_position: wow_core::Position,
     level: u8,
     entry: u32,
     loot_id: u32,
@@ -230,7 +233,70 @@ async fn ensure_represented_creature_loot_like_cpp<H: LootSessionHostLikeCpp>(
         s.represented_connected_creature_tappers_like_cpp(h, allowed_looters)
     };
 
-    // C++ `Unit::Kill` has three distinct ownership shapes:
+    // WotLK Classic 3.4.3 shared group loot: when the killing player's group
+    // uses a classic loot method (FREE_FOR_ALL..=NEED_BEFORE_GREED, i.e.,
+    // anything except Retail PERSONAL_LOOT = 5), build one shared object-owned
+    // CreatureLoot with per-looter item eligibility and Loot::FillLoot
+    // threshold/blocked rules (Loot.cpp:780-817).
+    if map_is_dungeon.is_some()
+        && let Some(plan) = represented_shared_group_creature_loot_plan_like_cpp(
+            host,
+            &connected_tappers,
+            creature_position,
+            map_is_dungeon,
+            dungeon_encounter_id,
+        )
+    {
+        if plan.eligible_tappers.is_empty() {
+            host.loot_mut()
+                .remove_cached_loot_for_owner_like_cpp(creature_guid);
+            return;
+        }
+        let Some(loot) = generate_represented_shared_group_creature_loot_like_cpp(
+            host,
+            creature_guid,
+            entry,
+            loot_id,
+            gold_min,
+            gold_max,
+            dungeon_encounter_id,
+            &plan,
+        )
+        .await
+        else {
+            return;
+        };
+        let has_loot = !loot_is_looted_like_cpp(&loot);
+        if let (Some(authority), Some(expected_generation)) =
+            (authority.as_ref(), retired_object_generation)
+        {
+            if install_represented_creature_kill_loot_if_current_like_cpp(
+                host,
+                creature_guid,
+                authority,
+                expected_generation,
+                expected_loot_lifecycle_revision,
+                Some(loot),
+                HashMap::new(),
+            ) {
+                let _ =
+                    reconcile_represented_loot_cache_like_cpp(host, creature_guid, loot_owner_guid);
+                if has_loot {
+                    advance_represented_dungeon_trash_looter_like_cpp(host, &plan.eligible_tappers);
+                }
+            } else {
+                host.loot_mut()
+                    .remove_cached_loot_for_owner_like_cpp(creature_guid);
+            }
+        } else if host.represented_local_loot_fixture_allowed_like_cpp() {
+            host.loot_mut()
+                .insert_cached_loot_for_owner_like_cpp(creature_guid, loot);
+        }
+        return;
+    }
+
+    // C++ `Unit::Kill` personal-loot ownership shapes (solo / ungrouped
+    // overworld tappers or groups explicitly set to Retail PERSONAL_LOOT = 5):
     // - overworld: one independently generated personal pool per tapper;
     // - dungeon encounter/boss: one independent, lockout-filtered pool per
     //   tapper (`GenerateDungeonEncounterPersonalLoot`);
@@ -417,7 +483,7 @@ pub async fn generate_represented_creature_loot_like_cpp<H: LootSessionHostLikeC
     gold_max: u32,
     dungeon_encounter_id: u32,
 ) -> Option<CreatureLoot> {
-    let (loot_method, loot_master, round_robin_player) =
+    let (loot_method, loot_master, round_robin_player, loot_threshold) =
         represented_creature_loot_group_state_like_cpp(host, loot_owner_guid);
     let coins = host.represented_money_loot_with_rate_like_cpp(
         gold_min,
@@ -425,7 +491,7 @@ pub async fn generate_represented_creature_loot_like_cpp<H: LootSessionHostLikeC
         host.loot_drop_rates_like_cpp().money,
     );
 
-    let items = generate_represented_creature_loot_items_like_cpp(host, loot_id)
+    let mut items = generate_represented_creature_loot_items_like_cpp(host, loot_id)
         .await
         .unwrap_or_else(|| {
             if loot_id != 0 {
@@ -436,6 +502,14 @@ pub async fn generate_represented_creature_loot_like_cpp<H: LootSessionHostLikeC
             }
             Vec::new()
         });
+    if let Some(loot_threshold) = loot_threshold {
+        apply_represented_group_loot_threshold_rules_like_cpp(
+            host,
+            &mut items,
+            loot_method,
+            loot_threshold,
+        );
+    }
 
     let loot_guid = next_represented_loot_object_guid_like_cpp(host, creature_guid)?;
     Some(CreatureLoot {
@@ -453,6 +527,257 @@ pub async fn generate_represented_creature_loot_like_cpp<H: LootSessionHostLikeC
         items,
         looted_by_player: false,
     })
+}
+
+struct SharedGroupCreatureLootPlanLikeCpp {
+    loot_method: u8,
+    loot_master: ObjectGuid,
+    loot_threshold: u8,
+    round_robin_player: ObjectGuid,
+    eligible_tappers: Vec<ObjectGuid>,
+}
+
+fn represented_shared_group_creature_loot_plan_like_cpp<H: LootSessionHostLikeCpp>(
+    host: &H,
+    connected_tappers: &[ObjectGuid],
+    creature_position: wow_core::Position,
+    map_is_dungeon: Option<bool>,
+    dungeon_encounter_id: u32,
+) -> Option<SharedGroupCreatureLootPlanLikeCpp> {
+    let group_guid = host.resolved_group_guid_like_cpp()?;
+    let registry = host.group_registry()?;
+    let group = registry.get(&group_guid)?;
+    if group.loot_method == LOOT_METHOD_PERSONAL_LIKE_CPP {
+        return None;
+    }
+
+    let map_id = host.core().player_map_id_like_cpp();
+    let eligible_tappers: Vec<ObjectGuid> = connected_tappers
+        .iter()
+        .copied()
+        .filter(|tapper| {
+            group.members.contains(tapper)
+                && host.represented_player_at_group_reward_distance_like_cpp(
+                    *tapper,
+                    map_id,
+                    creature_position,
+                )
+                && (map_is_dungeon != Some(true)
+                    || dungeon_encounter_id == 0
+                    || represented_player_is_unlocked_for_dungeon_encounter_like_cpp(
+                        host,
+                        *tapper,
+                        dungeon_encounter_id,
+                    ))
+        })
+        .collect();
+
+    if !eligible_tappers.is_empty() {
+        let _ = registry
+            .ensure_looter_transition_like_cpp(group_guid, eligible_tappers.iter().copied());
+    }
+    let group = registry.get(&group_guid)?;
+    let loot_method = group.loot_method;
+    let loot_master = if loot_method == LOOT_METHOD_MASTER_LIKE_CPP {
+        group.master_looter_guid
+    } else {
+        ObjectGuid::EMPTY
+    };
+    let round_robin_player =
+        if loot_method == LOOT_METHOD_FREE_FOR_ALL_LIKE_CPP || eligible_tappers.is_empty() {
+            ObjectGuid::EMPTY
+        } else {
+            let current_looter = group.looter_guid_like_cpp();
+            if eligible_tappers.contains(&current_looter) {
+                current_looter
+            } else {
+                eligible_tappers[0]
+            }
+        };
+
+    Some(SharedGroupCreatureLootPlanLikeCpp {
+        loot_method,
+        loot_master,
+        loot_threshold: group.loot_threshold,
+        round_robin_player,
+        eligible_tappers,
+    })
+}
+
+/// C++ `Loot::FillLoot` (`Loot.cpp:791-816`) group loot threshold and roll-block
+/// rules applied to non-FFA items that follow group loot rules.
+fn apply_represented_group_loot_threshold_rules_like_cpp<H: LootSessionHostLikeCpp>(
+    host: &H,
+    items: &mut [LootEntry],
+    loot_method: u8,
+    loot_threshold: u8,
+) {
+    for entry in items {
+        if !entry.flags.follow_loot_rules || entry.flags.freeforall {
+            continue;
+        }
+        let Some(quality) = host
+            .item_stats_store()
+            .and_then(|store| store.random_property_template(entry.item_id))
+            .and_then(|template| u8::try_from(template.quality).ok())
+        else {
+            continue;
+        };
+        if quality < loot_threshold {
+            entry.flags.under_threshold = true;
+        } else if matches!(
+            loot_method,
+            LOOT_METHOD_MASTER_LIKE_CPP
+                | LOOT_METHOD_GROUP_LIKE_CPP
+                | LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP
+        ) {
+            entry.flags.blocked = true;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn generate_represented_shared_group_creature_loot_like_cpp<H: LootSessionHostLikeCpp>(
+    host: &mut H,
+    creature_guid: ObjectGuid,
+    entry: u32,
+    loot_id: u32,
+    gold_min: u32,
+    gold_max: u32,
+    dungeon_encounter_id: u32,
+    plan: &SharedGroupCreatureLootPlanLikeCpp,
+) -> Option<CreatureLoot> {
+    let coins = host.represented_money_loot_with_rate_like_cpp(
+        gold_min,
+        gold_max,
+        host.loot_drop_rates_like_cpp().money,
+    );
+    let mut items = generate_represented_shared_creature_loot_items_like_cpp(
+        host,
+        loot_id,
+        &plan.eligible_tappers,
+    )
+    .await
+    .unwrap_or_else(|| {
+        if loot_id != 0 {
+            debug!(
+                entry,
+                loot_id, "creature loot template unavailable for represented group corpse"
+            );
+        }
+        Vec::new()
+    });
+    apply_represented_group_loot_threshold_rules_like_cpp(
+        host,
+        &mut items,
+        plan.loot_method,
+        plan.loot_threshold,
+    );
+
+    let loot_guid = next_represented_loot_object_guid_like_cpp(host, creature_guid)?;
+    let mut loot = CreatureLoot {
+        loot_guid,
+        coins,
+        unlooted_count: 0,
+        loot_type: LOOT_TYPE_CORPSE_LIKE_CPP,
+        dungeon_encounter_id,
+        loot_method: plan.loot_method,
+        loot_master: plan.loot_master,
+        round_robin_player: plan.round_robin_player,
+        player_ffa_items: Vec::new(),
+        players_looting: Vec::new(),
+        allowed_looters: Vec::new(),
+        items,
+        looted_by_player: false,
+    };
+    prepare_represented_shared_loot_generation_like_cpp(&mut loot, &plan.eligible_tappers);
+    Some(loot)
+}
+
+async fn generate_represented_shared_creature_loot_items_like_cpp<H: LootSessionHostLikeCpp>(
+    host: &mut H,
+    loot_id: u32,
+    allowed_looters: &[ObjectGuid],
+) -> Option<Vec<LootEntry>> {
+    if loot_id == 0 {
+        return Some(Vec::new());
+    }
+
+    let mut rng = host.core_mut().represented_runtime_subrng_like_cpp();
+    let stores = host.loot_stores()?;
+    let store = stores.get(&LootStoreKind::Creature)?;
+    let rates = host.loot_drop_rates_like_cpp();
+    let condition_ids =
+        store.condition_ids_for_fill_like_cpp(loot_id, LootStoreKind::Creature, stores);
+    let condition_rows =
+        load_represented_creature_loot_condition_rows_like_cpp(host, &condition_ids).await;
+    let condition_references =
+        load_represented_creature_loot_condition_reference_rows_like_cpp(host, &condition_rows)
+            .await;
+    let addon_metadata = load_item_template_addon_loot_metadata_for_item_ids_like_cpp(
+        host,
+        condition_ids.iter().map(|id| id.source_entry),
+    )
+    .await;
+    let generated = store
+        .fill_loot_with_context_like_cpp(
+            loot_id,
+            LootStoreKind::Creature,
+            stores,
+            LootFillOptions {
+                loot_mode: LOOT_MODE_DEFAULT_LIKE_CPP,
+                rates_allowed: true,
+                referenced_amount_rate: rates.item_referenced_amount,
+                item_context: ItemContext::None as u8,
+            },
+            &mut rng,
+            |item_id| {
+                host.item_storage_template(item_id)
+                    .map(|template| LootItemTemplateMetadata {
+                        max_stack: template.max_stack_size.max(1),
+                        has_multi_drop_flag: template.flags.contains(ItemFlags::MULTI_DROP),
+                        has_follow_loot_rules_flag: false,
+                    })
+            },
+            |item| host.item_drop_rate_like_cpp(item.item_id),
+            |_context| true,
+            |item_id, rng| {
+                let random_properties =
+                    generate_loot_store_random_properties_with_rng_like_cpp(host, item_id, rng);
+                LootItemRandomProperties {
+                    id: random_properties.id,
+                    seed: random_properties.seed,
+                }
+            },
+        )
+        .ok()?;
+
+    Some(
+        generated
+            .into_iter()
+            .map(|item| {
+                let metadata = addon_metadata
+                    .get(&item.item_id)
+                    .copied()
+                    .unwrap_or_default();
+                generated_shared_gameobject_loot_item_to_entry_like_cpp(
+                    item,
+                    metadata,
+                    allowed_looters,
+                    |context, looter| {
+                        represented_creature_loot_item_allowed_for_player_like_cpp(
+                            host,
+                            context,
+                            looter,
+                            &condition_rows,
+                            &condition_references,
+                            &addon_metadata,
+                        )
+                    },
+                )
+            })
+            .collect(),
+    )
 }
 
 /// Generate one independently rolled C++ personal `Loot` per supplied
@@ -520,18 +845,23 @@ async fn generate_represented_creature_personal_loot_like_cpp<H: LootSessionHost
 fn represented_creature_loot_group_state_like_cpp<H: LootSessionHostLikeCpp>(
     host: &H,
     loot_owner_guid: ObjectGuid,
-) -> (u8, ObjectGuid, ObjectGuid) {
+) -> (u8, ObjectGuid, ObjectGuid, Option<u8>) {
     let Some(group_guid) = host.resolved_group_guid_like_cpp() else {
-        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY, None);
     };
     let Some(registry) = host.group_registry() else {
-        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY, None);
     };
     let Some(group) = registry.get(&group_guid) else {
-        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+        return (0, ObjectGuid::EMPTY, ObjectGuid::EMPTY, None);
     };
 
-    (group.loot_method, group.master_looter_guid, loot_owner_guid)
+    (
+        group.loot_method,
+        group.master_looter_guid,
+        loot_owner_guid,
+        Some(group.loot_threshold),
+    )
 }
 
 async fn generate_represented_creature_loot_items_like_cpp<H: LootSessionHostLikeCpp>(

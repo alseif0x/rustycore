@@ -898,20 +898,13 @@ impl PlayerCreateData {
             write_trait_config_create_data(buf, trait_config);
         }
         if let Some(pet_stable) = &self.pet_stable {
-            // C++ `UF::StableInfo::WriteCreate` (`UpdateFields.cpp:2799-2807`).
+            // Verified `WowClassic.exe 3.4.3.54261` `StableInfo::ReadCreate`
+            // (`0x142506c80..0x14250719c`): `Pets.len (u32)`, `StableMaster (PackedGuid)`,
+            // then per-pet `StablePetInfo` without Retail's `PetSlot (u32)`.
             buf.write_uint32(pet_stable.pets.len() as u32);
             buf.write_packed_guid(&pet_stable.stable_master);
             for pet in &pet_stable.pets {
-                // C++ `UF::StablePetInfo::WriteCreate` (`UpdateFields.cpp:2730-2741`).
-                buf.write_uint32(pet.pet_slot);
-                buf.write_uint32(pet.pet_number);
-                buf.write_uint32(pet.creature_id);
-                buf.write_uint32(pet.display_id);
-                buf.write_uint32(pet.experience_level);
-                buf.write_uint8(pet.pet_flags);
-                buf.write_bits(pet.name.len() as u32, 8);
-                buf.write_string(&pet.name);
-                buf.flush_bits();
+                write_stable_pet_info_create(buf, pet);
             }
         }
 

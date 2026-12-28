@@ -197,7 +197,7 @@ pub fn controlling_player_guid_on_map_like_cpp(
     let unit = if attacker_guid.is_pet() {
         map.get_typed_pet(attacker_guid)
             .map(|p| p.creature().unit())
-    } else if attacker_guid.is_creature() {
+    } else if attacker_guid.is_creature_or_vehicle() {
         map.get_typed_creature(attacker_guid).map(|c| c.unit())
     } else {
         None

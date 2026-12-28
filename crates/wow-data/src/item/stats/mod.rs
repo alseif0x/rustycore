@@ -20,9 +20,11 @@ use wow_constants::ItemFlags;
 use crate::wdc4::Wdc4Reader;
 
 mod entries;
+mod layout;
 mod store;
 
 pub use entries::*;
+use layout::*;
 pub use store::*;
 
 #[cfg(test)]

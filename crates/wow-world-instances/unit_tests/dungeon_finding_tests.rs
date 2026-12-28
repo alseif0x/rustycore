@@ -264,7 +264,7 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
     };
     use wow_social::group::{
         GROUP_CATEGORY_INSTANCE_LIKE_CPP, GroupLfgDbStateLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP,
-        LFG_STATE_DUNGEON_LIKE_CPP, LOOT_METHOD_PERSONAL_LIKE_CPP,
+        LFG_STATE_DUNGEON_LIKE_CPP,
     };
     use wow_social::lfg_group::GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP;
 
@@ -431,7 +431,10 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
         GROUP_FLAG_LFG_LIKE_CPP | GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP
     );
     assert_eq!(grp.group_category, GROUP_CATEGORY_INSTANCE_LIKE_CPP);
-    assert_eq!(grp.loot_method, LOOT_METHOD_PERSONAL_LIKE_CPP);
+    assert_eq!(
+        grp.loot_method,
+        wow_social::group_loot::LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP
+    );
     assert_eq!(grp.lfg_kicks_left_like_cpp, LFG_GROUP_MAX_KICKS_LIKE_CPP);
     assert_eq!(grp.dungeon_difficulty_id, 2);
     assert_eq!(

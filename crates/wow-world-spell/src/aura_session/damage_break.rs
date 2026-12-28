@@ -381,7 +381,7 @@ pub fn interrupt_creature_auras_on_damage_like_cpp<H: crate::SpellEffectHostLike
     positive_damage: bool,
     absorbed_or_positive: bool,
 ) -> usize {
-    if !creature_guid.is_creature() || !absorbed_or_positive {
+    if !creature_guid.is_creature_or_vehicle() || !absorbed_or_positive {
         return 0;
     }
     let difficulty_id = host.core().current_map_difficulty_id_like_cpp();

@@ -295,7 +295,32 @@ async fn query_guild_info_roster_ranks_permissions_and_event_log_roundtrip() {
     pkt.write_packed_guid(&guild_guid);
     pkt.reset_read();
     gm.guild_cx().handle_guild_get_ranks(pkt).await;
-    assert_eq!(drain_opcodes(&gm_rx)[0].0, ServerOpcodes::GuildRanks as u16);
+    let ranks_pkts = drain_opcodes(&gm_rx);
+    assert_eq!(ranks_pkts.len(), 1);
+    assert_eq!(ranks_pkts[0].0, ServerOpcodes::GuildRanks as u16);
+    // Verify 3.4.3.54261 6-tab GuildRankData wire layout (no 16-byte shift hiding RankID=1).
+    let mut reader = WorldPacket::from_bytes(&ranks_pkts[0].1);
+    assert_eq!(
+        reader.read_uint16().unwrap(),
+        ServerOpcodes::GuildRanks as u16
+    );
+    assert_eq!(reader.read_uint32().unwrap(), 5);
+    for (idx, expected_name) in ["Guild Master", "Officer", "Veteran", "Member", "Initiate"]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(reader.read_uint8().unwrap(), idx as u8);
+        assert_eq!(reader.read_int32().unwrap(), idx as i32);
+        let _flags = reader.read_uint32().unwrap();
+        let _withdraw_gold = reader.read_uint32().unwrap();
+        for _ in 0..wow_packet::packets::guild::GUILD_BANK_MAX_TABS_WIRE {
+            let _tab_flags = reader.read_uint32().unwrap();
+            let _tab_limit = reader.read_uint32().unwrap();
+        }
+        let name_len = reader.read_bits(7).unwrap() as usize;
+        assert_eq!(reader.read_string(name_len).unwrap(), expected_name);
+    }
+    assert_eq!(reader.remaining(), 0);
 
     // 4. GuildPermissionsQuery
     gm.guild_cx()
@@ -580,18 +605,18 @@ async fn ranks_motd_info_notes_emblem_promote_demote_assign_gm_transfer_kick_lea
     );
 
     let mut p = client_pkt();
-    p.write_uint8(1);
+    p.write_uint32(1);
     p.write_int32(1);
     p.write_uint32(rank_rights::GCHAT_LISTEN | rank_rights::GCHAT_SPEAK | rank_rights::INVITE);
     p.write_uint32(500);
-    for _ in 0..8 {
+    for _ in 0..wow_packet::packets::guild::GUILD_BANK_MAX_TABS_WIRE {
         p.write_uint32(0);
         p.write_uint32(0);
     }
+    p.write_uint32(rank_rights::GCHAT_LISTEN | rank_rights::GCHAT_SPEAK);
     p.write_bits(7, 7);
     p.flush_bits();
     p.write_string("Captain");
-    p.write_uint32(rank_rights::GCHAT_LISTEN | rank_rights::GCHAT_SPEAK);
     p.reset_read();
     gm.guild_cx().handle_guild_set_rank_permissions(p).await;
     assert_eq!(

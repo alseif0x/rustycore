@@ -29,6 +29,15 @@ state = "active"
 
 [[migrations]]
 component = "core"
+database = "world"
+version = "2026.12.28.00"
+description = "align residual Sentinel Hill bandit and Stormwind rabbit heights with 54261 terrain"
+file = "../../sql/updates/world/wotlk_classic/2026_12_28_00_world.sql"
+sha256 = "d443a1d154fca3d3cb0c6151df12ffe0aa2810b7a7510444102e3298913ba872"
+state = "active"
+
+[[migrations]]
+component = "core"
 database = "auth"
 version = "2026.08.02.00"
 description = "battle pet durable allocation and receipts"

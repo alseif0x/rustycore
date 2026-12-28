@@ -174,7 +174,7 @@ pub(super) fn reconcile_area_spell_targets_and_auras_like_cpp<H: SpellExecutionH
                 true,
             )
             .is_ok()
-        } else if target_guid.is_creature() {
+        } else if target_guid.is_creature_or_vehicle() {
             let ok = host
                 .apply_creature_aura_with_provenance_like_cpp(
                     spell_id,
@@ -244,7 +244,7 @@ pub(super) fn strip_area_spell_auras_from_targets_like_cpp<H: SpellExecutionHost
                 let _ = host.remove_aura(slot);
                 crate::sync_player_cc_unit_flags_like_cpp(host);
             }
-        } else if target_guid.is_creature() {
+        } else if target_guid.is_creature_or_vehicle() {
             let matching: Vec<(u8, u32)> = host
                 .split_world_entities_ref()
                 .0
@@ -357,7 +357,7 @@ fn collect_eligible_area_aura_targets_like_cpp<H: SpellExecutionHostLikeCpp>(
                 continue;
             }
             (p.unit(), Some(p))
-        } else if cand_guid.is_creature() {
+        } else if cand_guid.is_creature_or_vehicle() {
             let Some(c) = map.get_typed_creature(cand_guid) else {
                 continue;
             };

@@ -397,7 +397,7 @@ impl GroupInfo {
                 roles: 0,
                 ready_checked: false,
             }],
-            loot_method: LOOT_METHOD_PERSONAL_LIKE_CPP,
+            loot_method: crate::group_loot::LOOT_METHOD_GROUP_LIKE_CPP,
             looter_guid: leader,
             loot_threshold: ITEM_QUALITY_UNCOMMON_LIKE_CPP,
             master_looter_guid: ObjectGuid::EMPTY,

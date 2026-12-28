@@ -313,7 +313,7 @@ pub async fn handle_update_missile_trajectory_host_like_cpp<H: PlayerMovementHos
                             .execution,
                     );
                 }
-            } else if req.guid.is_creature() {
+            } else if req.guid.is_creature_or_vehicle() {
                 let _ = managed.map_mut().with_creature_mut_like_cpp(req.guid, |c| {
                     applied = mutate_cast(&mut c.unit_mut().subsystems_mut().spells.execution);
                 });
@@ -578,7 +578,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                     return;
                 }
                 let map = managed.map();
-                let creator_guid = if req.unit_guid.is_creature() {
+                let creator_guid = if req.unit_guid.is_creature_or_vehicle() {
                     map.get_typed_creature(req.unit_guid).and_then(|c| {
                         c.unit()
                             .subsystems()

@@ -381,7 +381,7 @@ impl crate::session::HubRef<'_> {
         Vec<wow_packet::packets::update::StablePetInfoValuesUpdate>,
         ObjectGuid,
     )> {
-        use wow_entities::{PetSaveMode, PetType};
+        use wow_entities::PetType;
         use wow_packet::packets::update::StablePetInfoValuesUpdate;
 
         const PET_STABLE_ACTIVE_LIKE_CPP: u8 = 0x01;
@@ -391,36 +391,31 @@ impl crate::session::HubRef<'_> {
             let lifecycle = &player.gameplay_state().pet_lifecycle;
             let stable = &lifecycle.stable;
             let mut out = Vec::new();
-            for (idx, slot) in stable.active_pets.iter().enumerate() {
-                if let Some(pet) = slot
-                    && pet.pet_type == PetType::Hunter
-                {
+            for pet in stable.active_pets.iter().flatten() {
+                if pet.pet_type == PetType::Hunter && pet.pet_number != 0 {
                     out.push(StablePetInfoValuesUpdate {
                         stable_pet_mask: 0xFF,
-                        pet_slot: idx as u32,
                         pet_number: pet.pet_number,
                         creature_id: pet.creature_id,
                         display_id: pet.display_id,
                         experience_level: u32::from(pet.level),
                         name: pet.name.clone(),
                         pet_flags: PET_STABLE_ACTIVE_LIKE_CPP,
+                        pet_loyalty: 0,
                     });
                 }
             }
-            let first_stable_slot = PetSaveMode::stable_slot(0) as u32;
-            for (idx, slot) in stable.stabled_pets.iter().enumerate() {
-                if let Some(pet) = slot
-                    && pet.pet_type == PetType::Hunter
-                {
+            for pet in stable.stabled_pets.iter().flatten() {
+                if pet.pet_type == PetType::Hunter && pet.pet_number != 0 {
                     out.push(StablePetInfoValuesUpdate {
                         stable_pet_mask: 0xFF,
-                        pet_slot: first_stable_slot + idx as u32,
                         pet_number: pet.pet_number,
                         creature_id: pet.creature_id,
                         display_id: pet.display_id,
                         experience_level: u32::from(pet.level),
                         name: pet.name.clone(),
                         pet_flags: PET_STABLE_INACTIVE_LIKE_CPP,
+                        pet_loyalty: 0,
                     });
                 }
             }

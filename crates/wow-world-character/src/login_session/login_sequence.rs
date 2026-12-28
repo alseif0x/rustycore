@@ -937,9 +937,9 @@ fn send_guild_login_info_like_cpp<H: CharacterLoginHostLikeCpp>(
 ) {
     use wow_packet::ServerPacket;
     use wow_packet::packets::guild::{
-        GuildEventMotd, GuildEventPresenceChange, GuildMemberDailyReset, GuildRankData, GuildRanks,
+        GUILD_BANK_MAX_TABS_WIRE, GuildEventMotd, GuildEventPresenceChange, GuildMemberDailyReset,
+        GuildRankData, GuildRanks,
     };
-    use wow_social::guild::GUILD_BANK_MAX_TABS;
     use wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp;
 
     let core = host.core();
@@ -960,9 +960,9 @@ fn send_guild_login_info_like_cpp<H: CharacterLoginHostLikeCpp>(
         .ranks
         .iter()
         .map(|r| {
-            let mut tab_flags = [0u32; GUILD_BANK_MAX_TABS];
-            let mut tab_withdraw_item_limit = [0u32; GUILD_BANK_MAX_TABS];
-            for i in 0..GUILD_BANK_MAX_TABS {
+            let mut tab_flags = [0u32; GUILD_BANK_MAX_TABS_WIRE];
+            let mut tab_withdraw_item_limit = [0u32; GUILD_BANK_MAX_TABS_WIRE];
+            for i in 0..GUILD_BANK_MAX_TABS_WIRE {
                 tab_flags[i] = i32::from(r.tab_rights[i].flags) as u32;
                 tab_withdraw_item_limit[i] = r.tab_rights[i].withdraw_item_limit;
             }

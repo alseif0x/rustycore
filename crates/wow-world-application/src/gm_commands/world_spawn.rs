@@ -14,7 +14,7 @@ use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{
     Creature, GameObject, GameObjectCreateLifecycleRecord, GameObjectTemplateLifecycleRecord,
-    GoState, LootState, MAX_GAMEOBJECT_DATA, MapObjectRecord,
+    GoState, LootState, MAX_GAMEOBJECT_DATA, MapObjectRecord, UNIT_MASK_VEHICLE,
 };
 use wow_world_core::session::SessionHubHostLikeCpp;
 use wow_world_core::session::connection_identity::unix_now_ms_like_cpp;
@@ -72,14 +72,6 @@ pub(super) fn handle_npc_add<H: SessionHubHostLikeCpp>(
     };
     let locale = host.core().session_locale_name_like_cpp();
     let query_row = catalogs.object_mgr.creature.resolve_like_cpp(entry, locale);
-    let template_name = query_row
-        .as_ref()
-        .map(|t| t.name.clone())
-        .unwrap_or_else(|| format!("Creature #{entry}"));
-    let default_display = query_row
-        .as_ref()
-        .and_then(|t| t.displays.first().map(|d| d.display_id))
-        .unwrap_or(15435);
     let lifecycle_row = host
         .hub_ref()
         .catalogs
@@ -87,11 +79,31 @@ pub(super) fn handle_npc_add<H: SessionHubHostLikeCpp>(
         .template_lifecycle_store_like_cpp
         .as_ref()
         .and_then(|s| s.get(entry));
+    let template_name = query_row
+        .as_ref()
+        .map(|t| t.name.clone())
+        .or_else(|| {
+            lifecycle_row
+                .filter(|r| !r.name.is_empty())
+                .map(|r| r.name.clone())
+        })
+        .unwrap_or_else(|| format!("Creature #{entry}"));
+    let default_display = query_row
+        .as_ref()
+        .and_then(|t| t.displays.first().map(|d| d.display_id))
+        .or_else(|| lifecycle_row.and_then(|r| r.models.first().map(|m| m.creature_display_id)))
+        .unwrap_or(15435);
 
     let counter = next_gm_spawn_counter();
     let realm_id = host.core().realm_id();
+    let vehicle_id = lifecycle_row.map_or(0, |r| r.vehicle_id);
+    // C++ `Creature::Create` (`Creature.cpp:1182`): vehicle templates use `HighGuid::Vehicle`.
     let guid = ObjectGuid::create_world_object(
-        HighGuid::Creature,
+        if vehicle_id != 0 {
+            HighGuid::Vehicle
+        } else {
+            HighGuid::Creature
+        },
         0,
         realm_id,
         map_id as u16,
@@ -99,20 +111,45 @@ pub(super) fn handle_npc_add<H: SessionHubHostLikeCpp>(
         entry,
         counter as i64,
     );
+    let faction = lifecycle_row.map_or(35, |r| r.faction);
+    let npc_flags = lifecycle_row.map_or(0, |r| r.npc_flags);
+    let unit_flags = lifecycle_row.map_or(0, |r| r.unit_flags);
+    let unit_flags2 = lifecycle_row.map_or(0, |r| r.unit_flags2);
+    let unit_flags3 = lifecycle_row.map_or(0, |r| r.unit_flags3);
+    let scale = lifecycle_row
+        .map(|r| r.scale)
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(1.0);
     let mut creature = Creature::new(false);
     creature.set_spawn_id(if temporary { 0 } else { counter });
-    let unit = creature.unit_mut();
-    unit.world_mut().object_mut().create(guid);
-    unit.world_mut().object_mut().set_entry(entry);
-    unit.world_mut().set_name(&template_name);
-    let _ = unit.world_mut().set_map(map_id, instance_id);
-    unit.world_mut().relocate(pos);
-    unit.set_level(1);
-    unit.set_faction(lifecycle_row.map_or(35, |r| r.faction));
-    unit.set_display_id(default_display, true);
-    unit.set_max_health(100);
-    unit.set_health(100);
-    unit.set_death_state(DeathState::Alive);
+    {
+        let unit = creature.unit_mut();
+        unit.world_mut().object_mut().create(guid);
+        unit.world_mut().object_mut().set_entry(entry);
+        unit.world_mut().object_mut().set_scale(scale);
+        unit.world_mut().set_name(&template_name);
+        let _ = unit.world_mut().set_map(map_id, instance_id);
+        unit.world_mut().relocate(pos);
+        unit.set_level(1);
+        unit.set_max_health(100);
+        unit.set_health(100);
+        unit.set_death_state(DeathState::Alive);
+    }
+    creature.set_ai_identity_runtime(default_display, faction, npc_flags as u32, unit_flags);
+    creature.set_npc_flags2_runtime_like_cpp((npc_flags >> 32) as u32);
+    creature.set_unit_flags2_runtime_like_cpp(unit_flags2);
+    creature.set_unit_flags3_runtime_like_cpp(unit_flags3);
+    if let Some(row) = lifecycle_row {
+        for (slot, &spell_id) in row.spells.iter().enumerate() {
+            if spell_id != 0 {
+                creature.set_spell(slot, spell_id);
+            }
+        }
+    }
+    if vehicle_id != 0 {
+        creature.set_vehicle_id_runtime_like_cpp(vehicle_id);
+        creature.add_unit_type_mask_like_cpp(UNIT_MASK_VEHICLE);
+    }
 
     let Some(mgr) = host.core().canonical_map_manager.as_ref() else {
         return "Map manager unavailable.".to_string();
@@ -131,6 +168,15 @@ pub(super) fn handle_npc_add<H: SessionHubHostLikeCpp>(
         .add_map_object_record_to_map_like_cpp(record)
     {
         return format!("Failed to spawn creature {entry}: {err:?}");
+    }
+    if vehicle_id != 0 {
+        let _ = wow_world_entities::ensure_creature_vehicle_kit_on_map_like_cpp(
+            managed.map_mut(),
+            guid,
+            vehicle_id,
+            host.hub_ref().catalogs.vehicle_store.as_deref(),
+            host.hub_ref().catalogs.vehicle_seat_store.as_deref(),
+        );
     }
     let kind_label = if temporary { "temporary " } else { "" };
     format!(

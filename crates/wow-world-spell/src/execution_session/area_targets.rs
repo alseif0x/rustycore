@@ -567,7 +567,7 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
             Some(p) => (p.unit(), Some(p)),
             None => return ResolvedMultiTargetsLikeCpp::default(),
         }
-    } else if caster_guid.is_creature() {
+    } else if caster_guid.is_creature_or_vehicle() {
         match map.get_typed_creature(caster_guid) {
             Some(c) => (c.unit(), None),
             None => return ResolvedMultiTargetsLikeCpp::default(),
@@ -959,7 +959,7 @@ fn lookup_unit_on_map<'a>(
 ) -> Option<(&'a Unit, Option<&'a Player>)> {
     if guid.is_player() {
         map.get_typed_player(guid).map(|p| (p.unit(), Some(p)))
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature(guid).map(|c| (c.unit(), None))
     } else if guid.is_pet() {
         map.get_typed_pet(guid).map(|p| (p.creature().unit(), None))

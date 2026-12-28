@@ -19,9 +19,9 @@ use wow_core::ObjectGuid;
 use wow_entities::{Item, MAX_MONEY_AMOUNT, SocketedGem};
 use wow_packet::ServerPacket;
 use wow_packet::packets::guild::{
-    GuildBankItemInfoWire, GuildBankLogEntryWire, GuildBankLogQueryResults, GuildBankQueryResults,
-    GuildBankTabInfoWire, GuildBankTextQueryResult, GuildEventTabModified,
-    GuildEventTabTextChanged, ItemGemDataWire,
+    GUILD_BANK_MAX_TABS_WIRE, GuildBankItemInfoWire, GuildBankLogEntryWire,
+    GuildBankLogQueryResults, GuildBankQueryResults, GuildBankTabInfoWire,
+    GuildBankTextQueryResult, GuildEventTabModified, GuildEventTabTextChanged, ItemGemDataWire,
 };
 use wow_packet::packets::item::ItemInstance;
 use wow_packet::packets::misc::{
@@ -294,7 +294,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     }
 
     /// C++ `Guild::SendBankLog` (`Guild.cpp:2198-2219`): send `SMSG_GUILD_BANK_LOG_QUERY_RESULTS`
-    /// (`0x29E0`) for item tabs `0..purchased_tabs` or money log (`tab == GUILD_BANK_MAX_TABS = 8`).
+    /// (`0x29E0`) for item tabs `0..purchased_tabs` or money log (`tab == GUILD_BANK_MAX_TABS_WIRE = 6`
+    /// in WotLK Classic `3.4.3.54261` (`0x141bc9eaf: cmp eax, 7`), `GUILD_BANK_MAX_TABS = 8`, or `100`).
     pub(crate) fn send_guild_bank_log_like_cpp(&self, tab: i32) {
         let Ok(tab_u8) = u8::try_from(tab) else {
             return;
@@ -309,7 +310,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let now = unix_now().max(0) as u64;
-        let is_money_tab = usize::from(tab_u8) == GUILD_BANK_MAX_TABS
+        let is_money_tab = usize::from(tab_u8) == GUILD_BANK_MAX_TABS_WIRE
+            || usize::from(tab_u8) == GUILD_BANK_MAX_TABS
             || tab_u8 == GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP;
         let source_entries = if is_money_tab {
             &guild.bank_money_log

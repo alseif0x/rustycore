@@ -286,6 +286,8 @@ impl Player {
         if action.destroy_stack {
             if action.bag == INVENTORY_SLOT_BAG_0 {
                 self.remove_top_level_item(action.slot).ok()?;
+                self.inventory_runtime_mut_like_cpp()
+                    .remove_item_from_slot_like_cpp(action.slot);
             } else {
                 self.remove_bag_item(action.bag, action.slot).ok()?;
             }
@@ -438,6 +440,8 @@ impl Player {
                 self.soulbound_tradeable_items.remove(&guid);
                 if action.bag == INVENTORY_SLOT_BAG_0 {
                     self.remove_top_level_item(action.slot).ok()?;
+                    self.inventory_runtime_mut_like_cpp()
+                        .remove_item_from_slot_like_cpp(action.slot);
                 } else {
                     self.remove_bag_item(action.bag, action.slot).ok()?;
                 }
@@ -527,6 +531,8 @@ impl Player {
             self.soulbound_tradeable_items.remove(&plan.item_guid);
             if bag == INVENTORY_SLOT_BAG_0 {
                 self.remove_top_level_item(slot).ok()?;
+                self.inventory_runtime_mut_like_cpp()
+                    .remove_item_from_slot_like_cpp(slot);
             } else {
                 self.remove_bag_item(bag, slot).ok()?;
             }

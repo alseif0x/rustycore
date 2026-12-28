@@ -103,37 +103,58 @@ impl ClientPacket for BattlefieldListRequest {
     }
 }
 
-/// C++ `WorldPackets::Battleground::BattlemasterJoin`.
+/// `CMSG_BATTLEMASTER_JOIN` (`0x3520`).
+///
+/// Intentional `3.4.3.54261` binary departure from TrinityCore `BattlegroundPackets.cpp:150-157`:
+/// client writer (`0x14075c760..0x14075c826`, built in `JoinBattlefield` `0x1419a5c78..0x1419a5cf9`)
+/// sends a single `queue_id: u64` (no leading `queue_count: u32`), `roles: u8`,
+/// `blacklist_map: [i32; 2]`, `battlemaster_guid: PackedGuid`, `battlemaster_param: i32`,
+/// `instance_id: i32`, and `join_as_group: 1 bit` + `flush_bits`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BattlemasterJoin {
     pub queue_ids: Vec<u64>,
     pub roles: u8,
     pub blacklist_map: [i32; 2],
+    pub battlemaster_guid: ObjectGuid,
+    pub battlemaster_param: i32,
+    pub instance_id: i32,
+    pub join_as_group: bool,
 }
 
 impl ClientPacket for BattlemasterJoin {
     const OPCODE: ClientOpcodes = ClientOpcodes::BattlemasterJoin;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let queue_count = pkt.read_uint32()? as usize;
+        let queue_id = pkt.read_uint64()?;
         let roles = pkt.read_uint8()?;
         let blacklist_map = [pkt.read_int32()?, pkt.read_int32()?];
-        let mut queue_ids = Vec::with_capacity(queue_count);
-        for _ in 0..queue_count {
-            queue_ids.push(pkt.read_uint64()?);
-        }
+        let battlemaster_guid = pkt.read_packed_guid()?;
+        let battlemaster_param = pkt.read_int32()?;
+        let instance_id = pkt.read_int32()?;
+        let join_as_group = pkt.read_bit()?;
+        pkt.reset_bits();
 
         Ok(Self {
-            queue_ids,
+            queue_ids: vec![queue_id],
             roles,
             blacklist_map,
+            battlemaster_guid,
+            battlemaster_param,
+            instance_id,
+            join_as_group,
         })
     }
 }
 
-/// C++ `WorldPackets::Battleground::BattlemasterJoinArena`.
+/// `CMSG_BATTLEMASTER_JOIN_ARENA` (`0x3521`).
+///
+/// Intentional `3.4.3.54261` binary departure from TrinityCore `BattlegroundPackets.cpp:159-163`:
+/// client writer (`0x14075c830..0x14075c87d`, caller `JoinArena` `0x1419a6fa5`) prepends
+/// `battlemaster_guid: PackedGuid` (`this+0x20`) before `team_size_index: u8` (`this+0x30`)
+/// and `roles: u8` (`this+0x31`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BattlemasterJoinArena {
+    pub battlemaster_guid: ObjectGuid,
     pub team_size_index: u8,
     pub roles: u8,
 }
@@ -142,31 +163,49 @@ impl ClientPacket for BattlemasterJoinArena {
     const OPCODE: ClientOpcodes = ClientOpcodes::BattlemasterJoinArena;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let battlemaster_guid = pkt.read_packed_guid()?;
+        let team_size_index = pkt.read_uint8()?;
+        let roles = pkt.read_uint8()?;
         Ok(Self {
-            team_size_index: pkt.read_uint8()?,
-            roles: pkt.read_uint8()?,
+            battlemaster_guid,
+            team_size_index,
+            roles,
         })
     }
 }
 
-/// C++ `WorldPackets::Battleground::BattlemasterJoinSkirmish`.
+/// `CMSG_BATTLEMASTER_JOIN_SKIRMISH` (`0x3522`).
+///
+/// Intentional `3.4.3.54261` binary layout (TrinityCore `Opcodes.cpp:220` leaves this opcode
+/// `Handle_NULL`; client writer `0x14075c880..0x14075c939`, callers `JoinSkirmish` `0x1419a7690`
+/// and `RequeueSkirmish` `0x1419a7740`): `battlemaster_guid: PackedGuid` (`this+0x20`),
+/// `roles: u8` (`this+0x31`), `bracket: u8` (`this+0x32`, 0-based `lua_arg1 - 1`), then 2 bits
+/// + `flush_bits`: bit 7 = `join_as_group` (`this+0x30`), bit 6 = `is_requeue` (`this+0x33`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BattlemasterJoinSkirmish {
-    pub bg_type_id: u32,
-    pub bracket_id: u32,
-    pub as_group: u8,
-    pub is_rated: u8,
+    pub battlemaster_guid: ObjectGuid,
+    pub roles: u8,
+    pub bracket: u8,
+    pub join_as_group: bool,
+    pub is_requeue: bool,
 }
 
 impl ClientPacket for BattlemasterJoinSkirmish {
     const OPCODE: ClientOpcodes = ClientOpcodes::BattlemasterJoinSkirmish;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let battlemaster_guid = pkt.read_packed_guid()?;
+        let roles = pkt.read_uint8()?;
+        let bracket = pkt.read_uint8()?;
+        let join_as_group = pkt.read_bit()?;
+        let is_requeue = pkt.read_bit()?;
+        pkt.reset_bits();
         Ok(Self {
-            bg_type_id: pkt.read_uint32()?,
-            bracket_id: pkt.read_uint32()?,
-            as_group: pkt.read_uint8()?,
-            is_rated: pkt.read_uint8()?,
+            battlemaster_guid,
+            roles,
+            bracket,
+            join_as_group,
+            is_requeue,
         })
     }
 }

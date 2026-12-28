@@ -615,7 +615,14 @@ pub fn write_active_player_data_values_update_section(
     }
     buf.flush_bits();
     if active_player_mask_has(data, 102) {
+        // Verified `WowClassic.exe 3.4.3.54261` `ActivePlayerData::ReadUpdate`
+        // (`0x14250c58a..0x14250c5ae`): reads a full byte (`0x1402c9990`, MSB
+        // `shr dl, 7`) for `PetStable.has_value()`, then `ResearchHistory::ReadUpdate`
+        // (`0x142519850`) and `StableInfo::ReadUpdate` (`0x142519b90`) each open a
+        // fresh byte-aligned BitReader (`0x800`). Flushing here corrects C++
+        // `UpdateFields.cpp:3935` so `StableInfo`'s 3-bit mask starts on the next byte.
         buf.write_bits(data.pet_stable.is_some() as u32, 1);
+        buf.flush_bits();
         if active_player_mask_has(data, 116) {
             write_research_history_values_update(buf, &data.research_history);
         }

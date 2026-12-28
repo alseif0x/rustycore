@@ -6,21 +6,19 @@
 //! Wave P2.218 Enchanting Vellum scroll checks and execution
 //! (`Spell.cpp:7472-7489`, `SpellEffects.cpp:2358-2375`, `Item.cpp:1064-1096`).
 
-use wow_constants::{InventoryResult, SpellCastResult};
+use wow_constants::{InventoryResult, ItemUpdateState, SpellCastResult};
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::spell::spell_effect_types as effect_types;
-use wow_entities::SpellCastMetadata;
+use wow_entities::{
+    INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START, SpellCastMetadata,
+};
 use wow_packet::packets::item::InventoryChangeFailure;
 use wow_packet::packets::spell::{CastFailed, SpellCastVisual, SpellTargetData};
 use wow_packet::packets::update::UpdateObject;
 
 use super::SpellExecutionHostLikeCpp;
 use super::profession_effects::apply_create_item_effect_like_cpp;
-
-const EQUIPPED_BAG_SLOT_START: u8 = 19;
-const EQUIPPED_BAG_SLOT_END: u8 = 23;
-const BACKPACK_SLOT_START: u8 = 23;
-const BACKPACK_SLOT_END: u8 = 39;
+use super::profession_loot_signals::player_backpack_slot_end_like_cpp;
 
 fn item_is_vellum_like_cpp<H: SpellExecutionHostLikeCpp>(host: &H, item_entry: u32) -> bool {
     host.hub_ref()
@@ -56,7 +54,9 @@ pub(super) fn should_award_perm_enchant_craft_skill_like_cpp<H: SpellExecutionHo
 }
 
 /// Check whether the player has room to store `1` crafted enchant scroll of `item_entry`
-/// across backpack (`23..39`) and equipped bags (`19..23`), matching `create_item_in_player_inventory_like_cpp`.
+/// across 3.4.3 backpack (`INVENTORY_SLOT_ITEM_START..backpack_end`, default `35..51`)
+/// and equipped bags (`INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END`, `30..34`),
+/// matching `create_item_in_player_inventory_like_cpp`.
 fn can_store_new_enchant_scroll_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &H,
     item_entry: u32,
@@ -71,7 +71,7 @@ fn can_store_new_enchant_scroll_like_cpp<H: SpellExecutionHostLikeCpp>(
         .core()
         .with_owned_player_like_cpp(|player| {
             let inv = player.inventory_runtime_like_cpp();
-            (EQUIPPED_BAG_SLOT_START..EQUIPPED_BAG_SLOT_END)
+            (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END)
                 .filter_map(|bag_slot| {
                     let rec = inv.inventory_items().get(&bag_slot)?;
                     let slots = host
@@ -91,16 +91,24 @@ fn can_store_new_enchant_scroll_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     host.core()
         .with_owned_player_like_cpp(|player| {
+            let backpack_end = player_backpack_slot_end_like_cpp(player);
             let inv = player.inventory_runtime_like_cpp();
             if max_stack > 1 {
                 for obj in inv.item_objects().values() {
-                    if obj.object().entry() == item_entry && obj.count() < max_stack {
+                    if obj.update_state() != ItemUpdateState::Removed
+                        && obj.object().entry() == item_entry
+                        && obj.count() < max_stack
+                    {
                         return true;
                     }
                 }
             }
-            for slot in BACKPACK_SLOT_START..BACKPACK_SLOT_END {
-                if !inv.inventory_items().contains_key(&slot) {
+            for slot in INVENTORY_SLOT_ITEM_START..backpack_end {
+                if player
+                    .get_item_by_pos(wow_entities::INVENTORY_SLOT_BAG_0, slot)
+                    .is_none()
+                    && !inv.inventory_items().contains_key(&slot)
+                {
                     return true;
                 }
             }
@@ -110,10 +118,11 @@ fn can_store_new_enchant_scroll_like_cpp<H: SpellExecutionHostLikeCpp>(
                 };
                 let bag_guid = bag_rec.guid;
                 for sub_slot in 0..slot_count {
-                    let occupied = inv
-                        .item_objects()
-                        .values()
-                        .any(|obj| obj.data().contained_in == bag_guid && obj.slot() == sub_slot);
+                    let occupied = inv.item_objects().values().any(|obj| {
+                        obj.update_state() != ItemUpdateState::Removed
+                            && obj.data().contained_in == bag_guid
+                            && obj.slot() == sub_slot
+                    });
                     if !occupied {
                         return true;
                     }
@@ -351,6 +360,10 @@ pub(super) fn try_execute_vellum_enchant_like_cpp<H: SpellExecutionHostLikeCpp>(
         }
         let remaining = current_count - 1;
         if remaining == 0 {
+            let bag_and_slot = inv
+                .item_objects()
+                .get(&target_item_guid)
+                .map(|item| (item.container_guid(), item.bag_slot(), item.slot()));
             let slot = inv
                 .inventory_items()
                 .iter()
@@ -359,10 +372,20 @@ pub(super) fn try_execute_vellum_enchant_like_cpp<H: SpellExecutionHostLikeCpp>(
                 inv.remove_item_from_slot_like_cpp(slot);
             }
             inv.remove_item_object_like_cpp(target_item_guid);
+            if let Some(slot) = slot {
+                let _ = player.remove_top_level_item(slot);
+            } else if let Some((container_guid, bag_slot, inner_slot)) = bag_and_slot
+                && !container_guid.is_empty()
+            {
+                let _ = player.remove_bag_item(bag_slot, inner_slot);
+            }
             Some(VellumConsumeOutcome::Destroyed(player.values_update(true)))
         } else {
             if let Some(item) = inv.item_objects_mut().get_mut(&target_item_guid) {
                 item.set_count(remaining);
+                if item.update_state() != ItemUpdateState::New {
+                    item.set_state(ItemUpdateState::Changed);
+                }
             }
             Some(VellumConsumeOutcome::Decremented(remaining))
         }

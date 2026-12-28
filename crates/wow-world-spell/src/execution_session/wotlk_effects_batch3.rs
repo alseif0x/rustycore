@@ -219,7 +219,7 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 let caster_faction_id = if caster_guid.is_player() {
                     map.get_typed_player(caster_guid)
                         .map(|p| p.unit().data().faction_template as u32)
-                } else if caster_guid.is_creature() {
+                } else if caster_guid.is_creature_or_vehicle() {
                     map.get_typed_creature(caster_guid)
                         .map(|c| c.unit().data().faction_template as u32)
                 } else {

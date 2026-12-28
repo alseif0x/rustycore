@@ -308,7 +308,7 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
     let (mut session, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 55);
     let toy_guid = ObjectGuid::create_item(1, 1_002);
-    let toy_slot = 23;
+    let toy_slot = wow_entities::INVENTORY_SLOT_ITEM_START;
     let toy_item_id = 30_000_u32;
     let toy_item_id_i32 = i32::try_from(toy_item_id).unwrap();
 

@@ -307,7 +307,7 @@ pub fn sync_creature_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     creature_guid: ObjectGuid,
 ) {
-    if !creature_guid.is_creature() {
+    if !creature_guid.is_creature_or_vehicle() {
         return;
     }
     let difficulty_id = host.core().current_map_difficulty_id_like_cpp();

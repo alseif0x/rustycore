@@ -12,12 +12,13 @@
 use tracing::warn;
 use wow_core::{GameTime, ObjectGuid, pack_local_wow_time_from_unix_seconds_like_cpp};
 use wow_packet::packets::guild::{
-    GuildAssignMemberRank, GuildDemoteMember, GuildEventDisbanded, GuildEventLogEntryWire,
-    GuildEventLogQueryResults, GuildEventMotd, GuildEventNewLeader, GuildEventPlayerJoined,
-    GuildEventPlayerLeft, GuildGetRanks, GuildInfoData, GuildInfoRank, GuildInvite,
-    GuildInviteByName, GuildOfficerRemoveMember, GuildPermissionsQueryResults, GuildPromoteMember,
-    GuildRankData, GuildRankTabPermissionsWire, GuildRanks, GuildRoster, GuildRosterMemberData,
-    GuildSendRankChange, GuildSetGuildMaster, QueryGuildInfo, QueryGuildInfoResponse,
+    GUILD_BANK_MAX_TABS_WIRE, GuildAssignMemberRank, GuildDemoteMember, GuildEventDisbanded,
+    GuildEventLogEntryWire, GuildEventLogQueryResults, GuildEventMotd, GuildEventNewLeader,
+    GuildEventPlayerJoined, GuildEventPlayerLeft, GuildGetRanks, GuildInfoData, GuildInfoRank,
+    GuildInvite, GuildInviteByName, GuildOfficerRemoveMember, GuildPermissionsQueryResults,
+    GuildPromoteMember, GuildRankData, GuildRankTabPermissionsWire, GuildRanks, GuildRoster,
+    GuildRosterMemberData, GuildSendRankChange, GuildSetGuildMaster, QueryGuildInfo,
+    QueryGuildInfoResponse,
 };
 use wow_packet::packets::misc::GuildCommandResult;
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
@@ -236,9 +237,9 @@ impl GuildHandlerCxLikeCpp<'_> {
             .ranks
             .iter()
             .map(|r| {
-                let mut tab_flags = [0u32; GUILD_BANK_MAX_TABS];
-                let mut tab_withdraw_item_limit = [0u32; GUILD_BANK_MAX_TABS];
-                for i in 0..GUILD_BANK_MAX_TABS {
+                let mut tab_flags = [0u32; GUILD_BANK_MAX_TABS_WIRE];
+                let mut tab_withdraw_item_limit = [0u32; GUILD_BANK_MAX_TABS_WIRE];
+                for i in 0..GUILD_BANK_MAX_TABS_WIRE {
                     tab_flags[i] = i32::from(r.tab_rights[i].flags) as u32;
                     tab_withdraw_item_limit[i] = r.tab_rights[i].withdraw_item_limit;
                 }

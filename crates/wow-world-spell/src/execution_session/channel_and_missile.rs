@@ -115,7 +115,7 @@ pub(super) fn calculate_missile_travel_time_ms_like_cpp<H: SpellExecutionHostLik
         let map = manager.find_map(key.map_id, key.instance_id)?.map();
         let caster_unit = if caster_guid.is_player() {
             map.get_typed_player(caster_guid).map(|p| p.unit())
-        } else if caster_guid.is_creature() {
+        } else if caster_guid.is_creature_or_vehicle() {
             map.get_typed_creature(caster_guid).map(|c| c.unit())
         } else if caster_guid.is_pet() {
             map.get_typed_pet(caster_guid).map(|p| p.creature().unit())
@@ -128,7 +128,7 @@ pub(super) fn calculate_missile_travel_time_ms_like_cpp<H: SpellExecutionHostLik
         let target_info = if !target_guid.is_empty() && target_guid != caster_guid {
             let target_unit = if target_guid.is_player() {
                 map.get_typed_player(target_guid).map(|p| p.unit())
-            } else if target_guid.is_creature() {
+            } else if target_guid.is_creature_or_vehicle() {
                 map.get_typed_creature(target_guid).map(|c| c.unit())
             } else if target_guid.is_pet() {
                 map.get_typed_pet(target_guid).map(|p| p.creature().unit())
@@ -274,7 +274,7 @@ pub(super) fn delayed_missile_target_still_valid_like_cpp<H: SpellExecutionHostL
     };
     let target_unit = if target_guid.is_player() {
         map.get_typed_player(target_guid).map(|p| p.unit())
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         map.get_typed_creature(target_guid).map(|c| c.unit())
     } else if target_guid.is_pet() {
         map.get_typed_pet(target_guid).map(|p| p.creature().unit())
@@ -743,7 +743,7 @@ pub async fn tick_active_channel_and_area_spells_like_cpp<H: SpellExecutionHostL
                         map.get_typed_player(target_guid).is_some_and(|p| {
                             p.unit().is_alive() && p.unit().world().object().is_in_world()
                         })
-                    } else if target_guid.is_creature() {
+                    } else if target_guid.is_creature_or_vehicle() {
                         map.get_typed_creature(target_guid).is_some_and(|c| {
                             c.unit().is_alive() && c.unit().world().object().is_in_world()
                         })

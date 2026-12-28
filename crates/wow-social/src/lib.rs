@@ -9,6 +9,7 @@ pub mod calendar;
 pub mod channel;
 pub mod channel_persistence;
 pub mod group;
+pub mod group_loot;
 pub mod group_offline_leader;
 pub mod guild;
 pub mod lfg_group;

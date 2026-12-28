@@ -51,21 +51,26 @@ fn battlefield_list_packet(list_id: i32) -> WorldPacket {
     pkt
 }
 
-fn battlemaster_join_packet(queue_ids: &[u64], roles: u8, blacklist_map: [i32; 2]) -> WorldPacket {
+fn battlemaster_join_packet(queue_id: u64, roles: u8, blacklist_map: [i32; 2]) -> WorldPacket {
+    // 3.4.3.54261 CMSG_BATTLEMASTER_JOIN (0x3520).
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(queue_ids.len() as u32);
+    pkt.write_uint64(queue_id);
     pkt.write_uint8(roles);
     pkt.write_int32(blacklist_map[0]);
     pkt.write_int32(blacklist_map[1]);
-    for queue_id in queue_ids {
-        pkt.write_uint64(*queue_id);
-    }
+    pkt.write_packed_guid(&ObjectGuid::EMPTY);
+    pkt.write_int32(0);
+    pkt.write_int32(0);
+    pkt.write_bit(false);
+    pkt.flush_bits();
     pkt.reset_read();
     pkt
 }
 
 fn battlemaster_join_arena_packet(team_size_index: u8, roles: u8) -> WorldPacket {
+    // 3.4.3.54261 CMSG_BATTLEMASTER_JOIN_ARENA (0x3521).
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&ObjectGuid::EMPTY);
     pkt.write_uint8(team_size_index);
     pkt.write_uint8(roles);
     pkt.reset_read();
@@ -199,7 +204,10 @@ async fn battlemaster_join_empty_missing_or_invalid_queue_is_silent_like_cpp() {
     let empty_store = BattlemasterListStore::default();
 
     host.battleground_cx()
-        .handle_battlemaster_join(&empty_store, battlemaster_join_packet(&[], 0x07, [10, -1]))
+        .handle_battlemaster_join(&empty_store, WorldPacket::new_empty())
+        .await;
+    host.battleground_cx()
+        .handle_battlemaster_join(&empty_store, battlemaster_join_packet(0, 0x07, [10, -1]))
         .await;
     assert!(
         host.fixtures
@@ -212,7 +220,7 @@ async fn battlemaster_join_empty_missing_or_invalid_queue_is_silent_like_cpp() {
     host.battleground_cx()
         .handle_battlemaster_join(
             &empty_store,
-            battlemaster_join_packet(&[valid_queue_id], 0x07, [10, -1]),
+            battlemaster_join_packet(valid_queue_id, 0x07, [10, -1]),
         )
         .await;
     assert!(
@@ -232,7 +240,7 @@ async fn battlemaster_join_empty_missing_or_invalid_queue_is_silent_like_cpp() {
     host.battleground_cx()
         .handle_battlemaster_join(
             &store,
-            battlemaster_join_packet(&[invalid_battleground_team_size], 0x07, [10, -1]),
+            battlemaster_join_packet(invalid_battleground_team_size, 0x07, [10, -1]),
         )
         .await;
 
@@ -258,7 +266,7 @@ async fn battlemaster_join_internal_disabled_or_already_in_bg_is_silent_like_cpp
         .battleground_cx()
         .handle_battlemaster_join(
             &internal_store,
-            battlemaster_join_packet(&[valid_queue_id], 0x07, [10, -1]),
+            battlemaster_join_packet(valid_queue_id, 0x07, [10, -1]),
         )
         .await;
     assert!(
@@ -292,7 +300,7 @@ async fn battlemaster_join_internal_disabled_or_already_in_bg_is_silent_like_cpp
         .battleground_cx()
         .handle_battlemaster_join(
             &store,
-            battlemaster_join_packet(&[valid_queue_id], 0x07, [10, -1]),
+            battlemaster_join_packet(valid_queue_id, 0x07, [10, -1]),
         )
         .await;
     assert!(
@@ -312,7 +320,7 @@ async fn battlemaster_join_internal_disabled_or_already_in_bg_is_silent_like_cpp
         .battleground_cx()
         .handle_battlemaster_join(
             &store,
-            battlemaster_join_packet(&[valid_queue_id], 0x07, [10, -1]),
+            battlemaster_join_packet(valid_queue_id, 0x07, [10, -1]),
         )
         .await;
     assert!(
@@ -338,7 +346,7 @@ async fn battlemaster_join_records_represented_queue_intent_like_cpp() {
     host.battleground_cx()
         .handle_battlemaster_join(
             &store,
-            battlemaster_join_packet(&[packed_queue_id], 0x07, [10, -1]),
+            battlemaster_join_packet(packed_queue_id, 0x07, [10, -1]),
         )
         .await;
 

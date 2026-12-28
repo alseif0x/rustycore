@@ -98,6 +98,18 @@ impl ItemSparseTemplateEntry {
     }
 }
 
+/// C++ `ItemSparseEntry` display and browse-filter subset (`Display`,
+/// `AllowableRace`, `RequiredAbility`, `RequiredLevel`) covering all items in
+/// `ItemSparse.db2`, including trade goods and consumables absent from
+/// `ItemSearchName.db2`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ItemSparseBrowseEntry {
+    pub display: String,
+    pub allowable_race: i64,
+    pub required_ability: u32,
+    pub required_level: i8,
+}
+
 /// C++ `ItemSparseEntry` fields used by `ItemEnchantmentMgr::GenerateRandomProperties`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemRandomPropertyTemplateEntry {

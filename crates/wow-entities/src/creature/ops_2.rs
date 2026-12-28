@@ -281,6 +281,9 @@ impl Creature {
         self.unit
             .set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(unit_flags3));
     }
+    pub fn set_vehicle_id_runtime_like_cpp(&mut self, vehicle_id: u32) {
+        self.lifecycle_metadata.vehicle_id = (vehicle_id != 0).then_some(vehicle_id);
+    }
     pub fn set_flags_extra_runtime_like_cpp(&mut self, flags_extra: u32) {
         self.lifecycle_metadata.flags_extra = flags_extra;
         // C++ derives `UNIT_STATE_IGNORE_PATHFINDING` from

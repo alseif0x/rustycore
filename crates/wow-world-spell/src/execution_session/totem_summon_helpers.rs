@@ -495,7 +495,7 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                         .control
                         .controlled_guids
                         .insert(guid);
-                } else if caster_guid.is_creature()
+                } else if caster_guid.is_creature_or_vehicle()
                     && let Some(owner_c) = map.get_typed_creature_mut(caster_guid)
                 {
                     owner_c

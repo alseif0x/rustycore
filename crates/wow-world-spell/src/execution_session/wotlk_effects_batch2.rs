@@ -532,7 +532,7 @@ fn apply_allow_rename_pet_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     target_guid: ObjectGuid,
 ) {
-    if !target_guid.is_pet() && !target_guid.is_creature() {
+    if !target_guid.is_pet() && !target_guid.is_creature_or_vehicle() {
         return;
     }
     host.core_mut()

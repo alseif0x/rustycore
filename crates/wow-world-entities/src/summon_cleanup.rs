@@ -39,7 +39,7 @@ fn unit_ref_on_map<'a>(map: &'a ManagedMapInnerLikeCpp, guid: ObjectGuid) -> Opt
         map.get_typed_player(guid).map(|p| p.unit())
     } else if guid.is_pet() {
         map.get_typed_pet(guid).map(|p| p.creature().unit())
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature(guid).map(|c| c.unit())
     } else {
         None
@@ -55,7 +55,7 @@ fn unit_mut_on_map<'a>(
     } else if guid.is_pet() {
         map.get_typed_pet_mut(guid)
             .map(|p| p.creature_mut().unit_mut())
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {
         None
@@ -264,7 +264,7 @@ pub fn remove_all_controlled_on_map_like_cpp(
         }
 
         // Unsummon owned temporary summons / minions / guardians / puppets (`Unit.cpp:6406-6407`).
-        let is_owned_summon = target_guid.is_creature()
+        let is_owned_summon = target_guid.is_creature_or_vehicle()
             && map.get_typed_creature(target_guid).is_some_and(|c| {
                 c.unit().subsystems().control.owner_guid == Some(owner_guid)
                     && (c.is_summon_like_cpp()

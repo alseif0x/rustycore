@@ -6,6 +6,7 @@
 //! Live RBAC-gated GM `.command` / `!command` framework
 //! (`Chat.cpp:162-198`, `cs_*.cpp`, Waves P2.212 / P2.216 / P2.224 / P2.235).
 
+mod learn;
 mod list_reset_and_sight;
 mod lookup_and_admin;
 mod moderation;
@@ -195,8 +196,8 @@ where
         Cmd::ModifySpeed => player_and_combat::handle_modify_speed(host, args),
         Cmd::ModifyScale => player_and_combat::handle_modify_scale(host, args),
         Cmd::AddItem => player_and_combat::handle_additem(host, catalogs, args).await,
-        Cmd::Learn => player_and_combat::handle_learn(host, args),
-        Cmd::Unlearn => player_and_combat::handle_unlearn(host, args),
+        Cmd::Learn => learn::handle_learn(host, args),
+        Cmd::Unlearn => learn::handle_unlearn(host, args),
         Cmd::Aura => player_and_combat::handle_aura(host, args),
         Cmd::Unaura => player_and_combat::handle_unaura(host, args),
         Cmd::Cooldown => player_and_combat::handle_cooldown(host, args),

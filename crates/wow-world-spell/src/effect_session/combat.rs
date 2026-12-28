@@ -764,7 +764,7 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
         spell_id.is_some_and(|sid| is_druid_nourish_spell_like_cpp(sid, class_options));
 
     if Some(target_guid) != host.player_guid() {
-        if target_guid.is_creature()
+        if target_guid.is_creature_or_vehicle()
             && let Some(mut mult) =
                 host.core()
                     .with_represented_creature_like_cpp(target_guid, |creature| {

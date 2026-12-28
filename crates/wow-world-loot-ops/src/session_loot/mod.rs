@@ -123,7 +123,8 @@ use wow_entities::{
     PlayerInventoryItem as InventoryItem, make_item_pos,
 };
 use wow_loot::{
-    LOOT_METHOD_GROUP_LIKE_CPP, LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP, LootClaimCommitError,
+    LOOT_METHOD_FREE_FOR_ALL_LIKE_CPP, LOOT_METHOD_GROUP_LIKE_CPP,
+    LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP, LOOT_METHOD_PERSONAL_LIKE_CPP, LootClaimCommitError,
     LootClaimError, LootClaimPayload, ROLL_VOTE_DISENCHANT_LIKE_CPP, ROLL_VOTE_GREED_LIKE_CPP,
     ROLL_VOTE_NEED_LIKE_CPP, ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP,
     ROLL_VOTE_PASS_LIKE_CPP, RepresentedLootRollVote, loot_has_over_threshold_item_like_cpp,

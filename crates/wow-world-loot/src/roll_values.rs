@@ -83,7 +83,7 @@ pub fn start_loot_roll_packet_like_cpp(
         roll_time_ms: LOOT_ROLL_TIMEOUT_MS_LIKE_CPP,
         method: loot_method,
         valid_rolls,
-        loot_roll_ineligible_reason: [0; 4],
+        loot_roll_ineligible_reason: [0; 3],
         item: LootItemData {
             item_type: 0,
             ui_type: LOOT_SLOT_TYPE_ROLL_ONGOING_LIKE_CPP,

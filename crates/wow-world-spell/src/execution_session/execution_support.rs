@@ -327,7 +327,8 @@ pub(super) fn classify_spell_effect_route_like_cpp(
     }
 
     if context.selected_aura_constructor
-        || (context.target_guid != context.player_guid && context.target_guid.is_creature())
+        || (context.target_guid != context.player_guid
+            && context.target_guid.is_creature_or_vehicle())
         || spell_info.effects().is_empty()
     {
         return SpellEffectExecutionRouteLikeCpp::ApplyAura;

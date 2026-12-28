@@ -210,7 +210,7 @@ pub(super) async fn execute_periodic_health_funnel_tick_like_cpp<H: SpellExecuti
                 Some((dmg, after))
             })
             .flatten()
-    } else if tick.caster_guid.is_creature() {
+    } else if tick.caster_guid.is_creature_or_vehicle() {
         host.core_mut()
             .mutate_canonical_creature_by_guid_like_cpp(tick.caster_guid, |creature| {
                 if !creature.unit().is_alive() {
@@ -339,7 +339,7 @@ pub(super) async fn execute_periodic_mana_leech_tick_like_cpp<H: SpellExecutionH
         host.core()
             .canonical_player_snapshot_like_cpp(|p| p.unit().is_alive())
             .unwrap_or(false)
-    } else if tick.caster_guid.is_creature() {
+    } else if tick.caster_guid.is_creature_or_vehicle() {
         host.core()
             .with_represented_creature_like_cpp(tick.caster_guid, |c| c.unit().is_alive())
             .unwrap_or(false)
@@ -400,7 +400,7 @@ pub(super) async fn execute_periodic_mana_leech_tick_like_cpp<H: SpellExecutionH
                     modify_unit_power_clamped(player.unit_mut(), power_type, gain_amount).max(0)
                 })
                 .unwrap_or(0)
-        } else if tick.caster_guid.is_creature() {
+        } else if tick.caster_guid.is_creature_or_vehicle() {
             host.core_mut()
                 .mutate_canonical_creature_by_guid_like_cpp(tick.caster_guid, |creature| {
                     modify_unit_power_clamped(creature.unit_mut(), power_type, gain_amount).max(0)

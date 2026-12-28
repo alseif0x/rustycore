@@ -52,7 +52,7 @@ pub fn register_redirect_threat_on_map_like_cpp(
             .register_redirect_threat_like_cpp(spell_id, target_guid, pct);
         return true;
     }
-    if caster_guid.is_creature()
+    if caster_guid.is_creature_or_vehicle()
         && let Some(creature) = map.get_typed_creature_mut(caster_guid)
     {
         creature
@@ -82,7 +82,7 @@ pub fn unregister_redirect_threat_on_map_like_cpp(
             .unregister_redirect_threat_like_cpp(spell_id);
         return true;
     }
-    if caster_guid.is_creature()
+    if caster_guid.is_creature_or_vehicle()
         && let Some(creature) = map.get_typed_creature_mut(caster_guid)
     {
         creature
@@ -152,7 +152,7 @@ fn read_unit_vehicle_and_accessory_on_map_like_cpp(
         map.get_typed_player(unit_guid).map_or((None, false), |p| {
             (p.unit().subsystems().vehicle.vehicle_guid, false)
         })
-    } else if unit_guid.is_creature() {
+    } else if unit_guid.is_creature_or_vehicle() {
         map.get_typed_creature(unit_guid)
             .map_or((None, false), |c| {
                 (
@@ -185,7 +185,7 @@ fn read_unit_redirect_info_on_map_like_cpp(
                 .redirect_info_like_cpp()
                 .to_vec()
         })
-    } else if unit_guid.is_creature() {
+    } else if unit_guid.is_creature_or_vehicle() {
         map.get_typed_creature(unit_guid)
             .map_or_else(Vec::new, |c| {
                 c.unit()
@@ -206,7 +206,7 @@ fn unit_exists_and_alive_on_map_like_cpp(
     if unit_guid.is_player() {
         map.get_typed_player(unit_guid)
             .is_some_and(|p| p.unit().is_alive())
-    } else if unit_guid.is_creature() {
+    } else if unit_guid.is_creature_or_vehicle() {
         map.get_typed_creature(unit_guid)
             .is_some_and(|c| c.is_alive())
     } else if unit_guid.is_pet() {
@@ -223,7 +223,7 @@ fn unit_is_player_controlled_on_map_like_cpp(
 ) -> bool {
     if unit_guid.is_player() {
         true
-    } else if unit_guid.is_creature() {
+    } else if unit_guid.is_creature_or_vehicle() {
         map.get_typed_creature(unit_guid)
             .is_some_and(|c| c.is_charmed_owned_by_player_or_player_like_cpp())
     } else if unit_guid.is_pet() {
@@ -248,7 +248,7 @@ fn set_unit_in_combat_on_map_like_cpp(
                 false,
             );
         }
-    } else if unit_guid.is_creature() {
+    } else if unit_guid.is_creature_or_vehicle() {
         if let Some(c) = map.get_typed_creature_mut(unit_guid) {
             c.unit_mut().subsystems_mut().combat.set_in_combat_with(
                 other_guid,
@@ -385,7 +385,7 @@ pub fn add_threat_with_redirects_on_map_like_cpp(
                     .combat
                     .put_threatened_by_me_ref(owner_guid, threat_ref);
             }
-        } else if target_guid.is_creature() {
+        } else if target_guid.is_creature_or_vehicle() {
             if let Some(c) = map.get_typed_creature_mut(target_guid) {
                 c.unit_mut()
                     .subsystems_mut()

@@ -180,6 +180,7 @@ where
                     item.set_count(new_count);
                     item.set_bonding(template.bonding);
                     item.bind_if_stored(wow_entities::is_bag_pos(destination.pos));
+                    let _ = item.set_state(wow_constants::ItemUpdateState::Changed);
                     Ok((new_count, previous_flags, item.item_flags_bits()))
                 })
                 .ok_or("pet reagent stack owner disappeared")??;
@@ -247,7 +248,9 @@ where
                         },
                     );
                     let _ = inventory.store_item_object_like_cpp(item);
-                    player.set_inv_slot(slot as usize, guid);
+                    player
+                        .store_top_level_item(slot, guid)
+                        .map_err(|_| "pet reagent top-level slot assignment failed")?;
                     Ok(())
                 })
                 .ok_or("pet reagent inventory field owner disappeared")??;
@@ -272,6 +275,32 @@ where
                     }],
                     map_id,
                 ));
+                let mut values = wow_entities::ActivePlayerDataValues::default();
+                if let Some(slot_ref) = values.inv_slots.get_mut(usize::from(slot)) {
+                    *slot_ref = guid;
+                    let mut mask =
+                        wow_entities::UpdateMask::new(wow_entities::ACTIVE_PLAYER_DATA_BITS);
+                    mask.set(wow_entities::ACTIVE_PLAYER_DATA_INV_SLOTS_PARENT_BIT);
+                    mask.set(
+                        wow_entities::ACTIVE_PLAYER_DATA_INV_SLOTS_FIRST_BIT + usize::from(slot),
+                    );
+                    host.core().send_player_values_update_like_cpp(
+                        &wow_entities::PlayerValuesUpdate {
+                            changed_object_type_mask: 1 << wow_entities::TYPEID_ACTIVE_PLAYER,
+                            object_data: None,
+                            unit_data: None,
+                            player_data: None,
+                            active_player_data: Some(wow_entities::ActivePlayerDataUpdate {
+                                mask,
+                                values,
+                                local_flags: 0,
+                                transport_server_time: 0,
+                                rest_info_change_masks: [0; 2],
+                            }),
+                            derived_stats: None,
+                        },
+                    );
+                }
             }
             guid
         };

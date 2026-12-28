@@ -10,7 +10,16 @@ use wow_core::ObjectGuid;
 
 use crate::{ClientPacket, PacketError, WorldPacket};
 
-pub const GUILD_BANK_MAX_TABS_WIRE: usize = 8;
+/// Wire-level bank tab slot count per guild rank in WotLK Classic `3.4.3.54261`.
+///
+/// Intentional 3.4.3.54261 wire-parity departure from `woltk-trinity-legacy`
+/// `Guild.h:53` (`GUILD_BANK_MAX_TABS = 8`): `WowClassic.exe 3.4.3.54261`
+/// reads/writes **6** `(tab_flags, tab_withdraw_item_limit)` pairs in both
+/// `SMSG_GUILD_RANKS` (`0x29C9`, `0x14073b759: mov r14d, 0x6`) and
+/// `CMSG_GUILD_SET_RANK_PERMISSIONS` (`0x3067`, `0x14075b60a: mov esi, 0x6`),
+/// and clamps `GetGuildBankTabPermissions` to `6` (`0x141c23c69: cmp r9d, 0x6`).
+/// Internal storage in `wow_social::guild::GUILD_BANK_MAX_TABS` remains `8`.
+pub const GUILD_BANK_MAX_TABS_WIRE: usize = 6;
 
 /// `CMSG_QUERY_GUILD_INFO` (`GuildPackets.cpp:20-24`).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -337,10 +346,17 @@ impl ClientPacket for GuildShiftRank {
     }
 }
 
-/// `CMSG_GUILD_SET_RANK_PERMISSIONS` (`GuildPackets.cpp:318-337`).
+/// `CMSG_GUILD_SET_RANK_PERMISSIONS` (`0x3067`, `GuildPackets.cpp:318-337`).
+///
+/// Intentional 3.4.3.54261 wire-parity departure from `woltk-trinity-legacy`
+/// `GuildPackets.cpp:318-337`: `WowClassic.exe 3.4.3.54261` (`0x14075b5b0..0x14075b6a3`)
+/// writes `rank_id` as `u32` (`0x14075b5dd`), `rank_order: i32`, `flags: u32`,
+/// `withdraw_gold_limit: u32`, **6** `(tab_flags, tab_withdraw_item_limit)` pairs
+/// (`0x14075b60a: mov esi, 0x6`), `old_flags: u32` **before** (`0x14075b635`) the
+/// 7-bit `rank_name` length (`0x14075b665` -> `0x140758d20`) + `flush_bits` + bytes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuildSetRankPermissions {
-    pub rank_id: u8,
+    pub rank_id: u32,
     pub rank_order: i32,
     pub flags: u32,
     pub withdraw_gold_limit: u32,
@@ -354,7 +370,7 @@ impl ClientPacket for GuildSetRankPermissions {
     const OPCODE: ClientOpcodes = ClientOpcodes::GuildSetRankPermissions;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let rank_id = pkt.read_uint8()?;
+        let rank_id = pkt.read_uint32()?;
         let rank_order = pkt.read_int32()?;
         let flags = pkt.read_uint32()?;
         let withdraw_gold_limit = pkt.read_uint32()?;
@@ -364,9 +380,9 @@ impl ClientPacket for GuildSetRankPermissions {
             tab_flags[i] = pkt.read_uint32()?;
             tab_withdraw_item_limit[i] = pkt.read_uint32()?;
         }
+        let old_flags = pkt.read_uint32()?;
         let rank_name_len = pkt.read_bits(7)? as usize;
         let rank_name = pkt.read_string(rank_name_len)?;
-        let old_flags = pkt.read_uint32()?;
         Ok(Self {
             rank_id,
             rank_order,

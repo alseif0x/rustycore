@@ -140,7 +140,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         }
         // Charmed/possessed creature commands (`COMMAND_ATTACK`/`FOLLOW`/`STAY`/`MOVE_TO`,
         // `ACT_REACTION`, `COMMAND_ABANDON` -> release charm).
-        if req.pet_guid.is_creature() {
+        if req.pet_guid.is_creature_or_vehicle() {
             if flag == ACT_COMMAND_LIKE_CPP && action_id as u8 == COMMAND_ABANDON_LIKE_CPP {
                 let player_guid = self.hub.shared().core.player_guid();
                 let _ =

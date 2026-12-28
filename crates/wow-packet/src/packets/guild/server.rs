@@ -441,7 +441,14 @@ impl ServerPacket for GuildMemberUpdateNote {
     }
 }
 
-/// Rank row inside `SMSG_GUILD_RANKS` (`GuildPackets.cpp:378-397`).
+/// Rank row inside `SMSG_GUILD_RANKS` (`0x29C9`, `GuildPackets.cpp:378-397`).
+///
+/// Intentional 3.4.3.54261 wire-parity departure from `woltk-trinity-legacy`
+/// `Guild.h:53` (`GUILD_BANK_MAX_TABS = 8`): `WowClassic.exe 3.4.3.54261`
+/// (`0x14073b667..0x14073b82d`, `0x14073b759: mov r14d, 0x6`) reads **6**
+/// `(tab_flags, tab_withdraw_item_limit)` pairs per rank (`GUILD_BANK_MAX_TABS_WIRE = 6`).
+/// Emitting 8 pairs shifted every rank by 16 bytes, corrupting rank names and
+/// hiding non-GM ranks so `GetGuildRosterInfo` returned `nil` for `rank_id != 0`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuildRankData {
     pub rank_id: u8,

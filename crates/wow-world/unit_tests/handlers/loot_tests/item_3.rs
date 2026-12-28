@@ -221,7 +221,6 @@ async fn loot_unit_group_loot_first_open_starts_roll_for_blocked_item_like_cpp()
     assert_eq!(start_roll.read_uint32().unwrap(), 0);
     assert_eq!(start_roll.read_uint32().unwrap(), 0);
     assert_eq!(start_roll.read_uint32().unwrap(), 0);
-    assert_eq!(start_roll.read_uint32().unwrap(), 0);
     assert_eq!(start_roll.read_uint8().unwrap(), LOOT_METHOD_GROUP_LIKE_CPP);
     assert_eq!(start_roll.read_int32().unwrap(), 0);
     assert_eq!(start_roll.read_bits(2).unwrap(), 0);

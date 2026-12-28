@@ -557,6 +557,20 @@ pub(crate) fn resolve_item_browse_meta_like_cpp(
     }
 
     if let Some(stats_store) = catalogs.stats_store.as_deref() {
+        if let Some(browse) = stats_store.browse_entry(item_id) {
+            if meta.name.is_empty() {
+                meta.name = browse.display.clone();
+            }
+            if meta.required_level == 0 && browse.required_level > 0 {
+                meta.required_level = browse.required_level as u8;
+            }
+            if meta.allowable_race == -1 && browse.allowable_race != -1 {
+                meta.allowable_race = browse.allowable_race;
+            }
+            if meta.required_ability == 0 && browse.required_ability != 0 {
+                meta.required_ability = browse.required_ability;
+            }
+        }
         if let Some(sparse) = stats_store.sparse_template(item_id) {
             if meta.inventory_type.is_none() && sparse.inventory_type >= 0 {
                 meta.inventory_type = Some(sparse.inventory_type as u8);

@@ -11,11 +11,20 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use tracing::debug;
-use wow_constants::ItemFlags;
 use wow_constants::item::ItemFieldFlags;
+use wow_constants::{ItemFlags, ItemUpdateState};
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::spell::spell_effect_types as effect_types;
-use wow_entities::{GAMEOBJECT_TYPE_TRAP, Item, LootState, Player, PlayerInventoryItem};
+use wow_entities::{
+    ACTIVE_PLAYER_DATA_BITS, ACTIVE_PLAYER_DATA_INV_SLOTS_FIRST_BIT,
+    ACTIVE_PLAYER_DATA_INV_SLOTS_PARENT_BIT, ActivePlayerDataUpdate, ActivePlayerDataValues,
+    BagValuesUpdate, CONTAINER_DATA_BITS, CONTAINER_DATA_SLOTS_FIRST_BIT,
+    CONTAINER_DATA_SLOTS_PARENT_BIT, ContainerDataUpdate, ContainerDataValues,
+    GAMEOBJECT_TYPE_TRAP, INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END,
+    INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_END, INVENTORY_SLOT_ITEM_START, Item, LootState,
+    MAX_BAG_SIZE, Player, PlayerInventoryItem, PlayerValuesUpdate, TYPEID_ACTIVE_PLAYER,
+    TYPEID_CONTAINER, UpdateMask,
+};
 use wow_packet::packets::spell::SpellTargetData;
 use wow_packet::packets::update::{ItemCreateData, ItemEnchantmentValuesUpdate, UpdateObject};
 use wow_world_core::session::{
@@ -25,16 +34,21 @@ use wow_world_core::session::{
 
 use super::SpellExecutionHostLikeCpp;
 
-/// C++ `INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END` (`19..23`).
-const EQUIPPED_BAG_SLOT_START: u8 = 19;
-const EQUIPPED_BAG_SLOT_END: u8 = 23;
-/// C++ `INVENTORY_SLOT_ITEM_START..INVENTORY_SLOT_ITEM_END` (`23..39`).
-const BACKPACK_SLOT_START: u8 = 23;
-const BACKPACK_SLOT_END: u8 = 39;
-/// C++ `INVENTORY_SLOT_BAG_0` (`Player.h`).
-const INVENTORY_SLOT_BAG_0: u8 = 255;
 /// C++ Rogue `Disarm Trap` spell ID (`SpellEffects.cpp:1603`).
 const SPELL_ROGUE_DISARM_TRAP_LIKE_CPP: i32 = 1842;
+
+/// Active 3.4.3 backpack upper bound (`Player.h:681-685`, `INVENTORY_SLOT_ITEM_START = 35`).
+/// Falls back to `INVENTORY_DEFAULT_SIZE` (16 -> `35..51`) when a bare unit-test `Player::new`
+/// leaves `num_backpack_slots == 0`.
+pub(super) fn player_backpack_slot_end_like_cpp(player: &Player) -> u8 {
+    let slot_count = match player.inventory_slot_count() {
+        0 => INVENTORY_DEFAULT_SIZE,
+        count => count,
+    };
+    INVENTORY_SLOT_ITEM_START
+        .saturating_add(slot_count)
+        .min(INVENTORY_SLOT_ITEM_END)
+}
 
 /// Deferred profession/gathering loot signal queued during spell hit and drained
 /// strictly outside `MapManager` locks in `wow-world-application::post_cast_signals`.
@@ -104,6 +118,7 @@ pub fn take_pending_profession_loot_signals_like_cpp(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CreatedItemPlacementLikeCpp {
     pub bag_slot: u8,
+    pub bag_num_slots: u8,
     pub slot_in_bag: u8,
     pub item_guid: ObjectGuid,
     pub contained_in: ObjectGuid,
@@ -112,8 +127,9 @@ pub(super) struct CreatedItemPlacementLikeCpp {
     pub total_in_inventory: i32,
 }
 
-/// Core C++ `Spell::DoCreateItem` inventory mutation searching backpack (`23..39`)
-/// and then equipped bags (`19..23`).
+/// Core C++ `Spell::DoCreateItem` inventory mutation searching 3.4.3 backpack
+/// (`INVENTORY_SLOT_ITEM_START..backpack_end`, default `35..51`) and then
+/// equipped bags (`INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END`, `30..34`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn create_item_in_player_inventory_like_cpp(
     player: &mut Player,
@@ -128,104 +144,192 @@ pub(super) fn create_item_in_player_inventory_like_cpp(
 ) -> Option<CreatedItemPlacementLikeCpp> {
     let add_count = count.max(1);
     let max_stack = max_stack.max(1);
-    let inv = player.inventory_runtime_mut_like_cpp();
+    let backpack_end = player_backpack_slot_end_like_cpp(player);
+    let in_world = player.unit().world().object().is_in_world();
 
     // 1. Try merging into an existing backpack stack first.
-    let existing_backpack = (BACKPACK_SLOT_START..BACKPACK_SLOT_END).find_map(|slot| {
-        let record = inv.inventory_items().get(&slot)?;
-        if record.entry_id != entry {
+    let existing_backpack = (INVENTORY_SLOT_ITEM_START..backpack_end).find_map(|slot| {
+        let inv = player.inventory_runtime_like_cpp();
+        let guid = player
+            .get_item_by_pos(INVENTORY_SLOT_BAG_0, slot)
+            .or_else(|| inv.inventory_items().get(&slot).map(|rec| rec.guid))?;
+        let item_obj = inv.item_objects().get(&guid)?;
+        if item_obj.object().entry() != entry || item_obj.update_state() == ItemUpdateState::Removed
+        {
             return None;
         }
-        let item_obj = inv.item_objects().get(&record.guid)?;
         let new_count = item_obj.count().checked_add(add_count)?;
-        (new_count <= max_stack).then_some((slot, record.guid, new_count))
+        (new_count <= max_stack).then_some((slot, guid, new_count))
     });
 
-    let (bag_slot, slot_in_bag, item_guid, contained_in, new_stack_count, created_new_object) =
-        if let Some((slot, guid, new_count)) = existing_backpack {
-            if let Some(item_obj) = inv.item_objects_mut().get_mut(&guid) {
-                item_obj.set_count(new_count);
-            }
-            (
-                INVENTORY_SLOT_BAG_0,
-                slot,
-                guid,
-                player_guid,
-                new_count,
-                false,
-            )
-        } else if let Some((bag_slot, slot_in_bag, guid, bag_guid, new_count)) =
-            find_existing_equipped_bag_stack(inv, bag_slot_counts, entry, add_count, max_stack)
-        {
-            if let Some(item_obj) = inv.item_objects_mut().get_mut(&guid) {
-                item_obj.set_count(new_count);
-            }
-            (bag_slot, slot_in_bag, guid, bag_guid, new_count, false)
-        } else if let Some(free_slot) = (BACKPACK_SLOT_START..BACKPACK_SLOT_END)
-            .find(|slot| !inv.inventory_items().contains_key(slot))
-        {
-            let db_guid = item_guid_generator.generate();
-            let guid = ObjectGuid::create_item(player_guid.realm_id(), db_guid);
-            let stored_count = add_count.min(max_stack);
-            let mut item = Item::new(0);
-            item.object_mut().create(guid);
-            item.object_mut().set_entry(entry);
-            item.set_owner_guid(player_guid);
-            item.set_contained_in(player_guid);
-            item.set_creator(caster_guid);
-            item.set_slot(free_slot);
-            item.set_count(stored_count);
+    let existing_bag = if existing_backpack.is_none() {
+        find_existing_equipped_bag_stack(
+            player.inventory_runtime_like_cpp(),
+            bag_slot_counts,
+            entry,
+            add_count,
+            max_stack,
+        )
+    } else {
+        None
+    };
 
-            inv.store_item_object_like_cpp(item);
-            inv.store_item_in_slot_like_cpp(
-                free_slot,
-                PlayerInventoryItem {
-                    guid,
-                    entry_id: entry,
-                    db_guid: u64::try_from(db_guid).unwrap_or(0),
-                    inventory_type,
-                },
-            );
-            (
-                INVENTORY_SLOT_BAG_0,
-                free_slot,
-                guid,
-                player_guid,
-                stored_count,
-                true,
-            )
-        } else if let Some((bag_slot, bag_guid, free_slot)) =
-            find_free_equipped_bag_slot(inv, bag_slot_counts)
-        {
-            let db_guid = item_guid_generator.generate();
-            let guid = ObjectGuid::create_item(player_guid.realm_id(), db_guid);
-            let stored_count = add_count.min(max_stack);
-            let mut item = Item::new(0);
-            item.object_mut().create(guid);
-            item.object_mut().set_entry(entry);
-            item.set_owner_guid(player_guid);
-            item.set_contained_in(bag_guid);
-            item.set_container_guid_and_slot(bag_guid, bag_slot);
-            item.set_creator(caster_guid);
-            item.set_slot(free_slot);
-            item.set_count(stored_count);
+    let free_backpack_slot = if existing_backpack.is_none() && existing_bag.is_none() {
+        (INVENTORY_SLOT_ITEM_START..backpack_end).find(|&slot| {
+            player.get_item_by_pos(INVENTORY_SLOT_BAG_0, slot).is_none()
+                && !player
+                    .inventory_runtime_like_cpp()
+                    .inventory_items()
+                    .contains_key(&slot)
+        })
+    } else {
+        None
+    };
 
-            inv.store_item_object_like_cpp(item);
-            (bag_slot, free_slot, guid, bag_guid, stored_count, true)
+    let free_bag_slot =
+        if existing_backpack.is_none() && existing_bag.is_none() && free_backpack_slot.is_none() {
+            find_free_equipped_bag_slot(player.inventory_runtime_like_cpp(), bag_slot_counts)
         } else {
-            return None;
+            None
         };
 
-    let total_in_inventory: i32 = inv
+    let (
+        bag_slot,
+        bag_num_slots,
+        slot_in_bag,
+        item_guid,
+        contained_in,
+        new_stack_count,
+        created_new_object,
+    ) = if let Some((slot, guid, new_count)) = existing_backpack {
+        if let Some(item_obj) = player
+            .inventory_runtime_mut_like_cpp()
+            .item_objects_mut()
+            .get_mut(&guid)
+        {
+            item_obj.set_count(new_count);
+            if item_obj.update_state() != ItemUpdateState::New {
+                item_obj.set_state(ItemUpdateState::Changed);
+            }
+        }
+        (
+            INVENTORY_SLOT_BAG_0,
+            0,
+            slot,
+            guid,
+            player_guid,
+            new_count,
+            false,
+        )
+    } else if let Some((bag_slot, num_slots, slot_in_bag, guid, bag_guid, new_count)) = existing_bag
+    {
+        if let Some(item_obj) = player
+            .inventory_runtime_mut_like_cpp()
+            .item_objects_mut()
+            .get_mut(&guid)
+        {
+            item_obj.set_count(new_count);
+            if item_obj.update_state() != ItemUpdateState::New {
+                item_obj.set_state(ItemUpdateState::Changed);
+            }
+        }
+        (
+            bag_slot,
+            num_slots,
+            slot_in_bag,
+            guid,
+            bag_guid,
+            new_count,
+            false,
+        )
+    } else if let Some(free_slot) = free_backpack_slot {
+        let db_guid = item_guid_generator.generate();
+        let guid = ObjectGuid::create_item(player_guid.realm_id(), db_guid);
+        let stored_count = add_count.min(max_stack);
+        let mut item = Item::new(0);
+        item.object_mut().create(guid);
+        item.object_mut().set_entry(entry);
+        item.set_owner_guid(player_guid);
+        item.set_contained_in(player_guid);
+        item.set_creator(caster_guid);
+        item.set_slot(free_slot);
+        item.set_count(stored_count);
+        if in_world {
+            item.object_mut().add_to_world();
+        }
+
+        let inv = player.inventory_runtime_mut_like_cpp();
+        inv.store_item_object_like_cpp(item);
+        inv.store_item_in_slot_like_cpp(
+            free_slot,
+            PlayerInventoryItem {
+                guid,
+                entry_id: entry,
+                db_guid: u64::try_from(db_guid).unwrap_or(0),
+                inventory_type,
+            },
+        );
+        // Keep canonical `Player` slot storage and `ActivePlayerData::InvSlots` in sync
+        // so `GetItemCount`, `TakeReagents`, `SwapItem`, `SaveToDB`, and client updates
+        // all observe the crafted item immediately.
+        let _ = player.store_top_level_item(free_slot, guid);
+        (
+            INVENTORY_SLOT_BAG_0,
+            0,
+            free_slot,
+            guid,
+            player_guid,
+            stored_count,
+            true,
+        )
+    } else if let Some((bag_slot, num_slots, bag_guid, free_slot)) = free_bag_slot {
+        let db_guid = item_guid_generator.generate();
+        let guid = ObjectGuid::create_item(player_guid.realm_id(), db_guid);
+        let stored_count = add_count.min(max_stack);
+        let mut item = Item::new(0);
+        item.object_mut().create(guid);
+        item.object_mut().set_entry(entry);
+        item.set_owner_guid(player_guid);
+        item.set_contained_in(bag_guid);
+        item.set_container_guid_and_slot(bag_guid, bag_slot);
+        item.set_creator(caster_guid);
+        item.set_slot(free_slot);
+        item.set_count(stored_count);
+        if in_world {
+            item.object_mut().add_to_world();
+        }
+
+        player
+            .inventory_runtime_mut_like_cpp()
+            .store_item_object_like_cpp(item);
+        let _ = player.store_bag_item(bag_slot, free_slot, guid);
+        (
+            bag_slot,
+            num_slots,
+            free_slot,
+            guid,
+            bag_guid,
+            stored_count,
+            true,
+        )
+    } else {
+        return None;
+    };
+
+    let total_in_inventory: i32 = player
+        .inventory_runtime_like_cpp()
         .item_objects()
         .values()
-        .filter(|obj| obj.object().entry() == entry)
+        .filter(|obj| {
+            obj.object().entry() == entry && obj.update_state() != ItemUpdateState::Removed
+        })
         .map(Item::count)
         .fold(0u32, u32::saturating_add)
         .min(i32::MAX as u32) as i32;
 
     Some(CreatedItemPlacementLikeCpp {
         bag_slot,
+        bag_num_slots,
         slot_in_bag,
         item_guid,
         contained_in,
@@ -241,9 +345,10 @@ fn find_existing_equipped_bag_stack(
     entry: u32,
     add_count: u32,
     max_stack: u32,
-) -> Option<(u8, u8, ObjectGuid, ObjectGuid, u32)> {
+) -> Option<(u8, u8, u8, ObjectGuid, ObjectGuid, u32)> {
     for &(bag_slot, num_slots) in bag_slot_counts {
-        if !(EQUIPPED_BAG_SLOT_START..EQUIPPED_BAG_SLOT_END).contains(&bag_slot) || num_slots == 0 {
+        if !(INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&bag_slot) || num_slots == 0
+        {
             continue;
         }
         let Some(bag_rec) = inv.inventory_items().get(&bag_slot) else {
@@ -252,7 +357,8 @@ fn find_existing_equipped_bag_stack(
         let bag_guid = bag_rec.guid;
         for slot in 0..num_slots {
             let found = inv.item_objects().values().find(|item| {
-                item.data().contained_in == bag_guid
+                item.update_state() != ItemUpdateState::Removed
+                    && item.data().contained_in == bag_guid
                     && item.slot() == slot
                     && item.object().entry() == entry
             });
@@ -262,6 +368,7 @@ fn find_existing_equipped_bag_stack(
             {
                 return Some((
                     bag_slot,
+                    num_slots,
                     slot,
                     item_obj.object().guid(),
                     bag_guid,
@@ -276,9 +383,10 @@ fn find_existing_equipped_bag_stack(
 fn find_free_equipped_bag_slot(
     inv: &wow_entities::PlayerInventoryRuntime,
     bag_slot_counts: &[(u8, u8)],
-) -> Option<(u8, ObjectGuid, u8)> {
+) -> Option<(u8, u8, ObjectGuid, u8)> {
     for &(bag_slot, num_slots) in bag_slot_counts {
-        if !(EQUIPPED_BAG_SLOT_START..EQUIPPED_BAG_SLOT_END).contains(&bag_slot) || num_slots == 0 {
+        if !(INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&bag_slot) || num_slots == 0
+        {
             continue;
         }
         let Some(bag_rec) = inv.inventory_items().get(&bag_slot) else {
@@ -286,20 +394,21 @@ fn find_free_equipped_bag_slot(
         };
         let bag_guid = bag_rec.guid;
         for slot in 0..num_slots {
-            let occupied = inv
-                .item_objects()
-                .values()
-                .any(|item| item.data().contained_in == bag_guid && item.slot() == slot);
+            let occupied = inv.item_objects().values().any(|item| {
+                item.update_state() != ItemUpdateState::Removed
+                    && item.data().contained_in == bag_guid
+                    && item.slot() == slot
+            });
             if !occupied {
-                return Some((bag_slot, bag_guid, slot));
+                return Some((bag_slot, num_slots, bag_guid, slot));
             }
         }
     }
     None
 }
 
-/// Publish `UpdateObject` for a crafted/created item (CREATE for new stack, VALUES count
-/// delta for merged stack) right before `SMSG_ITEM_PUSH_RESULT`.
+/// Publish `UpdateObject` for a crafted/created item (CREATE + parent `InvSlots`/`ContainerData`
+/// VALUES delta for new stack, VALUES count delta for merged stack) right before `SMSG_ITEM_PUSH_RESULT`.
 pub(super) fn publish_created_item_update_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     player_guid: ObjectGuid,
@@ -329,6 +438,55 @@ pub(super) fn publish_created_item_update_like_cpp<H: SpellExecutionHostLikeCpp>
             }],
             map_id,
         ));
+        if placement.bag_slot == INVENTORY_SLOT_BAG_0 {
+            let mut values = ActivePlayerDataValues::default();
+            if let Some(slot_ref) = values.inv_slots.get_mut(usize::from(placement.slot_in_bag)) {
+                *slot_ref = placement.item_guid;
+                let mut mask = UpdateMask::new(ACTIVE_PLAYER_DATA_BITS);
+                mask.set(ACTIVE_PLAYER_DATA_INV_SLOTS_PARENT_BIT);
+                mask.set(
+                    ACTIVE_PLAYER_DATA_INV_SLOTS_FIRST_BIT + usize::from(placement.slot_in_bag),
+                );
+                host.core()
+                    .send_player_values_update_like_cpp(&PlayerValuesUpdate {
+                        changed_object_type_mask: 1 << TYPEID_ACTIVE_PLAYER,
+                        object_data: None,
+                        unit_data: None,
+                        player_data: None,
+                        active_player_data: Some(ActivePlayerDataUpdate {
+                            mask,
+                            values,
+                            local_flags: 0,
+                            transport_server_time: 0,
+                            rest_info_change_masks: [0; 2],
+                        }),
+                        derived_stats: None,
+                    });
+            }
+        } else if usize::from(placement.slot_in_bag) < MAX_BAG_SIZE {
+            let mut slots = [ObjectGuid::EMPTY; MAX_BAG_SIZE];
+            slots[usize::from(placement.slot_in_bag)] = placement.item_guid;
+            let mut container_data_mask = UpdateMask::new(CONTAINER_DATA_BITS);
+            container_data_mask.set(CONTAINER_DATA_SLOTS_PARENT_BIT);
+            container_data_mask
+                .set(CONTAINER_DATA_SLOTS_FIRST_BIT + usize::from(placement.slot_in_bag));
+            let update = BagValuesUpdate {
+                changed_object_type_mask: 1 << TYPEID_CONTAINER,
+                object_data: None,
+                item_data: None,
+                container_data: Some(ContainerDataUpdate {
+                    mask: container_data_mask,
+                    values: ContainerDataValues {
+                        num_slots: u32::from(placement.bag_num_slots),
+                        slots,
+                    },
+                }),
+            };
+            let _ = host
+                .core()
+                .packet_publication_access_like_cpp()
+                .publish_bag_values_update_like_cpp(placement.contained_in, &update);
+        }
     } else {
         host.send_packet(&UpdateObject::item_stack_count_update(
             placement.item_guid,

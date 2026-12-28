@@ -616,22 +616,34 @@ fn active_player_dynamic_nested_values_update_match_cpp_order() {
             stable_info_mask: 0x07,
             pets: vec![StablePetInfoValuesUpdate {
                 stable_pet_mask: 0xFF,
-                pet_slot: 1,
                 pet_number: 2,
                 creature_id: 3,
                 display_id: 4,
                 experience_level: 5,
                 name: "Pet".to_string(),
                 pet_flags: 6,
+                pet_loyalty: 7,
             }],
             pets_update_mask: None,
             stable_master: ObjectGuid::EMPTY,
         },
     );
     let stable_bytes = stable.into_data();
-    assert!(stable_bytes.windows(4).any(|window| window == [1, 0, 0, 0]));
-    assert!(stable_bytes.windows(4).any(|window| window == [5, 0, 0, 0]));
-    assert!(stable_bytes.windows(3).any(|window| window == b"Pet"));
+    assert_eq!(
+        stable_bytes,
+        vec![
+            0xE0, 0x00, 0x00, 0x00, 0x30, // 3b mask(7) + 32b len(1) + 1b pet0(1) + pad
+            0xFF, // StablePetInfo mask
+            2, 0, 0, 0, // PetNumber
+            3, 0, 0, 0, // CreatureID
+            4, 0, 0, 0, // DisplayID
+            5, 0, 0, 0, // ExperienceLevel
+            6, // PetFlags (bit 6 = 0x40)
+            7, // PetLoyalty (bit 7 = 0x80)
+            3, b'P', b'e', b't', // Name (bit 5 = 0x20, read last)
+            0x00, 0x00, // StableMaster = EMPTY
+        ]
+    );
 }
 
 #[test]

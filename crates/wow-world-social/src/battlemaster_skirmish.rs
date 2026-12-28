@@ -27,8 +27,10 @@ use crate::social_host::SocialSessionHostLikeCpp;
 pub(crate) fn arena_skirmish_type_like_cpp(bg_type_id: u32, bracket_id: u32) -> u8 {
     if bg_type_id == 3 || bg_type_id == 5 {
         bg_type_id as u8
-    } else if bracket_id == 3 || bracket_id == 5 {
-        bracket_id as u8
+    } else if bracket_id == 1 || bracket_id == 3 {
+        3
+    } else if bracket_id == 2 || bracket_id == 5 {
+        5
     } else {
         2
     }
@@ -54,16 +56,17 @@ pub async fn handle_battlemaster_join_skirmish_with_catalog_like_cpp<
         }
     };
 
-    // C++ ignores IsRated here, derives 2v2/3v3/5v5 from BgTypeId/BracketId,
-    // and only applies group/leader gates when AsGroup is set. Queue add and
-    // status fanout remain represented until live BattlegroundQueue is ported.
+    // C++ ignores IsRequeue/IsRated here, derives 2v2/3v3/5v5 from 3.4.3.54261
+    // bracket (0-based lua_arg1 - 1) / roles, and only applies group/leader gates
+    // when join_as_group is set. Queue add and status fanout remain represented
+    // until live BattlegroundQueue is ported.
     let _accepted = battlemaster_join_skirmish_like_cpp(
         host,
         battlemaster_lists,
-        join.bg_type_id,
-        join.bracket_id,
-        join.as_group,
-        join.is_rated,
+        u32::from(join.roles),
+        u32::from(join.bracket),
+        u8::from(join.join_as_group),
+        u8::from(join.is_requeue),
     );
 }
 

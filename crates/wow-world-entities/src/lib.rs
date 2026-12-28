@@ -95,6 +95,7 @@ pub mod vehicle_accessories;
 #[path = "../unit_tests/vehicle_handler_actions.rs"]
 mod vehicle_handler_actions_tests;
 mod vehicle_handlers;
+mod vehicle_packets;
 pub mod vehicle_runtime;
 mod vehicle_session;
 mod visibility_session;

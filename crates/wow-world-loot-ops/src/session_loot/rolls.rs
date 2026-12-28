@@ -49,20 +49,17 @@ pub async fn represented_player_vote_on_loot_roll_with_pass_state_and_generator_
     else {
         return false;
     };
-    if represented_current_loot_roll_authority_like_cpp(host, &roll_state).is_none() {
+    let Some((_, snapshot)) = represented_current_loot_roll_authority_like_cpp(host, &roll_state)
+    else {
         cancel_represented_loot_roll_generation_mismatch_like_cpp(host, roll_key, &roll_state);
         return true;
-    }
+    };
 
     if pass_on_group_loot {
         return false;
     }
 
-    let owner_guid = roll_state.owner_guid;
-
-    let Some(loot) = host.loot().cached_loot_for_owner_like_cpp(owner_guid) else {
-        return false;
-    };
+    let loot = &snapshot.loot;
     if !matches!(
         loot.loot_method,
         LOOT_METHOD_GROUP_LIKE_CPP | LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP
@@ -79,6 +76,13 @@ pub async fn represented_player_vote_on_loot_roll_with_pass_state_and_generator_
     }) else {
         return false;
     };
+    if !roll_state
+        .voters
+        .get(&player_guid)
+        .is_some_and(|voter| voter.vote == ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP)
+    {
+        return false;
+    }
     let entry = entry.clone();
 
     let (roll_number, stored_roll_number) = match roll.roll_type {
@@ -151,7 +155,7 @@ pub async fn represented_player_vote_on_loot_roll_with_pass_state_and_generator_
 fn represented_current_loot_roll_authority_like_cpp<H: LootSessionHostLikeCpp>(
     host: &mut H,
     state: &RepresentedLootRollState,
-) -> Option<OwnedLootAuthority> {
+) -> Option<(OwnedLootAuthority, wow_loot::OwnedLootSnapshot)> {
     let OwnedLootAuthorityLookupOutcomeLikeCpp::Found(authority) =
         represented_owned_loot_authority_outcome_like_cpp(host, state.owner_guid)
     else {
@@ -161,18 +165,16 @@ fn represented_current_loot_roll_authority_like_cpp<H: LootSessionHostLikeCpp>(
     if !authority.shares_storage_like_cpp(&state.authority) {
         return None;
     }
-    let player_guid = match state.authority_scope {
-        wow_loot::OwnedLootScope::Shared => host.player_guid()?,
-        wow_loot::OwnedLootScope::Personal(player_guid) => player_guid,
-    };
-    authority
-        .snapshot_for_player_like_cpp(player_guid)
-        .is_some_and(|snapshot| {
-            snapshot.scope == state.authority_scope
-                && snapshot.generation == state.authority_generation
-                && snapshot.loot.loot_guid == state.loot_obj
-        })
-        .then_some(authority)
+    let snapshot = match state.authority_scope {
+        wow_loot::OwnedLootScope::Shared => authority.shared_snapshot_like_cpp(),
+        wow_loot::OwnedLootScope::Personal(player_guid) => {
+            authority.personal_snapshot_like_cpp(player_guid)
+        }
+    }?;
+    (snapshot.scope == state.authority_scope
+        && snapshot.generation == state.authority_generation
+        && snapshot.loot.loot_guid == state.loot_obj)
+        .then_some((authority, snapshot))
 }
 
 fn cancel_represented_loot_roll_generation_mismatch_like_cpp<H: LootSessionHostLikeCpp>(
@@ -210,16 +212,13 @@ async fn finish_represented_loot_roll_like_cpp<H: LootSessionHostLikeCpp>(
         cancel_represented_loot_roll_generation_mismatch_like_cpp(host, roll_key, state);
         return;
     }
-    let Some(authority) = represented_current_loot_roll_authority_like_cpp(host, state) else {
+    let Some((authority, snapshot)) = represented_current_loot_roll_authority_like_cpp(host, state)
+    else {
         cancel_represented_loot_roll_generation_mismatch_like_cpp(host, roll_key, state);
         return;
     };
     let owner_guid = state.owner_guid;
-    let dungeon_encounter_id = host
-        .loot()
-        .cached_loot_for_owner_like_cpp(owner_guid)
-        .map(|loot| loot.dungeon_encounter_id as i32)
-        .unwrap_or(0);
+    let dungeon_encounter_id = snapshot.loot.dungeon_encounter_id as i32;
 
     let winner_guid = winner.as_ref().map(|(guid, _)| *guid);
     let scope_player = winner_guid
@@ -348,6 +347,7 @@ async fn finish_represented_loot_roll_like_cpp<H: LootSessionHostLikeCpp>(
         owner_guid,
         loot_obj,
         loot_list_id,
+        snapshot.loot.dungeon_encounter_id,
         entry,
         winner_guid,
         winner_vote,
@@ -356,6 +356,7 @@ async fn finish_represented_loot_roll_like_cpp<H: LootSessionHostLikeCpp>(
     .await;
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn store_represented_loot_roll_winner_item_like_cpp<H: LootSessionHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
@@ -363,16 +364,12 @@ async fn store_represented_loot_roll_winner_item_like_cpp<H: LootSessionHostLike
     owner_guid: ObjectGuid,
     loot_obj: ObjectGuid,
     loot_list_id: u8,
+    dungeon_encounter_id: u32,
     entry: &LootEntry,
     winner_guid: ObjectGuid,
     winner_vote: RepresentedLootRollVote,
     claim: Option<LootClaimLease>,
 ) {
-    let dungeon_encounter_id = host
-        .loot()
-        .cached_loot_for_owner_like_cpp(owner_guid)
-        .map(|loot| loot.dungeon_encounter_id)
-        .unwrap_or(0);
     if winner_vote.vote == ROLL_VOTE_DISENCHANT_LIKE_CPP {
         let reserved_entry = claim
             .as_ref()
@@ -833,28 +830,25 @@ pub async fn tick_represented_loot_rolls_with_generator_like_cpp<H: LootSessionH
         else {
             continue;
         };
-        if represented_current_loot_roll_authority_like_cpp(host, &state).is_none() {
+        let Some((_, snapshot)) = represented_current_loot_roll_authority_like_cpp(host, &state)
+        else {
             cancel_represented_loot_roll_generation_mismatch_like_cpp(
                 host,
                 (loot_obj, loot_list_id),
                 &state,
             );
             continue;
-        }
+        };
         if state.end_time > now {
             continue;
         }
 
-        let owner_guid = state.owner_guid;
-        let Some(entry) = host
-            .loot()
-            .cached_loot_for_owner_like_cpp(owner_guid)
-            .and_then(|loot| {
-                loot.items
-                    .iter()
-                    .find(|entry| entry.loot_list_id == loot_list_id)
-                    .cloned()
-            })
+        let Some(entry) = snapshot
+            .loot
+            .items
+            .iter()
+            .find(|entry| entry.loot_list_id == loot_list_id)
+            .cloned()
         else {
             host.loot_mut()
                 .remove_represented_loot_roll_like_cpp(loot_obj, loot_list_id);

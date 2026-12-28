@@ -106,7 +106,7 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                         let _ = auras.clear_visible(slot);
                         Some((slot, pos))
                     })
-                } else if target_guid.is_creature() {
+                } else if target_guid.is_creature_or_vehicle() {
                     map.get_typed_creature_mut(target_guid)
                         .and_then(|creature| {
                             let pos = creature.unit().world().position();
