@@ -24,8 +24,9 @@ use crate::group::{
     GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_FLAG_LFG_LIKE_CPP, GroupDifficultyKindLikeCpp,
     GroupInfo, GroupLfgDbStateLikeCpp, GroupMemberRemovalKindLikeCpp,
     GroupPersistenceIntentLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP, LFG_STATE_DUNGEON_LIKE_CPP,
-    LFG_STATE_FINISHED_DUNGEON_LIKE_CPP, LOOT_METHOD_PERSONAL_LIKE_CPP,
+    LFG_STATE_FINISHED_DUNGEON_LIKE_CPP,
 };
+use crate::group_loot::LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP;
 
 /// Snapshot returned by [`crate::group::GroupRegistry::lfg_group_dungeon_entry_for_player_like_cpp`]
 /// for `LFGMgr::TeleportPlayer` (`LFGMgr.cpp:1366-1370`) and `LFGMgr::JoinLfg` `isContinue`
@@ -90,17 +91,18 @@ pub struct LfgGroupMakeOutcomeLikeCpp {
 /// C++ `GROUP_FLAG_LFG_RESTRICTED` (`Group.h:98`, `Script_HasLFGRestrictions()`).
 pub const GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP: u16 = 0x004;
 
-/// C++ `Group::ConvertToLFG` (`Group.cpp:263-279`, state transition only).
+/// C++ `Group::ConvertToLFG` (`Group.cpp:263-279`, WotLK 3.4.3 RDF loot method).
 ///
 /// Sets `GROUP_FLAG_LFG | GROUP_FLAG_LFG_RESTRICTED`, switches category to
-/// `GROUP_CATEGORY_INSTANCE`, forces `PERSONAL_LOOT`, and initializes
+/// `GROUP_CATEGORY_INSTANCE`, forces `NEED_BEFORE_GREED` (`4`; Retail `5`
+/// yields `"ERROR!"` in `WowClassic.exe 3.4.3.54261`), and initializes
 /// `lfg_kicks_left_like_cpp` to `LFG_GROUP_MAX_KICKS` (`3`) when transitioning
 /// from a non-LFG group (preserving remaining kicks on backfill updates).
 pub fn convert_to_lfg_like_cpp(group: &mut GroupInfo) {
     let was_lfg = group.is_lfg_group_like_cpp();
     group.group_flags |= GROUP_FLAG_LFG_LIKE_CPP | GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP;
     group.group_category = GROUP_CATEGORY_INSTANCE_LIKE_CPP;
-    group.loot_method = LOOT_METHOD_PERSONAL_LIKE_CPP;
+    group.loot_method = LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP;
     if !was_lfg {
         group.lfg_kicks_left_like_cpp = LFG_GROUP_MAX_KICKS_LIKE_CPP;
     }
@@ -549,7 +551,7 @@ mod tests {
             GROUP_FLAG_LFG_LIKE_CPP | GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP
         );
         assert_eq!(grp.group_category, GROUP_CATEGORY_INSTANCE_LIKE_CPP);
-        assert_eq!(grp.loot_method, LOOT_METHOD_PERSONAL_LIKE_CPP);
+        assert_eq!(grp.loot_method, LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP);
         assert_eq!(grp.lfg_kicks_left_like_cpp, LFG_GROUP_MAX_KICKS_LIKE_CPP);
         assert_eq!(grp.dungeon_difficulty_id, 2);
         assert_eq!(grp.get_lfg_roles_like_cpp(p1), 0x03);
@@ -658,7 +660,7 @@ mod tests {
         let grp = registry.get(&premade_id).unwrap();
         assert_eq!(grp.leader_guid, p1);
         assert_eq!(grp.members, vec![p1, p2, p3, p4]);
-        assert_eq!(grp.loot_method, LOOT_METHOD_PERSONAL_LIKE_CPP);
+        assert_eq!(grp.loot_method, LOOT_METHOD_NEED_BEFORE_GREED_LIKE_CPP);
         assert_eq!(grp.group_category, GROUP_CATEGORY_INSTANCE_LIKE_CPP);
         assert_eq!(grp.lfg_kicks_left_like_cpp, 3);
         assert!(registry.get(&old_duo_id).is_none());

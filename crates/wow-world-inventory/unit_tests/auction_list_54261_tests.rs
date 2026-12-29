@@ -591,3 +591,80 @@ fn pending_sales_selects_only_delayed_auction_sold_mails_and_encodes_0x26f5() {
     assert_eq!(r.read_uint32().unwrap(), 1);
     assert_eq!(r.read_uint64().unwrap(), 501);
 }
+
+#[test]
+fn browse_falls_back_to_item_sparse_display_when_absent_from_item_search_name() {
+    // WoW 3.4.3 ItemSearchName.db2 omits trade goods & consumables such as Linen Cloth (2589);
+    // Auction House BrowseName filtering must fall back to ItemSparse.db2 Display/metadata.
+    let mut catalogs = make_catalogs();
+    let stats_store = wow_data::ItemStatsStore::from_random_property_templates([(
+        2589,
+        wow_data::ItemRandomPropertyTemplateEntry {
+            item_level: 5,
+            quality: 1,
+            inventory_type: 0,
+        },
+    )])
+    .with_browse_entries([(
+        2589,
+        wow_data::ItemSparseBrowseEntry {
+            display: "Linen Cloth".to_string(),
+            allowable_race: -1,
+            required_ability: 0,
+            required_level: 0,
+        },
+    )]);
+    catalogs.stats_store = Some(Arc::new(stats_store));
+
+    let pool = vec![
+        make_auction_item(10, 2589, 5, 100, 200, 10_000),
+        make_auction_item(11, 1001, 1, 5_000, 12_000, 10_000),
+    ];
+
+    let sub_req = AuctionListItemsRequest {
+        quality: -1,
+        name: "linen cloth".to_string(),
+        exact_match: false,
+        ..Default::default()
+    };
+    let sub_res = filter_sort_page_browse_items_like_cpp(
+        pool.clone(),
+        &catalogs,
+        &sub_req,
+        None,
+        Some(AUCTION_LIST_PAGE_SIZE_LIKE_CPP),
+    );
+    assert_eq!(sub_res.total_count, 1);
+    assert_eq!(sub_res.items[0].auction_id, 10);
+
+    let exact_req = AuctionListItemsRequest {
+        quality: -1,
+        name: "LINEN CLOTH".to_string(),
+        exact_match: true,
+        ..Default::default()
+    };
+    let exact_res = filter_sort_page_browse_items_like_cpp(
+        pool.clone(),
+        &catalogs,
+        &exact_req,
+        None,
+        Some(AUCTION_LIST_PAGE_SIZE_LIKE_CPP),
+    );
+    assert_eq!(exact_res.total_count, 1);
+    assert_eq!(exact_res.items[0].auction_id, 10);
+
+    let miss_req = AuctionListItemsRequest {
+        quality: -1,
+        name: "Wool Cloth".to_string(),
+        exact_match: false,
+        ..Default::default()
+    };
+    let miss_res = filter_sort_page_browse_items_like_cpp(
+        pool,
+        &catalogs,
+        &miss_req,
+        None,
+        Some(AUCTION_LIST_PAGE_SIZE_LIKE_CPP),
+    );
+    assert_eq!(miss_res.total_count, 0);
+}

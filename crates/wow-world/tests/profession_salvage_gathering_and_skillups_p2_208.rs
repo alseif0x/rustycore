@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use wow_constants::item::ItemFieldFlags;
 use wow_constants::unit::{UnitFlags, UnitFlags3};
-use wow_constants::{ClientOpcodes, DeathState, ItemFlags, ServerOpcodes};
+use wow_constants::{ClientOpcodes, DeathState, ItemFlags, ServerOpcodes, SpellCastResult};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::map::MAP_COMMON;
@@ -31,13 +31,15 @@ use wow_data::{
     AreaTableEntry, AreaTableStore, CreatureDifficultyRecordLikeCpp,
     CreatureDifficultyStoreLikeCpp, DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp,
     FishingBaseSkillStoreLikeCpp, ItemDisenchantLootEntry, ItemDisenchantLootStore,
-    ItemRandomPropertyTemplateEntry, ItemRecord, ItemSparseTemplateEntry, ItemStatsStore,
-    ItemStore, LockEntry, LockStore, MapEntry, MapStore, SkillLineAbilityRecord, SkillLineEntry,
-    SkillLineStore, SkillStore, SkillTiersStoreLikeCpp, SpellCategoryStore, SpellClassOptionsStore,
-    SpellDurationStore, SpellEffectInfo, SpellInfo, SpellXSpellVisualStore,
+    ItemEffectStore, ItemRandomPropertyTemplateEntry, ItemRecord, ItemSparseTemplateEntry,
+    ItemStatsStore, ItemStore, LockEntry, LockStore, MapEntry, MapStore, SkillLineAbilityRecord,
+    SkillLineEntry, SkillLineStore, SkillStore, SkillTiersStoreLikeCpp, SpellCastCostStoreLikeCpp,
+    SpellCategoryStore, SpellClassOptionsStore, SpellDurationStore, SpellEffectInfo, SpellInfo,
+    SpellReagentsEntry, SpellXSpellVisualStore,
 };
 use wow_entities::{
-    Creature, GAMEOBJECT_TYPE_TRAP, GameObject, Item, LootState, MapObjectRecord, Player,
+    Creature, GAMEOBJECT_TYPE_TRAP, GameObject, INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_0,
+    INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START, Item, LootState, MapObjectRecord, Player,
     PlayerInventoryItem, PlayerSkillLoadState, PlayerSkillRecord, SpellCastMetadata,
 };
 use wow_loot::{LootStore, LootStoreItem, LootStoreKind, LootStores, LootTemplateRow};
@@ -406,6 +408,7 @@ fn add_item(
             inventory_type: None,
         },
     );
+    let _ = p.store_top_level_item(slot, iguid);
     iguid
 }
 
@@ -731,6 +734,7 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
         player.unit_mut().set_max_health(5_000);
         player.unit_mut().set_health(5_000);
         player.unit_mut().set_death_state(DeathState::Alive);
+        player.set_inventory_slot_count(INVENTORY_DEFAULT_SIZE);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
         mgr.attach_player_like_cpp(
             h,
@@ -837,7 +841,15 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
         50,
         300,
     );
-    let sword_guid = add_item(&manager, MAP_ID, player_guid, 23, 5001, ITEM_GREEN_SWORD, 1);
+    let sword_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START,
+        5001,
+        ITEM_GREEN_SWORD,
+        1,
+    );
     let _ = drain_opcodes(&send_rx);
     exec_spell(
         &mut session,
@@ -912,8 +924,24 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
     );
 
     // 2. Prospecting & Milling: 5-stack loot + consume 5 on release, reject < 5
-    let ore_guid = add_item(&manager, MAP_ID, player_guid, 24, 5002, ITEM_ORE, 7);
-    let herb_guid = add_item(&manager, MAP_ID, player_guid, 25, 5003, ITEM_HERB, 6);
+    let ore_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 1,
+        5002,
+        ITEM_ORE,
+        7,
+    );
+    let herb_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 2,
+        5003,
+        ITEM_HERB,
+        6,
+    );
     exec_spell(
         &mut session,
         &catalogs,
@@ -1206,10 +1234,29 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
         LOOT_ERROR_ALREADY_PICKPOCKETED_LIKE_CPP
     );
 
-    // 5. CreateItem: equipped bag spillover + UpdateObject CREATE + UpdateCraftSkill + NO_SKILL_INCREASE
+    // 5. CreateItem: equipped bag spillover + UpdateObject CREATE + Container VALUES + UpdateCraftSkill + NO_SKILL_INCREASE
     set_skill(&manager, MAP_ID, player_guid, 129, 20, 150);
-    let bag_guid = add_item(&manager, MAP_ID, player_guid, 19, 6000, ITEM_BAG_4SLOT, 1);
-    for slot in 23u8..39u8 {
+    let bag_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_BAG_START,
+        6000,
+        ITEM_BAG_4SLOT,
+        1,
+    );
+    {
+        let mut mgr = manager.lock().unwrap();
+        mgr.find_map_mut(MAP_ID, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player_guid)
+            .unwrap()
+            .register_bag_storage(INVENTORY_SLOT_BAG_START, bag_guid, 4)
+            .unwrap();
+    }
+    let backpack_end = INVENTORY_SLOT_ITEM_START + INVENTORY_DEFAULT_SIZE;
+    for slot in INVENTORY_SLOT_ITEM_START..backpack_end {
         if manager
             .lock()
             .unwrap()
@@ -1249,13 +1296,19 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
     assert!(
         craft_pkts
             .iter()
-            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+            .filter(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+            .count()
+            >= 2,
+        "equipped-bag craft must emit Item CREATE + ContainerData Slots VALUES UpdateObject"
     );
-    assert!(
-        craft_realm_pkts
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
-    );
+    let push_bytes = craft_realm_pkts
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
+        .expect("ItemPushResult emitted");
+    let mut push_wp = WorldPacket::from_bytes(&push_bytes.1);
+    assert_eq!(push_wp.read_packed_guid().unwrap(), player_guid);
+    assert_eq!(push_wp.read_uint8().unwrap(), INVENTORY_SLOT_BAG_START);
+    assert_eq!(push_wp.read_int32().unwrap(), 0);
     assert_eq!(read_skill(&manager, MAP_ID, player_guid, 129), 21);
     assert!(
         manager
@@ -1282,7 +1335,15 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
     assert_eq!(read_skill(&manager, MAP_ID, player_guid, 129), 21);
 
     // 6. OpenLock: locked item validation/unlock/skill-up + Rogue Disarm Trap (1842)
-    let lockbox_guid = add_item(&manager, MAP_ID, player_guid, 26, 7001, ITEM_LOCKBOX, 1);
+    let lockbox_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 3,
+        7001,
+        ITEM_LOCKBOX,
+        1,
+    );
     set_skill(
         &manager,
         MAP_ID,
@@ -1466,4 +1527,276 @@ async fn p2_208_salvage_gathering_crafting_open_lock_and_fishing_skillups() {
             expected
         );
     }
+}
+
+#[tokio::test]
+async fn p2_208_first_aid_linen_bandage_consumes_reagents_and_publishes_343_backpack_slots() {
+    const MAP_ID: u32 = 0;
+    const SPELL_CRAFT_LINEN: i32 = 3_275;
+    const ITEM_LINEN_CLOTH: u32 = 2_589;
+    const ITEM_LINEN_BANDAGE: u32 = 1_251;
+
+    let (mut spell_store, misc_store) = build_spell_store(vec![(
+        SPELL_CRAFT_LINEN,
+        [0; 15],
+        db2_eff(
+            1,
+            SPELL_CRAFT_LINEN,
+            SPELL_EFFECT_CREATE_ITEM,
+            1,
+            0,
+            ITEM_LINEN_BANDAGE as i32,
+            1,
+        ),
+    )]);
+    Arc::get_mut(&mut spell_store)
+        .expect("unique SpellStore Arc")
+        .install_effective_cast_costs_like_cpp(
+            SpellCastCostStoreLikeCpp::from_effective_rows_like_cpp(
+                [SpellReagentsEntry {
+                    id: 19_602,
+                    spell_id: SPELL_CRAFT_LINEN,
+                    reagent: [ITEM_LINEN_CLOTH as i32, 0, 0, 0, 0, 0, 0, 0],
+                    reagent_count: [1, 0, 0, 0, 0, 0, 0, 0],
+                }],
+                [],
+            ),
+        );
+
+    let item_store = Arc::new(ItemStore::from_records([
+        item_record(ITEM_LINEN_CLOTH, 7, 5),
+        item_record(ITEM_LINEN_BANDAGE, 0, 7),
+    ]));
+    let item_stats = Arc::new(ItemStatsStore::from_sparse_and_random_property_templates(
+        [
+            (ITEM_LINEN_CLOTH, sparse(0, 20, 0, 5, 0)),
+            (ITEM_LINEN_BANDAGE, sparse(0, 20, 0, 5, 0)),
+        ],
+        [],
+    ));
+
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let player_guid = ObjectGuid::create_player(1, 208_02);
+    let handle = {
+        let mut mgr = manager.lock().unwrap();
+        mgr.create_world_map(MAP_ID, 0);
+        let mut player = Box::new(Player::new(Some(208_02), false));
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
+        player.unit_mut().set_race(1);
+        player.unit_mut().set_class(6);
+        player.unit_mut().set_level(55);
+        player.unit_mut().set_max_health(5_000);
+        player.unit_mut().set_health(5_000);
+        player.unit_mut().set_death_state(DeathState::Alive);
+        player.set_inventory_slot_count(INVENTORY_DEFAULT_SIZE);
+        player
+            .inventory_runtime_mut_like_cpp()
+            .set_equipment_inventory_authority_complete_like_cpp(true);
+        let h = mgr.install_detached_player_like_cpp(player).unwrap();
+        mgr.attach_player_like_cpp(
+            h,
+            MapKey::new(MAP_ID, 0),
+            Position::new(10.0, 10.0, 0.0, 0.0),
+        )
+        .unwrap();
+        h
+    };
+    let (_ptx, prx) = flume::bounded(8);
+    let (send_tx, send_rx) = flume::unbounded();
+    let (realm_tx, realm_rx) = flume::unbounded();
+    let mut session = WorldSession::new(
+        208_02,
+        "P2208CRAFT".into(),
+        0,
+        2,
+        2,
+        54261,
+        vec![],
+        "enUS".into(),
+        prx,
+        send_tx,
+        build_dispatch_table(),
+    );
+    session.set_canonical_map_manager(Arc::clone(&manager));
+    {
+        let core = SessionHubHostLikeCpp::core_mut(&mut session);
+        core.install_realm_send_channel_for_test(realm_tx);
+        core.player_guid = Some(player_guid);
+        core.player_handle_like_cpp = Some(handle);
+        core.current_map_id = MAP_ID as u16;
+    }
+    {
+        let cat = wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut session);
+        cat.spell_catalogs.spell_store = Some(spell_store);
+        cat.spell_catalogs.spell_misc_store = Some(misc_store);
+        cat.spell_catalogs.spell_duration_store =
+            Some(Arc::new(SpellDurationStore::from_entries([])));
+        cat.difficulty_store = Some(Arc::new(DifficultyStore::from_entries([])));
+    }
+    session.set_item_store(item_store);
+    session.set_item_stats_store(item_stats);
+    session.set_item_effect_store(Arc::new(ItemEffectStore::from_entries([])));
+    session.set_spell_category_store(Arc::new(SpellCategoryStore::from_entries([])));
+    session.set_spell_class_options_store(Arc::new(SpellClassOptionsStore::from_entries([])));
+    wow_world::session::install_serverside_spell_catalog(
+        &mut session,
+        Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()),
+    );
+    session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
+        spell_x_spell_visual_store: Some(Arc::new(SpellXSpellVisualStore::from_entries([]))),
+        ..Default::default()
+    });
+    wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
+    session.set_state(SessionState::LoggedIn);
+
+    let cloth_guid = add_item(
+        &manager,
+        MAP_ID,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START,
+        9001,
+        ITEM_LINEN_CLOTH,
+        2,
+    );
+    let catalogs = SessionHandlerCatalogsLikeCpp::default();
+    let _ = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&realm_rx);
+
+    let client_meta = SpellCastMetadata {
+        from_client: true,
+        ..Default::default()
+    };
+
+    // Cast 1: Linen Cloth 2 -> 1, Linen Bandage created in 3.4.3 backpack slot 36 (`INVENTORY_SLOT_ITEM_START + 1`).
+    let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+        &mut session,
+        catalogs.id_generators.item.as_ref(),
+        catalogs.creature_spawns.as_ref(),
+        SPELL_CRAFT_LINEN,
+        player_guid,
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, SPELL_CRAFT_LINEN as u32, 1),
+        SpellCastVisual::default(),
+        SpellTargetData::default(),
+        client_meta,
+    )
+    .await;
+    let cast1_inst = drain_opcodes(&send_rx);
+    let cast1_realm = drain_opcodes(&realm_rx);
+    assert!(
+        cast1_inst
+            .iter()
+            .filter(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+            .count()
+            >= 3,
+        "cast 1 must publish reagent stack decrement + created item CREATE + Player InvSlots VALUES"
+    );
+    let push1 = cast1_realm
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
+        .expect("cast 1 ItemPushResult");
+    let mut push1_wp = WorldPacket::from_bytes(&push1.1);
+    assert_eq!(push1_wp.read_packed_guid().unwrap(), player_guid);
+    assert_eq!(push1_wp.read_uint8().unwrap(), INVENTORY_SLOT_BAG_0);
+    assert_eq!(
+        push1_wp.read_int32().unwrap(),
+        i32::from(INVENTORY_SLOT_ITEM_START + 1)
+    );
+    let (cloth_after_1, bandage_slot_guid, inv_slot_36) = {
+        let mgr = manager.lock().unwrap();
+        let p = mgr
+            .find_map(MAP_ID, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(player_guid)
+            .unwrap();
+        let cloth_cnt = p.inventory_runtime_like_cpp().item_objects()[&cloth_guid].count();
+        let b_guid = p.get_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1);
+        let inv_36 = p.active_data().inv_slots[usize::from(INVENTORY_SLOT_ITEM_START + 1)];
+        (cloth_cnt, b_guid, inv_36)
+    };
+    assert_eq!(cloth_after_1, 1);
+    let bandage_guid = bandage_slot_guid.expect("Linen Bandage registered in canonical slot 36");
+    assert_eq!(inv_slot_36, bandage_guid);
+
+    // Cast 2: Linen Cloth 1 -> 0 (stack destroyed + InvSlots[35] cleared), Linen Bandage merges 1 -> 2.
+    let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+        &mut session,
+        catalogs.id_generators.item.as_ref(),
+        catalogs.creature_spawns.as_ref(),
+        SPELL_CRAFT_LINEN,
+        player_guid,
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, SPELL_CRAFT_LINEN as u32, 2),
+        SpellCastVisual::default(),
+        SpellTargetData::default(),
+        client_meta,
+    )
+    .await;
+    let cast2_inst = drain_opcodes(&send_rx);
+    let _ = drain_opcodes(&realm_rx);
+    assert!(
+        cast2_inst
+            .iter()
+            .filter(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+            .count()
+            >= 3,
+        "cast 2 must publish reagent DESTROY + Player InvSlots[35] clear + bandage count VALUES"
+    );
+    {
+        let mgr = manager.lock().unwrap();
+        let p = mgr
+            .find_map(MAP_ID, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(player_guid)
+            .unwrap();
+        assert_eq!(
+            p.get_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+            None
+        );
+        assert!(
+            !p.inventory_runtime_like_cpp()
+                .inventory_items()
+                .contains_key(&INVENTORY_SLOT_ITEM_START)
+        );
+        assert_eq!(
+            p.active_data().inv_slots[usize::from(INVENTORY_SLOT_ITEM_START)],
+            ObjectGuid::EMPTY
+        );
+        assert_eq!(
+            p.inventory_runtime_like_cpp().item_objects()[&bandage_guid].count(),
+            2
+        );
+    }
+
+    // Cast 3: 0 Linen Cloth remaining -> rejected with SMSG_CAST_FAILED(Reagents, 2589).
+    let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+        &mut session,
+        catalogs.id_generators.item.as_ref(),
+        catalogs.creature_spawns.as_ref(),
+        SPELL_CRAFT_LINEN,
+        player_guid,
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, SPELL_CRAFT_LINEN as u32, 3),
+        SpellCastVisual::default(),
+        SpellTargetData::default(),
+        client_meta,
+    )
+    .await;
+    let cast3_inst = drain_opcodes(&send_rx);
+    let fail = cast3_inst
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::CastFailed as u16)
+        .expect("cast 3 must emit CastFailed(Reagents)");
+    let mut fail_wp = WorldPacket::from_bytes(&fail.1);
+    let _ = fail_wp.read_packed_guid().unwrap();
+    let _ = fail_wp.read_int32().unwrap();
+    let _ = SpellCastVisual::read(&mut fail_wp).unwrap();
+    assert_eq!(
+        fail_wp.read_int32().unwrap(),
+        SpellCastResult::Reagents as i32
+    );
+    assert_eq!(fail_wp.read_int32().unwrap(), ITEM_LINEN_CLOTH as i32);
 }

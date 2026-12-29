@@ -301,8 +301,8 @@ pub use item::{ItemPriceBaseEntry, ItemPriceBaseStore};
 pub use item::{ItemRandomEnchantmentTemplateEntry, ItemRandomEnchantmentTemplateStore};
 pub use item::{ItemRandomPropertiesEntry, ItemRandomPropertiesStore};
 pub use item::{
-    ItemRandomPropertyTemplateEntry, ItemSocketTemplateEntry, ItemSparseTemplateEntry,
-    ItemStatEntry, ItemStatsStore, ItemWeaponTemplateEntry,
+    ItemRandomPropertyTemplateEntry, ItemSocketTemplateEntry, ItemSparseBrowseEntry,
+    ItemSparseTemplateEntry, ItemStatEntry, ItemStatsStore, ItemWeaponTemplateEntry,
 };
 pub use item::{ItemRandomSuffixEntry, ItemRandomSuffixStore};
 pub use item::{ItemRecord, ItemStore};

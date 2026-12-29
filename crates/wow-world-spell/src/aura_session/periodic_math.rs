@@ -162,7 +162,7 @@ pub(super) fn calculate_effective_period_ms_like_cpp<H: SpellExecutionHostLikeCp
                 (d.mod_casting_speed, d.mod_haste)
             })
             .unwrap_or((1.0, 1.0))
-    } else if caster_guid.is_creature() {
+    } else if caster_guid.is_creature_or_vehicle() {
         host.core()
             .with_represented_creature_like_cpp(caster_guid, |creature| {
                 let d = creature.unit().data();
@@ -444,7 +444,7 @@ pub(super) fn apply_periodic_armor_and_aoe_avoidance_like_cpp<H: SpellExecutionH
                     p.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8
                 })
                 .unwrap_or(1)
-        } else if caster_guid.is_creature() {
+        } else if caster_guid.is_creature_or_vehicle() {
             host.core()
                 .with_represented_creature_like_cpp(caster_guid, |c| {
                     c.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8

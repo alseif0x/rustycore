@@ -59,9 +59,50 @@ impl<'a> SocialGroupHandlerCxLikeCpp<'a> {
         )
     }
 
+    /// C++ `WorldSession::HandleSetLootMethodOpcode` (`GroupHandler.cpp:362-399`,
+    /// WotLK Classic 3.4.3.54261): validate leader, non-LFG group, method `0..=4`,
+    /// threshold `2..=6`, and member loot master when `MASTER_LOOT (2)`, then
+    /// mutate canonical `GroupRegistry` state and broadcast `SMSG_PARTY_UPDATE`.
     pub async fn handle_set_loot_method(&mut self, mut pkt: wow_packet::WorldPacket) {
-        if let Err(e) = SetLootMethod::read(&mut pkt) {
-            warn!("Bad SetLootMethod: {e}");
+        let req = match SetLootMethod::read(&mut pkt) {
+            Ok(req) => req,
+            Err(e) => {
+                warn!("Bad SetLootMethod: {e}");
+                return;
+            }
+        };
+        let sender_guid = match self.hub.shared().core.player_guid() {
+            Some(guid) => guid,
+            None => return,
+        };
+        let group_reg = match self.hub.shared().core.group_registry() {
+            Some(registry) => std::sync::Arc::clone(registry),
+            None => return,
+        };
+
+        let Some(group_guid) = current_group_guid_like_cpp(
+            &group_reg,
+            self.resolved_group_guid_like_cpp(),
+            sender_guid,
+            req.party_index,
+        ) else {
+            return;
+        };
+
+        let outcome = match group_reg.set_loot_method_transition_like_cpp(
+            group_guid,
+            sender_guid,
+            req.loot_method,
+            req.loot_master_guid,
+            req.loot_threshold,
+        ) {
+            Ok(outcome) => outcome,
+            Err(_) => return,
+        };
+
+        if let Some(registry) = self.hub.shared().core.player_registry() {
+            let vra = self.hub.shared().core.virtual_realm_address();
+            send_party_update(&outcome.group, registry, vra);
         }
     }
 

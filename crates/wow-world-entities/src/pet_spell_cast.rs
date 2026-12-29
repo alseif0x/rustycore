@@ -199,7 +199,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if pet_guid.is_empty() || spell_id == 0 {
             return;
         }
-        if pet_guid.is_creature() {
+        if pet_guid.is_creature_or_vehicle() {
             let shared = self.hub.shared();
             let _ = crate::charm_possess_runtime::execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
                 shared.core,
@@ -444,7 +444,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 // Validate target exists and is alive.
                 let target_pos = if target_guid == pet_guid {
                     Some(pet_pos)
-                } else if target_guid.is_creature() {
+                } else if target_guid.is_creature_or_vehicle() {
                     managed
                         .map()
                         .get_typed_creature(target_guid)
@@ -481,7 +481,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         .map(|pet| pet.owner_guid())
                         .filter(|guid| !guid.is_empty())
                         .unwrap_or(player_guid);
-                    let victim_dots = if target_guid.is_creature() {
+                    let victim_dots = if target_guid.is_creature_or_vehicle() {
                         managed
                             .map()
                             .get_typed_creature(target_guid)
@@ -624,7 +624,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                             );
                         }
                     }
-                } else if target_guid.is_creature() {
+                } else if target_guid.is_creature_or_vehicle() {
                     let _ = managed
                         .map_mut()
                         .with_creature_mut_like_cpp(target_guid, |target| {

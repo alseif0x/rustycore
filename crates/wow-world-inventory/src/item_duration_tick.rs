@@ -498,7 +498,11 @@ mod tests {
             ObjectGuid::create_item(1, 100),
             ObjectGuid::create_item(1, 101),
         );
-        for (g, entry, slot, played) in [(g_keep, 5000, 23, 500), (g_exp, 5001, 24, 100)] {
+        let base_slot = wow_entities::INVENTORY_SLOT_ITEM_START;
+        for (g, entry, slot, played) in [
+            (g_keep, 5000, base_slot, 500),
+            (g_exp, 5001, base_slot + 1, 100),
+        ] {
             let mut item = mk_item(g, owner, entry, slot, 0);
             item.set_create_played_time(played);
             item.set_soulbound_tradeable([owner, looter]);
@@ -528,10 +532,11 @@ mod tests {
         let g_exp = ObjectGuid::create_item(1, 200);
         let g_surv = ObjectGuid::create_item(1, 201);
         let g_play = ObjectGuid::create_item(1, 202);
+        let base_slot = wow_entities::INVENTORY_SLOT_ITEM_START;
         for (slot, guid, entry, exp) in [
-            (23u8, g_exp, 9001, 60),
-            (24, g_surv, 9002, 300),
-            (25, g_play, 9003, 60),
+            (base_slot, g_exp, 9001, 60),
+            (base_slot + 1, g_surv, 9002, 300),
+            (base_slot + 2, g_play, 9003, 60),
         ] {
             let item = mk_item(guid, owner, entry, slot, exp);
             let _ = player.add_item_durations(&item);
@@ -557,7 +562,7 @@ mod tests {
         let removed = remove_expired_item_graph(&mut player, g_exp);
         assert_eq!(
             (removed.len(), removed[0].item_guid, removed[0].slot),
-            (1, g_exp, 23)
+            (1, g_exp, base_slot)
         );
         let objs = player.inventory_runtime_like_cpp().item_objects();
         assert!(

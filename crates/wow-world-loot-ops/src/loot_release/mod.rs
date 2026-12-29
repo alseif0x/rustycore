@@ -466,7 +466,11 @@ impl LootReleaseCxLikeCpp<'_> {
             if !self
                 .represented_gameobject_can_autostore_loot_item_like_cpp(owner_guid, player_guid)
             {
-                if authoritative_release.is_some() {
+                if authoritative_release.is_some()
+                    && !self
+                        .loot
+                        .has_represented_loot_roll_for_owner_like_cpp(owner_guid)
+                {
                     self.loot
                         .discard_represented_personal_loot_cache_for_player_like_cpp(
                             owner_guid,
@@ -494,7 +498,11 @@ impl LootReleaseCxLikeCpp<'_> {
                     Some(GAMEOBJECT_TYPE_FISHING_NODE) | Some(GAMEOBJECT_TYPE_FISHING_HOLE)
                 );
             if !selected_release_branch {
-                if authoritative_release.is_some() {
+                if authoritative_release.is_some()
+                    && !self
+                        .loot
+                        .has_represented_loot_roll_for_owner_like_cpp(owner_guid)
+                {
                     self.loot
                         .discard_represented_personal_loot_cache_for_player_like_cpp(
                             owner_guid,
@@ -609,7 +617,11 @@ impl LootReleaseCxLikeCpp<'_> {
                     );
                 }
             }
-            if authoritative_release.is_some() {
+            if authoritative_release.is_some()
+                && !self
+                    .loot
+                    .has_represented_loot_roll_for_owner_like_cpp(owner_guid)
+            {
                 self.loot
                     .discard_represented_personal_loot_cache_for_player_like_cpp(
                         owner_guid,

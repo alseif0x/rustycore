@@ -23,7 +23,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use wow_constants::unit::NPCFlags1;
-use wow_constants::{BuyResult, ClientOpcodes, DeathState, ServerOpcodes};
+use wow_constants::{BuyResult, ClientOpcodes, CreatureTypeFlags, DeathState, ServerOpcodes};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::progression_rewards::{FactionTemplateEntry, FactionTemplateStore};
@@ -47,6 +47,7 @@ use wow_world::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_character::{
     CharacterLoginHostLikeCpp, DEFAULT_GUILD_CHARTER_COST_COPPER_LIKE_CPP,
     PLAYER_INTERACTION_TYPE_GUILD_BANKER_LIKE_CPP, PLAYER_INTERACTION_TYPE_MAIL_INFO_LIKE_CPP,
+    PLAYER_INTERACTION_TYPE_SPIRIT_HEALER_LIKE_CPP,
 };
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -569,6 +570,7 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
             opt_row(MENU_EXTENDED_NPCS, 316, 4, 16, "Stop XP Gain", 0, 0, 0),
             opt_row(MENU_EXTENDED_NPCS, 317, 5, 17, "Resume XP Gain", 0, 0, 0),
             opt_row(MENU_EXTENDED_NPCS, 318, 6, 18, "Open Mailbox", 0, 0, 0),
+            opt_row(MENU_EXTENDED_NPCS, 304, 7, 4, "Return me to life.", 0, 0, 0),
         ],
     );
     CharacterLoginHostLikeCpp::lifecycle_mut(&mut session)
@@ -833,4 +835,56 @@ async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp(
         .with_owned_player_like_cpp(|p| p.has_player_flag(PLAYER_FLAGS_NO_XP_GAIN_LIKE_CPP))
         .expect("player");
     assert!(!xp_still_disabled);
+
+    // 7. OptionNpc 4 (SpiritHealer): ignored while alive, sends NpcInteractionOpenResult(18) when dead.
+    reopen_extended(&mut session).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GossipSelectOption,
+        gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 304),
+    )
+    .await;
+    let realm_alive_sh = drain_packets(&realm_rx);
+    assert!(
+        !realm_alive_sh
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::NpcInteractionOpenResult as u16),
+        "alive player must not open SpiritHealer confirmation"
+    );
+
+    {
+        let mut mgr = manager.lock().unwrap();
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(npc_guid)
+            .unwrap()
+            .set_type_flags_runtime_like_cpp(CreatureTypeFlags::VISIBLE_TO_GHOSTS.bits());
+    }
+    SessionHubHostLikeCpp::core(&session)
+        .with_owned_player_mut_like_cpp(|p| {
+            p.unit_mut().set_death_state(DeathState::Corpse);
+            p.unit_mut().set_health(0);
+        })
+        .expect("player");
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::GossipSelectOption,
+        gossip_select_pkt(npc_guid, MENU_EXTENDED_NPCS, 304),
+    )
+    .await;
+    let realm_dead_sh = drain_packets(&realm_rx);
+    let (_, sh_bytes) = realm_dead_sh
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::NpcInteractionOpenResult as u16)
+        .expect("dead player SpiritHealer OptionNpc=4 must send NpcInteractionOpenResult(18)");
+    let mut shp = WorldPacket::from_bytes(sh_bytes);
+    shp.skip_opcode();
+    assert_eq!(shp.read_packed_guid().unwrap(), npc_guid);
+    assert_eq!(
+        shp.read_int32().unwrap(),
+        PLAYER_INTERACTION_TYPE_SPIRIT_HEALER_LIKE_CPP
+    );
 }

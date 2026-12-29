@@ -346,7 +346,7 @@ fn start_loot_roll_writes_cpp_order() {
         roll_time_ms: 60_000,
         method: 3,
         valid_rolls: 0x07,
-        loot_roll_ineligible_reason: [1, 2, 3, 4],
+        loot_roll_ineligible_reason: [1, 2, 3],
         item: roll_test_item(),
         dungeon_encounter_id: 99,
     };
@@ -361,7 +361,6 @@ fn start_loot_roll_writes_cpp_order() {
     assert_eq!(pkt.read_uint32().unwrap(), 1);
     assert_eq!(pkt.read_uint32().unwrap(), 2);
     assert_eq!(pkt.read_uint32().unwrap(), 3);
-    assert_eq!(pkt.read_uint32().unwrap(), 4);
     assert_eq!(pkt.read_uint8().unwrap(), 3);
     assert_eq!(pkt.read_int32().unwrap(), 99);
     assert_eq!(pkt.read_bits(2).unwrap(), 0);

@@ -190,6 +190,7 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
                 battlemaster_lists,
                 &join.queue_ids,
                 join.roles,
+                join.join_as_group,
             );
         }
     }

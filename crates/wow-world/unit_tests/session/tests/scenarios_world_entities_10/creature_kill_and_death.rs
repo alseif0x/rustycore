@@ -19,6 +19,7 @@ async fn creature_kill_target_dies_proc_filters_group_reward_distance_like_cpp()
     player_registry.register_or_replace(far_member, far_info, Default::default());
     let group_registry = Arc::new(GroupRegistry::default());
     let mut group = GroupInfo::new(player);
+    group.loot_method = wow_social::group::LOOT_METHOD_PERSONAL_LIKE_CPP;
     group.add_member(near_member);
     group.add_member(far_member);
     let group_guid = group.group_guid;

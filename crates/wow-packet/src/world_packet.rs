@@ -455,6 +455,12 @@ impl WorldPacket {
         }
     }
 
+    /// Whether there are unflushed pending write bits, matching C++
+    /// `ByteBuffer::HasUnfinishedBitPack()` (`_bitpos != 8`).
+    pub fn has_unfinished_bit_pack(&self) -> bool {
+        self.wbit_pos != 0
+    }
+
     // ── Packed GUID ─────────────────────────────────────────────────
 
     /// Write a packed ObjectGuid (128-bit) to the packet.

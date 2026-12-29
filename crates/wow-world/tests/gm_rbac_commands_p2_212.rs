@@ -604,3 +604,339 @@ async fn gm_rbac_commands_framework_end_to_end_p2_212() {
         .flatten();
     assert_eq!(pending.map(|s| s.summoner_guid), Some(admin_guid));
 }
+
+#[tokio::test]
+async fn gm_learn_and_unlearn_profession_skills_publish_active_player_skill_update() {
+    const SPELL_COOKING_APPRENTICE: u32 = 2550;
+    const SPELL_COOKING_JOURNEYMAN_STEP: u32 = 2552;
+    const SKILL_COOKING: u16 = 185;
+
+    let canonical = shared_map_manager();
+    canonical.lock().unwrap().create_world_map(0, 0);
+    let registry = Arc::new(PlayerRegistry::new());
+    let catalogs = SessionHandlerCatalogsLikeCpp::default();
+
+    let (mut admin, admin_inst_rx, _admin_realm_rx, _admin_guid) = spawn_test_session(
+        &canonical,
+        &registry,
+        2129,
+        21_209,
+        "SkillGM",
+        3,
+        &[],
+        Position::new(10.0, 20.0, 5.0, 0.0),
+    );
+
+    let mut spell_store = wow_world_test_support::spell_catalog::canonical_spell_store([
+        (SPELL_GM_TEST_FIREBALL as u32, 0u8),
+        (SPELL_COOKING_APPRENTICE, 0u8),
+    ]);
+    spell_store.insert(
+        SPELL_COOKING_JOURNEYMAN_STEP as i32,
+        wow_data::SpellInfo {
+            spell_id: SPELL_COOKING_JOURNEYMAN_STEP as i32,
+            cast_time_ms: 0,
+            cooldown_ms: 0,
+            recovery_time_ms: 0,
+            effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_SKILL_STEP,
+            effect_base_points: 2,
+            effect_bonus_coefficient: 0.0,
+            aura_type: None,
+            display_flags: 0,
+            requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: vec![wow_data::SpellEffectInfo {
+                effect_index: 0,
+                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_SKILL_STEP,
+                effect_base_points: 2,
+                effect_misc_value_1: i32::from(SKILL_COOKING),
+                ..Default::default()
+            }],
+        },
+    );
+    admin.set_spell_store(Arc::new(spell_store));
+
+    let learn_skills = wow_data::SpellLearnSkillStoreLikeCpp::from_spell_infos_like_cpp([
+        wow_data::SpellLearnSkillSourceSpellInfoLikeCpp {
+            spell_id: SPELL_COOKING_APPRENTICE,
+            difficulty_none: true,
+            effects: vec![wow_data::SpellLearnSkillEffectLikeCpp {
+                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_SKILL,
+                misc_value: i32::from(SKILL_COOKING),
+                calc_value: 1,
+            }],
+        },
+    ])
+    .store;
+    admin.set_spell_learn_skill_store(Arc::new(learn_skills));
+    admin.set_skill_store(Arc::new(
+        wow_data::SkillStore::from_skill_line_abilities_and_race_class_like_cpp(
+            [],
+            [wow_data::SkillRaceClassInfoRecord {
+                id: 1,
+                race_mask: 0,
+                skill_id: SKILL_COOKING,
+                class_mask: 0,
+                flags: 0,
+                availability: 1,
+                min_level: 1,
+                skill_tier_id: 1,
+            }],
+        ),
+    ));
+    admin.set_skill_line_store(Arc::new(wow_data::SkillLineStore::from_entries([
+        wow_data::SkillLineEntry {
+            id: u32::from(SKILL_COOKING),
+            display_name: "Cooking".to_string(),
+            alternate_verb: String::new(),
+            description: String::new(),
+            horde_display_name: String::new(),
+            override_source_info_display_name: String::new(),
+            category_id: wow_data::skill::SKILL_CATEGORY_SECONDARY_LIKE_CPP,
+            spell_icon_file_id: 0,
+            can_link: 0,
+            parent_skill_line_id: 0,
+            parent_tier_index: 0,
+            flags: 0,
+            spell_book_spell_id: 0,
+        },
+    ])));
+    let mut tier_values = [0; wow_data::MAX_SKILL_STEP_LIKE_CPP];
+    tier_values[0] = 75;
+    tier_values[1] = 150;
+    admin.set_skill_tiers_store(Arc::new(
+        wow_data::SkillTiersStoreLikeCpp::from_rows_like_cpp([wow_data::SkillTiersRowLikeCpp {
+            id: 1,
+            value: tier_values,
+        }]),
+    ));
+
+    // Negative: `.learn 133` (non-skill spell) must not emit a spurious skill UpdateObject.
+    drain_packets(&admin_inst_rx);
+    send_say(&mut admin, &catalogs, ".learn 133").await;
+    let fireball_pkts = drain_packets(&admin_inst_rx);
+    assert!(
+        fireball_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::LearnedSpells))
+    );
+    assert!(
+        !fireball_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::UpdateObject)),
+        "non-skill .learn must not emit ActivePlayerData::Skill UpdateObject"
+    );
+
+    // Positive 1: `.learn 2550` (Apprentice Cooking, SPELL_EFFECT_SKILL) populates canonical
+    // SkillLine 185 (1/75, step 1) and publishes ActivePlayerData::Skill BEFORE LearnedSpells
+    // so WowClassic.exe TradeSkillFrame never sees GetSkillIndexById(185) == -1.
+    send_say(&mut admin, &catalogs, ".learn 2550").await;
+    let cooking = admin
+        .hub_ref()
+        .resolved_player_skill_records_like_cpp()
+        .and_then(|skills| skills.get(&SKILL_COOKING).copied())
+        .expect(".learn 2550 must populate canonical Cooking skill line 185");
+    assert_eq!((cooking.step, cooking.value, cooking.max), (1, 1, 75));
+    let learn_pkts = drain_packets(&admin_inst_rx);
+    let update_pos = learn_pkts
+        .iter()
+        .position(|(op, raw)| {
+            *op == Some(ServerOpcodes::UpdateObject)
+                && raw
+                    .windows(2)
+                    .any(|w| w == SKILL_COOKING.to_le_bytes().as_slice())
+        })
+        .expect(".learn 2550 must publish ActivePlayerData::Skill with SkillLineID=185");
+    let learned_pos = learn_pkts
+        .iter()
+        .position(|(op, _)| *op == Some(ServerOpcodes::LearnedSpells))
+        .expect(".learn 2550 must send SMSG_LEARNED_SPELLS");
+    assert!(
+        update_pos < learned_pos,
+        "ActivePlayerData::Skill update must precede SMSG_LEARNED_SPELLS"
+    );
+
+    // Positive 2: `.learn 2552` (SPELL_EFFECT_SKILL_STEP tier 2) upgrades max to 150 & step to 2.
+    send_say(&mut admin, &catalogs, ".learn 2552").await;
+    let upgraded = admin
+        .hub_ref()
+        .resolved_player_skill_records_like_cpp()
+        .and_then(|skills| skills.get(&SKILL_COOKING).copied())
+        .unwrap();
+    assert_eq!((upgraded.step, upgraded.value, upgraded.max), (2, 1, 150));
+    let step_pkts = drain_packets(&admin_inst_rx);
+    assert!(
+        step_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::UpdateObject)),
+        "SPELL_EFFECT_SKILL_STEP .learn must publish ActivePlayerData::Skill UpdateObject"
+    );
+
+    // Positive 3: `.unlearn 2550` clears Cooking skill and publishes ActivePlayerData::Skill.
+    send_say(&mut admin, &catalogs, ".unlearn 2550").await;
+    let cleared = admin
+        .hub_ref()
+        .resolved_player_skill_records_like_cpp()
+        .and_then(|skills| skills.get(&SKILL_COOKING).copied())
+        .unwrap();
+    assert_eq!((cleared.step, cleared.value, cleared.max), (0, 0, 0));
+    let unlearn_pkts = drain_packets(&admin_inst_rx);
+    assert!(
+        unlearn_pkts
+            .iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::UpdateObject)),
+        ".unlearn removing a learned skill must publish ActivePlayerData::Skill UpdateObject"
+    );
+}
+
+#[tokio::test]
+async fn gm_additem_disarms_money_commit_cancellation_fence_on_success() {
+    const ADDITEM_ENTRY: u32 = 2589; // Linen Cloth
+    let canonical = shared_map_manager();
+    canonical.lock().unwrap().create_world_map(0, 0);
+    let registry = Arc::new(PlayerRegistry::new());
+    let (mut admin, admin_inst_rx, admin_realm_rx, _admin_guid) = spawn_test_session(
+        &canonical,
+        &registry,
+        2130,
+        21_210,
+        "AddItemAdmin",
+        3,
+        &[],
+        Position::new(0.0, 0.0, 0.0, 0.0),
+    );
+    let catalogs = SessionHandlerCatalogsLikeCpp::default();
+    let sparse = wow_data::ItemSparseTemplateEntry {
+        flags: [0; 4],
+        bag_family: 0,
+        start_quest_id: 0,
+        stackable: 20,
+        max_count: 0,
+        lock_id: 0,
+        required_reputation_rank: 0,
+        sell_price: 0,
+        buy_price: 0,
+        vendor_stack_count: 1,
+        price_variance: 1.0,
+        price_random_value: 1.0,
+        max_durability: 0,
+        other_faction_item_id: 0,
+        content_tuning_id: 0,
+        player_level_to_item_level_curve_id: 0,
+        limit_category: 0,
+        instance_bound: 0,
+        zone_bound: [0; 2],
+        required_reputation_faction: 0,
+        allowable_class: -1,
+        required_expansion: 0,
+        bonding: 0,
+        container_slots: 0,
+        inventory_type: 0,
+    };
+    admin.set_item_store(Arc::new(wow_data::ItemStore::from_records([
+        wow_data::ItemRecord {
+            id: ADDITEM_ENTRY,
+            class_id: wow_constants::ItemClass::TradeGoods as u8,
+            subclass_id: 0,
+            material: 0,
+            inventory_type: wow_constants::InventoryType::NonEquip as i8,
+            sheathe_type: 0,
+            random_select: 0,
+            random_suffix_group_id: 0,
+            scaling_stat_distribution_id: 0,
+            scaling_stat_value: 0,
+        },
+    ])));
+    admin.set_item_stats_store(Arc::new(
+        wow_data::ItemStatsStore::from_sparse_templates([(ADDITEM_ENTRY, sparse)])
+            .with_duration_in_inventory([(ADDITEM_ENTRY, 0)]),
+    ));
+    admin.set_item_effect_store(Arc::new(wow_data::ItemEffectStore::from_entries([])));
+    admin.set_quest_store(Arc::new(wow_data::quest::QuestStore::default()));
+    wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut admin)
+        .cache_item_template_addon_quest_log_item_id_like_cpp(ADDITEM_ENTRY, 0);
+    SessionHubHostLikeCpp::core(&admin)
+        .with_owned_player_mut_like_cpp(|player| {
+            player.set_inventory_slot_count(wow_entities::INVENTORY_DEFAULT_SIZE);
+            player
+                .inventory_runtime_mut_like_cpp()
+                .set_equipment_inventory_authority_complete_like_cpp(true);
+            player
+                .gameplay_state_mut()
+                .quests
+                .set_status_authority_complete_like_cpp(true);
+        })
+        .expect("owned player");
+
+    drain_packets(&admin_inst_rx);
+    drain_packets(&admin_realm_rx);
+    send_say(
+        &mut admin,
+        &catalogs,
+        &format!(".additem {ADDITEM_ENTRY} 2"),
+    )
+    .await;
+
+    let tracker = wow_world_quest::QuestSessionHostLikeCpp::lifecycle(&admin)
+        .durable_loot_money_persistence_tracker_like_cpp();
+    assert!(
+        !tracker.is_indeterminate_like_cpp(),
+        "successful .additem must disarm its cancellation fence instead of poisoning logout"
+    );
+
+    let stored_count = SessionHubHostLikeCpp::core(&admin).with_owned_player_like_cpp(|player| {
+        player
+            .inventory_runtime_like_cpp()
+            .item_objects()
+            .values()
+            .filter(|item| item.object().entry() == ADDITEM_ENTRY)
+            .map(|item| item.count())
+            .sum::<u32>()
+    });
+    assert_eq!(stored_count, Some(2));
+
+    let pkts = drain_packets(&admin_realm_rx);
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == Some(ServerOpcodes::ItemPushResult)),
+        ".additem must publish ItemPushResult on REALM"
+    );
+
+    // Simulate a stack already persisted to DB (`ItemUpdateState::Unchanged`), then merge via
+    // a second `.additem` and confirm the stack transitions to `ItemUpdateState::Changed` so
+    // `Player::SaveToDB` persists the updated count on logout.
+    SessionHubHostLikeCpp::core(&admin)
+        .with_owned_player_mut_like_cpp(|player| {
+            for item in player
+                .inventory_runtime_mut_like_cpp()
+                .item_objects_mut()
+                .values_mut()
+                .filter(|item| item.object().entry() == ADDITEM_ENTRY)
+            {
+                item.force_state(wow_constants::ItemUpdateState::Unchanged);
+            }
+        })
+        .expect("owned player");
+    drain_packets(&admin_inst_rx);
+    drain_packets(&admin_realm_rx);
+    send_say(
+        &mut admin,
+        &catalogs,
+        &format!(".additem {ADDITEM_ENTRY} 3"),
+    )
+    .await;
+    let merged = SessionHubHostLikeCpp::core(&admin).with_owned_player_like_cpp(|player| {
+        player
+            .inventory_runtime_like_cpp()
+            .item_objects()
+            .values()
+            .filter(|item| item.object().entry() == ADDITEM_ENTRY)
+            .map(|item| (item.count(), item.update_state()))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        merged,
+        Some(vec![(5, wow_constants::ItemUpdateState::Changed)]),
+        "merging onto an Unchanged stack must mark it Changed for DB save on logout"
+    );
+}

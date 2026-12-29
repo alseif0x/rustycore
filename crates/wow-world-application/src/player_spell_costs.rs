@@ -887,6 +887,7 @@ where
                 vec![outcome.item_guid],
                 host.core().player_map_id_like_cpp(),
             ));
+            publish_destroyed_spell_cost_slot_update_like_cpp(host, outcome.bag, outcome.slot);
         } else {
             host.send_packet(
                 &wow_packet::packets::update::UpdateObject::item_stack_count_update(
@@ -900,6 +901,64 @@ where
     Ok(metadata)
 }
 
+fn publish_destroyed_spell_cost_slot_update_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    bag: u8,
+    slot: u8,
+) {
+    if bag == wow_entities::INVENTORY_SLOT_BAG_0 {
+        if usize::from(slot) >= wow_entities::PLAYER_SLOT_END {
+            return;
+        }
+        let mut mask = wow_entities::UpdateMask::new(wow_entities::ACTIVE_PLAYER_DATA_BITS);
+        mask.set(wow_entities::ACTIVE_PLAYER_DATA_INV_SLOTS_PARENT_BIT);
+        mask.set(wow_entities::ACTIVE_PLAYER_DATA_INV_SLOTS_FIRST_BIT + usize::from(slot));
+        host.core()
+            .send_player_values_update_like_cpp(&wow_entities::PlayerValuesUpdate {
+                changed_object_type_mask: 1 << wow_entities::TYPEID_ACTIVE_PLAYER,
+                object_data: None,
+                unit_data: None,
+                player_data: None,
+                active_player_data: Some(wow_entities::ActivePlayerDataUpdate {
+                    mask,
+                    values: wow_entities::ActivePlayerDataValues::default(),
+                    local_flags: 0,
+                    transport_server_time: 0,
+                    rest_info_change_masks: [0; 2],
+                }),
+                derived_stats: None,
+            });
+    } else if usize::from(slot) < wow_entities::MAX_BAG_SIZE {
+        let Some((bag_guid, bag_size, slot_values)) = host
+            .core()
+            .owned_inventory_access_like_cpp()
+            .canonical_inventory_bag_slots_snapshot_like_cpp(bag)
+        else {
+            return;
+        };
+        let mut container_data_mask =
+            wow_entities::UpdateMask::new(wow_entities::CONTAINER_DATA_BITS);
+        container_data_mask.set(wow_entities::CONTAINER_DATA_SLOTS_PARENT_BIT);
+        container_data_mask.set(wow_entities::CONTAINER_DATA_SLOTS_FIRST_BIT + usize::from(slot));
+        let update = wow_entities::BagValuesUpdate {
+            changed_object_type_mask: 1 << wow_entities::TYPEID_CONTAINER,
+            object_data: None,
+            item_data: None,
+            container_data: Some(wow_entities::ContainerDataUpdate {
+                mask: container_data_mask,
+                values: wow_entities::ContainerDataValues {
+                    num_slots: u32::from(bag_size),
+                    slots: slot_values,
+                },
+            }),
+        };
+        let _ = host
+            .core()
+            .packet_publication_access_like_cpp()
+            .publish_bag_values_update_like_cpp(bag_guid, &update);
+    }
+}
+
 fn publish_spell_cost_item_step_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &H,
     action: wow_entities::PlayerSpellCastItemDebitActionLikeCpp,
@@ -910,6 +969,7 @@ fn publish_spell_cost_item_step_like_cpp<H: SpellExecutionHostLikeCpp>(
             vec![action.item_guid()],
             map_id,
         ));
+        publish_destroyed_spell_cost_slot_update_like_cpp(host, action.bag(), action.slot());
     } else {
         host.send_packet(
             &wow_packet::packets::update::UpdateObject::item_stack_count_update(

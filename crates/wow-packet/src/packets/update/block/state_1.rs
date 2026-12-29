@@ -695,11 +695,20 @@ pub(in crate::packets::update) fn write_dynamic_field_update_mask_bits(
     buf.write_bits(size as u32, bits_for_size);
 
     if size > 32 {
+        // Matches C++ `UF::WriteDynamicFieldUpdateMask` (`UpdateField.cpp:24-32`)
+        // and `WowClassic.exe 3.4.3.54261` (`0x142519c4a..0x142519ca1`): when
+        // bits remain pending in the current byte, write 32-bit mask blocks
+        // through the bit-packer instead of flushing to little-endian `u32`.
+        let unfinished = buf.has_unfinished_bit_pack();
         for block in 0..(size / 32) {
             let mask = update_mask
                 .map(|blocks| dynamic_mask_block(blocks, block))
                 .unwrap_or(0xFFFF_FFFF);
-            buf.write_uint32(mask);
+            if unfinished {
+                buf.write_bits(mask, 32);
+            } else {
+                buf.write_uint32(mask);
+            }
         }
     } else if size == 32 {
         let mask = update_mask

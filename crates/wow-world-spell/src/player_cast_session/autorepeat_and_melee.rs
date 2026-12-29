@@ -358,7 +358,7 @@ pub async fn tick_auto_repeat_spell_with_diff_like_cpp<H: SpellExecutionHostLike
             .is_attack_ready_like_cpp(WeaponAttackType::RangedAttack);
         let target_unit = if repeat.target_guid.is_player() {
             map.get_typed_player(repeat.target_guid).map(|p| p.unit())
-        } else if repeat.target_guid.is_creature() {
+        } else if repeat.target_guid.is_creature_or_vehicle() {
             map.get_typed_creature(repeat.target_guid).map(|c| c.unit())
         } else if repeat.target_guid.is_pet() {
             map.get_typed_pet(repeat.target_guid)

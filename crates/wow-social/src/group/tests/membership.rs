@@ -1,4 +1,4 @@
-use super::*;
+use {super::*, crate::group_loot::LOOT_METHOD_GROUP_LIKE_CPP};
 
 #[test]
 fn group_registry_reads_are_owned_and_absent_groups_stay_absent() {
@@ -33,11 +33,11 @@ fn pending_invite_reads_are_owned_and_absent_invites_stay_absent() {
 }
 
 #[test]
-fn new_group_uses_cpp_personal_loot_default() {
+fn new_group_uses_cpp_group_loot_default() {
     let leader = ObjectGuid::create_player(1, 42);
     let group = GroupInfo::new(leader);
 
-    assert_eq!(group.loot_method, LOOT_METHOD_PERSONAL_LIKE_CPP);
+    assert_eq!(group.loot_method, LOOT_METHOD_GROUP_LIKE_CPP);
     assert_eq!(group.looter_guid, leader);
     assert_eq!(group.loot_threshold, ITEM_QUALITY_UNCOMMON_LIKE_CPP);
     assert_eq!(group.dungeon_difficulty_id, DIFFICULTY_NORMAL_LIKE_CPP);

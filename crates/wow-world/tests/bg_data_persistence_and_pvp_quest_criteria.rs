@@ -282,12 +282,18 @@ fn mk_session(
 }
 
 fn mk_battlemaster_join(queue_id: u64) -> WorldPacket {
+    // 3.4.3.54261 CMSG_BATTLEMASTER_JOIN (0x3520): single queue_id, roles, blacklist_map[2],
+    // battlemaster_guid, battlemaster_param, instance_id, join_as_group (1b).
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(1);
+    pkt.write_uint64(queue_id);
     pkt.write_uint8(0);
     pkt.write_int32(0);
     pkt.write_int32(0);
-    pkt.write_uint64(queue_id);
+    pkt.write_packed_guid(&ObjectGuid::EMPTY);
+    pkt.write_int32(0);
+    pkt.write_int32(0);
+    pkt.write_bit(false);
+    pkt.flush_bits();
     pkt.reset_read();
     pkt
 }

@@ -50,8 +50,8 @@ pub use gossip_options::{
 };
 pub use gossip_poi::{
     DEFAULT_GUILD_CHARTER_COST_COPPER_LIKE_CPP, PLAYER_INTERACTION_TYPE_GUILD_BANKER_LIKE_CPP,
-    PLAYER_INTERACTION_TYPE_MAIL_INFO_LIKE_CPP, SPELL_EXPERIENCE_ELIMINATED_LIKE_CPP,
-    send_gossip_point_of_interest_like_cpp,
+    PLAYER_INTERACTION_TYPE_MAIL_INFO_LIKE_CPP, PLAYER_INTERACTION_TYPE_SPIRIT_HEALER_LIKE_CPP,
+    SPELL_EXPERIENCE_ELIMINATED_LIKE_CPP, send_gossip_point_of_interest_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use gossip_session::{

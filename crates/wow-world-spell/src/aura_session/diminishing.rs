@@ -668,7 +668,7 @@ pub fn resolve_diminishing_for_host_target_like_cpp<H: SpellExecutionHostLikeCpp
                 immune: false,
             });
         res
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         host.core_mut()
             .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
                 let flags_extra = creature.lifecycle_metadata().flags_extra;
@@ -743,7 +743,7 @@ pub fn record_diminishing_aura_applied_for_host_target_like_cpp<H: SpellExecutio
                 .auras
                 .apply_diminishing_aura(group, true, now_ms);
         }
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         let _ =
             host.core_mut()
                 .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {

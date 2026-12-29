@@ -92,10 +92,15 @@ where
             });
             return false;
         }
-        Err(
-            wow_world_spell::ServerNormalCostResultLikeCpp::Affordable
-            | wow_world_spell::ServerNormalCostResultLikeCpp::Unavailable(_),
-        ) => return true,
+        Err(wow_world_spell::ServerNormalCostResultLikeCpp::Affordable) => return true,
+        Err(wow_world_spell::ServerNormalCostResultLikeCpp::Unavailable(reason)) => {
+            tracing::debug!(
+                spell_id = spell_info.spell_id,
+                reason,
+                "take_client_reagents_like_cpp skipped: cast-cost authority unavailable"
+            );
+            return true;
+        }
     };
 
     if cost_plan.reagent_debits.is_empty() && cost_plan.currency_debits.is_empty() {
@@ -114,6 +119,10 @@ where
         })
         .unwrap_or(false);
     if !preflight_ok {
+        tracing::debug!(
+            spell_id = spell_info.spell_id,
+            "take_client_reagents_like_cpp skipped: player resource debit preflight unavailable"
+        );
         return true;
     }
 

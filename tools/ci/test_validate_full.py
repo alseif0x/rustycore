@@ -429,6 +429,19 @@ class FullValidationTests(unittest.TestCase):
         self.assertIn("Docker config checker regression tests:", plan)
         self.assertNotIn("Coverage required", plan)
 
+    def test_migration_manifest_and_sql_updates_map_to_wow_database(self):
+        self.package("wow-database", "", "pub fn ok() -> bool { true }\n")
+        self.run_cmd("cargo", "generate-lockfile", "--offline")
+        self.run_cmd("cargo", "fmt", "--all")
+        self.commit()
+        base = self.run_cmd("git", "rev-parse", "HEAD").strip()
+        self.write("database/migrations/manifest.toml", "version = 1\n")
+        self.write("sql/updates/world/wotlk_classic/2026_12_28_00_world.sql", "SELECT 1;\n")
+        self.commit()
+        plan = self.run_cmd(RUNNER, "--base", base, "--part", "build", "--plan")
+        self.assertIn("Affected test targets: cargo test --locked --all-targets -p wow-database", plan)
+        self.assertNotIn("Coverage required", plan)
+
 
 if __name__ == "__main__":
     unittest.main()

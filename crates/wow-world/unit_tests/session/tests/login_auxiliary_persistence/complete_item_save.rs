@@ -852,3 +852,52 @@ async fn incomplete_item_save_inputs_keep_coherent_carried_load_but_reject_reage
         }
     }
 }
+
+#[tokio::test]
+async fn legacy_all_zero_36_token_enchantments_preserve_reagent_and_full_save_authority() {
+    for (label, enchantments, expected_authority) in [
+        ("3.3.5a 36-zero enchantment string", "0 ".repeat(36), true),
+        (
+            "malformed non-zero short enchantment string",
+            "2673 0 0".to_owned(),
+            false,
+        ),
+    ] {
+        let (mut session, _, _) = make_session();
+        let owner = install_canonical_player_owner_for_test(&mut session, 571, 0);
+        install_catalogs(
+            &mut session,
+            &[(2_589, InventoryType::NonEquip as i8, 0, 20, 0)],
+            true,
+        );
+        let mut loaded = row(2_589, 73_001, 10);
+        loaded.enchantments = enchantments;
+        let _ = load_rows(
+            &mut session,
+            owner,
+            vec![equipment(wow_entities::INVENTORY_SLOT_ITEM_START, loaded)],
+            vec![],
+            PersistenceOutcomeLikeCpp::Applied { rows: 0 },
+        )
+        .await;
+        let (carried, complete, plan_available) = session
+            .core
+            .with_owned_player_like_cpp(|player| {
+                (
+                    player
+                        .inventory_runtime_like_cpp()
+                        .carried_inventory_loaded_like_cpp(),
+                    player
+                        .inventory_runtime_like_cpp()
+                        .equipment_inventory_authority_complete_like_cpp(),
+                    player
+                        .plan_spell_cast_resource_debits_like_cpp(&[(2_589, 1)], &[])
+                        .is_some(),
+                )
+            })
+            .unwrap();
+        assert!(carried, "{label}: carried inventory loads cleanly");
+        assert_eq!(complete, expected_authority, "{label}");
+        assert_eq!(plan_available, expected_authority, "{label}");
+    }
+}

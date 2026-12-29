@@ -135,13 +135,19 @@ impl ServerPacket for BattlefieldStatusNeedConfirmation {
 }
 
 /// `SMSG_BATTLEFIELD_STATUS_ACTIVE` (`0x2923`, `CONNECTION_TYPE_REALM`).
+///
+/// Intentional `3.4.3.54261` binary departure from TrinityCore `BattlegroundPackets.cpp:197-207`:
+/// client reader (`0x140724942..0x14072496e`, handler `0x1419b3760`) reads **3** bits in its
+/// final flushed byte rather than 2: bit 7 (`[rbx+0x7c]`, unread), bit 6 (`[rbx+0x7d]`, stored
+/// as `arena_faction != 0` into `slot+0x8c` at `0x1419b3797`), and bit 5 (`[rbx+0x7e]`,
+/// `left_early` / queue-id gate at `0x1419b3843`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BattlefieldStatusActive {
     pub hdr: BattlefieldStatusHeader,
     pub map_id: u32,
     pub shutdown_timer: u32,
     pub start_timer: u32,
-    /// `0 = Horde`, `1 = Alliance` (`ArenaFaction != 0` on the wire).
+    /// `0 = Horde`, `1 = Alliance` (`ArenaFaction != 0` at bit 6 on the `3.4.3.54261` wire).
     pub arena_faction: u8,
     pub left_early: bool,
 }
@@ -154,6 +160,8 @@ impl ServerPacket for BattlefieldStatusActive {
         pkt.write_uint32(self.map_id);
         pkt.write_uint32(self.shutdown_timer);
         pkt.write_uint32(self.start_timer);
+        // 3.4.3.54261 3-bit tail (0x140724942): bit 7 reserved, bit 6 arena_faction, bit 5 left_early.
+        pkt.write_bit(false);
         pkt.write_bit(self.arena_faction != 0);
         pkt.write_bit(self.left_early);
         pkt.flush_bits();
@@ -181,9 +189,17 @@ impl ServerPacket for BattlefieldStatusFailed {
 }
 
 /// `SMSG_BATTLEFIELD_LIST` (`0x2927`, `CONNECTION_TYPE_REALM`).
+///
+/// Intentional `3.4.3.54261` binary departure from TrinityCore `BattlegroundPackets.cpp:242-256`:
+/// client reader (`0x140724ca4..0x140724e24`, handler `0x1419b3070..0x1419b31dd`) reads TWO
+/// `i32`s between `battlemaster_guid` (`0x140724cd6`) and `min_level` (`0x140724d2a`):
+/// `battlemaster_param` (`0x140724ceb`, stored at `this+0x30` and echoed back in
+/// `CMSG_BATTLEMASTER_JOIN` when `!pvp_anywhere`), then `battlemaster_list_id` (`0x140724d0a`,
+/// stored at `this+0x38`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BattlefieldList {
     pub battlemaster_guid: ObjectGuid,
+    pub battlemaster_param: i32,
     pub battlemaster_list_id: i32,
     pub min_level: u8,
     pub max_level: u8,
@@ -197,6 +213,7 @@ impl ServerPacket for BattlefieldList {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_packed_guid(&self.battlemaster_guid);
+        pkt.write_int32(self.battlemaster_param);
         pkt.write_int32(self.battlemaster_list_id);
         pkt.write_uint8(self.min_level);
         pkt.write_uint8(self.max_level);
@@ -427,6 +444,42 @@ mod tests {
             u16::from_le_bytes([abytes[0], abytes[1]]),
             ServerOpcodes::BattlefieldStatusActive as u16
         );
+        let mut ar = WorldPacket::from_bytes(&abytes[2..]);
+        assert_eq!(ar.read_packed_guid().unwrap(), player);
+        let _ = (
+            ar.read_uint32().unwrap(),
+            ar.read_uint32().unwrap(),
+            ar.read_int64().unwrap(),
+            ar.read_bit().unwrap(),
+        );
+        ar.reset_bits();
+        assert_eq!(ar.read_uint32().unwrap(), 1);
+        let _ = (
+            ar.read_uint8().unwrap(),
+            ar.read_uint8().unwrap(),
+            ar.read_uint8().unwrap(),
+            ar.read_uint32().unwrap(),
+            ar.read_uint64().unwrap(),
+            ar.read_bit().unwrap(),
+            ar.read_bit().unwrap(),
+        );
+        ar.reset_bits();
+        assert_eq!(ar.read_uint32().unwrap(), 489);
+        assert_eq!(ar.read_uint32().unwrap(), 0);
+        assert_eq!(ar.read_uint32().unwrap(), 120_000);
+        assert!(!ar.read_bit().unwrap()); // bit 7 reserved
+        assert!(ar.read_bit().unwrap()); // bit 6 arena_faction != 0
+        assert!(!ar.read_bit().unwrap()); // bit 5 left_early
+        ar.reset_bits();
+        assert_eq!(ar.remaining(), 0);
+        assert_eq!(*abytes.last().unwrap(), 0x40);
+
+        let active_left = BattlefieldStatusActive {
+            arena_faction: 0,
+            left_early: true,
+            ..active
+        };
+        assert_eq!(*active_left.to_bytes().last().unwrap(), 0x20);
 
         let failed = BattlefieldStatusFailed {
             ticket: sample_ticket(player, 0),
@@ -457,6 +510,7 @@ mod tests {
 
         let list = BattlefieldList {
             battlemaster_guid: ObjectGuid::EMPTY,
+            battlemaster_param: 7,
             battlemaster_list_id: 2,
             min_level: 10,
             max_level: 80,
@@ -471,6 +525,7 @@ mod tests {
         );
         let mut lr = WorldPacket::from_bytes(&lbytes[2..]);
         assert_eq!(lr.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+        assert_eq!(lr.read_int32().unwrap(), 7);
         assert_eq!(lr.read_int32().unwrap(), 2);
         assert_eq!(lr.read_uint8().unwrap(), 10);
         assert_eq!(lr.read_uint8().unwrap(), 80);
@@ -478,6 +533,8 @@ mod tests {
         assert_eq!(lr.read_int32().unwrap(), 11);
         assert!(lr.read_bit().unwrap());
         assert!(!lr.read_bit().unwrap());
+        lr.reset_bits();
+        assert_eq!(lr.remaining(), 0);
 
         let init = PvpMatchInitialize {
             map_id: 489,

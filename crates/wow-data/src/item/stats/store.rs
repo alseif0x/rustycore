@@ -16,105 +16,10 @@ pub struct ItemStatsStore {
     socket_templates: HashMap<u32, ItemSocketTemplateEntry>,
     random_property_templates: HashMap<u32, ItemRandomPropertyTemplateEntry>,
     weapon_templates: HashMap<u32, ItemWeaponTemplateEntry>,
+    browse_entries: HashMap<u32, ItemSparseBrowseEntry>,
     ranged_mod_ranges: HashMap<u32, f32>,
     food_types: HashMap<u32, u8>,
     table_hash_like_cpp: Option<u32>,
-}
-
-/// Known field byte sizes for ItemSparse.db2 (from field_meta).
-///
-/// ItemSparse has 73 fields (0-72). Fields 1-5 are inline strings.
-/// The remaining fields have fixed byte sizes derived from the field_meta
-/// "bits" value: byte_size = (32 - bits) / 8.
-///
-/// Returns (field_byte_size, is_string) for each field index.
-fn field_layout() -> [(u8, bool); 73] {
-    let mut layout = [(0u8, false); 73];
-
-    // Field 0: _allowableRace (i64, 8 bytes)
-    layout[0] = (8, false);
-
-    // Fields 1-5: inline strings
-    layout[1] = (0, true); // Description
-    layout[2] = (0, true); // Display3
-    layout[3] = (0, true); // Display2
-    layout[4] = (0, true); // Display1
-    layout[5] = (0, true); // Display
-
-    // Fields 6-11: f32/i32 (4 bytes each)
-    for i in 6..=11 {
-        layout[i] = (4, false);
-    }
-
-    // Field 12: StatPercentageOfSocket[10] (10 × f32 = 40 bytes)
-    layout[12] = (40, false);
-
-    // Field 13: StatPercentEditor[10] (10 × i32 = 40 bytes)
-    layout[13] = (40, false);
-
-    // Fields 14-22: i32/u32/f32 (4 bytes each)
-    for i in 14..=22 {
-        layout[i] = (4, false);
-    }
-
-    // Field 23: Flags[4] (4 × i32 = 16 bytes)
-    layout[23] = (16, false);
-
-    // Fields 24-28: i32/u32 (4 bytes each)
-    for i in 24..=28 {
-        layout[i] = (4, false);
-    }
-
-    // Fields 29-36: u16 (2 bytes each)
-    for i in 29..=36 {
-        layout[i] = (2, false);
-    }
-
-    // Field 37: ZoneBound[2] (2 × u16 = 4 bytes)
-    layout[37] = (4, false);
-
-    // Fields 38-48: u16/i16 (2 bytes each)
-    for i in 38..=48 {
-        layout[i] = (2, false);
-    }
-
-    // Field 49: MinDamage[5] (5 × u16 = 10 bytes)
-    layout[49] = (10, false);
-
-    // Field 50: MaxDamage[5] (5 × u16 = 10 bytes)
-    layout[50] = (10, false);
-
-    // Field 51: Resistances[7] (7 × i16 = 14 bytes)
-    layout[51] = (14, false);
-
-    // Field 52: ScalingStatDistributionID (u16, 2 bytes)
-    layout[52] = (2, false);
-
-    // Field 53: StatModifierBonusAmount[10] (10 × i16 = 20 bytes)
-    layout[53] = (20, false);
-
-    // Fields 54-57: u8/i8 (1 byte each)
-    for i in 54..=57 {
-        layout[i] = (1, false);
-    }
-
-    // Field 58: SocketType[3] (3 × u8 = 3 bytes)
-    layout[58] = (3, false);
-
-    // Fields 59-64: u8/i8 (1 byte each)
-    for i in 59..=64 {
-        layout[i] = (1, false);
-    }
-
-    // Field 65: _statModifierBonusStat[10] (10 × i8 = 10 bytes)
-    layout[65] = (10, false);
-
-    // Fields 66-72: u8/i8 (1 byte each)
-    for i in 66..=72 {
-        layout[i] = (1, false);
-    }
-
-    layout
 }
 
 impl ItemStatsStore {
@@ -133,6 +38,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -158,6 +64,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -212,6 +119,7 @@ impl ItemStatsStore {
             self.socket_templates.remove(&item_id);
             self.random_property_templates.remove(&item_id);
             self.weapon_templates.remove(&item_id);
+            self.browse_entries.remove(&item_id);
             self.ranged_mod_ranges.remove(&item_id);
             self.food_types.remove(&item_id);
         }
@@ -269,6 +177,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -295,6 +204,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -322,6 +232,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -342,6 +253,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: weapon_templates.into_iter().collect(),
+            browse_entries: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
             food_types: HashMap::new(),
             table_hash_like_cpp: None,
@@ -369,6 +281,7 @@ impl ItemStatsStore {
         let mut socket_templates = HashMap::with_capacity(reader.total_count());
         let mut random_property_templates = HashMap::with_capacity(reader.total_count());
         let mut weapon_templates = HashMap::with_capacity(reader.total_count());
+        let mut browse_entries = HashMap::with_capacity(reader.total_count());
         let mut ranged_mod_ranges = HashMap::new();
         let mut loaded = 0u32;
 
@@ -393,6 +306,7 @@ impl ItemStatsStore {
             let mut max_count_offset: usize = 0;
             let mut lock_id_offset: usize = 0;
             let mut required_reputation_rank_offset: usize = 0;
+            let mut required_ability_offset: usize = 0;
             let mut sell_price_offset: usize = 0;
             let mut buy_price_offset: usize = 0;
             let mut vendor_stack_count_offset: usize = 0;
@@ -427,6 +341,8 @@ impl ItemStatsStore {
             let mut container_slots_offset: usize = 0;
             let mut inventory_type_offset: usize = 0;
             let mut quality_offset: usize = 0;
+            let mut required_level_offset: usize = 0;
+            let mut display_range: Option<(usize, usize)> = None;
 
             for (fi, &(byte_size, is_string)) in layout.iter().enumerate() {
                 if fi == 6 {
@@ -455,6 +371,9 @@ impl ItemStatsStore {
                 }
                 if fi == 16 {
                     required_reputation_rank_offset = pos;
+                }
+                if fi == 17 {
+                    required_ability_offset = pos;
                 }
                 if fi == 18 {
                     sell_price_offset = pos;
@@ -560,11 +479,18 @@ impl ItemStatsStore {
                 if fi == 70 {
                     quality_offset = pos;
                 }
+                if fi == 72 {
+                    required_level_offset = pos;
+                }
 
                 if is_string {
+                    let start = pos;
                     // Scan past inline null-terminated string
                     while pos < record.len() && record[pos] != 0 {
                         pos += 1;
+                    }
+                    if fi == 5 {
+                        display_range = Some((start, pos));
                     }
                     if pos < record.len() {
                         pos += 1; // skip null terminator
@@ -577,6 +503,21 @@ impl ItemStatsStore {
             // Extract stat data from the computed offsets
             if stat_amount_offset + 20 > record.len() || stat_type_offset + 10 > record.len() {
                 continue;
+            }
+
+            if let Some((start, end)) = display_range
+                && required_ability_offset + 4 <= record.len()
+                && required_level_offset < record.len()
+            {
+                browse_entries.insert(
+                    id,
+                    ItemSparseBrowseEntry {
+                        display: String::from_utf8_lossy(&record[start..end]).into_owned(),
+                        allowable_race: read_i64(record, 0),
+                        required_ability: read_u32(record, required_ability_offset),
+                        required_level: record[required_level_offset] as i8,
+                    },
+                );
             }
 
             if duration_in_inventory_offset + 4 <= record.len() {
@@ -791,6 +732,7 @@ impl ItemStatsStore {
             socket_templates,
             random_property_templates,
             weapon_templates,
+            browse_entries,
             ranged_mod_ranges,
             food_types: HashMap::new(),
             table_hash_like_cpp: Some(reader.table_hash()),
@@ -864,6 +806,21 @@ impl ItemStatsStore {
         self.weapon_templates.get(&item_id)
     }
 
+    /// Return C++ `ItemSparseEntry` display & browse-filter fields (`Display`,
+    /// `AllowableRace`, `RequiredAbility`, `RequiredLevel`) for any item in `ItemSparse.db2`.
+    pub fn browse_entry(&self, item_id: u32) -> Option<&ItemSparseBrowseEntry> {
+        self.browse_entries.get(&item_id)
+    }
+
+    /// Populate synthetic `ItemSparse` display & browse-filter entries for tests.
+    pub fn with_browse_entries(
+        mut self,
+        entries: impl IntoIterator<Item = (u32, ItemSparseBrowseEntry)>,
+    ) -> Self {
+        self.browse_entries = entries.into_iter().collect();
+        self
+    }
+
     /// C++ `ItemTemplate::GetRangedModRange()` (`ItemSparseEntry::ItemRange`, field 11).
     pub fn ranged_mod_range_like_cpp(&self, item_id: u32) -> Option<f32> {
         self.ranged_mod_ranges.get(&item_id).copied()
@@ -919,74 +876,6 @@ impl ItemStatsStore {
 
 static GLOBAL_LIVE_ITEM_STATS_STORE: std::sync::RwLock<Option<std::sync::Arc<ItemStatsStore>>> =
     std::sync::RwLock::new(None);
-
-fn read_u32(record: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes([
-        record[offset],
-        record[offset + 1],
-        record[offset + 2],
-        record[offset + 3],
-    ])
-}
-
-fn read_i32(record: &[u8], offset: usize) -> i32 {
-    i32::from_le_bytes([
-        record[offset],
-        record[offset + 1],
-        record[offset + 2],
-        record[offset + 3],
-    ])
-}
-
-fn read_f32(record: &[u8], offset: usize) -> f32 {
-    f32::from_le_bytes([
-        record[offset],
-        record[offset + 1],
-        record[offset + 2],
-        record[offset + 3],
-    ])
-}
-
-fn read_u16(record: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([record[offset], record[offset + 1]])
-}
-
-fn read_i16(record: &[u8], offset: usize) -> i16 {
-    i16::from_le_bytes([record[offset], record[offset + 1]])
-}
-
-#[test]
-fn item_sparse_item_level_uses_cpp_field_45_like_cpp() {
-    let data_dir = "/home/server/woltk-server-core/Data";
-    let locale = "enUS";
-    let path = std::path::Path::new(data_dir)
-        .join("dbc")
-        .join(locale)
-        .join("ItemSparse.db2");
-    if !path.exists() {
-        eprintln!("Skipping test: ItemSparse.db2 not found");
-        return;
-    }
-
-    let store = ItemStatsStore::load(data_dir, locale).expect("failed to load ItemStatsStore");
-
-    for (item_id, expected_min_level) in [
-        (47692, 200),
-        (40681, 200),
-        (40450, 200),
-        (34528, 150),
-        (41928, 150),
-    ] {
-        let template = store
-            .random_property_template(item_id)
-            .unwrap_or_else(|| panic!("missing ItemSparse random-property template {item_id}"));
-        assert!(
-            template.item_level >= expected_min_level,
-            "item {item_id} should read C++ ItemSparse field 45 as item level, got {}",
-            template.item_level
-        );
-    }
-}
 
 #[cfg(test)]
 #[path = "tests/sparse_load.rs"]

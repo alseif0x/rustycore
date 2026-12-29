@@ -272,7 +272,7 @@ pub(super) fn register_and_apply_unit_area_aura_on_cast_like_cpp<H: SpellExecuti
             .find_map_mut(key.map_id, key.instance_id)
             .map(|e| e.map_mut())
     {
-        if effective_owner.is_creature()
+        if effective_owner.is_creature_or_vehicle()
             && let Some(creature) = map.get_typed_creature_mut(effective_owner)
         {
             let _ = creature
@@ -570,7 +570,7 @@ fn reconcile_player_owned_unit_area_auras_like_cpp<H: SpellExecutionHostLikeCpp>
                     apply_duration_ms,
                     effect_mask,
                 )
-            } else if target_guid.is_creature() {
+            } else if target_guid.is_creature_or_vehicle() {
                 let dur = if apply_duration_ms == 0 {
                     // Permanent creature area aura: keep alive while owner ticks.
                     3_600_000
@@ -694,7 +694,7 @@ fn target_has_competing_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .values()
                 .any(|r| r.spell_id == spell_u32 && r.caster_guid != caster_guid)
         })
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         map.get_typed_creature(target_guid).is_some_and(|c| {
             c.unit()
                 .subsystems()

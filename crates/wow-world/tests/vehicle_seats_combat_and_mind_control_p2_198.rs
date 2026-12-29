@@ -20,7 +20,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use wow_constants::{DeathState, ServerOpcodes, UnitFlags, UnitState};
+use wow_constants::{ClientOpcodes, DeathState, ServerOpcodes, UnitFlags, UnitState};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{aura_types, spell_effect_types};
@@ -30,16 +30,17 @@ use wow_data::vehicle::{
     VehicleSeatEntry, VehicleSeatStore, VehicleStore,
 };
 use wow_data::{
-    EffectiveCoreSpellDb2StoresLikeCpp, ServersideSpellStoreLikeCpp, SpellCastTimesStore,
-    SpellCastingRequirementsStore, SpellCategoriesStore, SpellCooldownsStore, SpellDurationEntry,
-    SpellDurationStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellInterruptsStore,
-    SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
-    SpellShapeshiftStore, SpellStore,
+    CreatureTemplateLifecycleModelLikeCpp, CreatureTemplateLifecycleRecordLikeCpp,
+    CreatureTemplateLifecycleStoreLikeCpp, EffectiveCoreSpellDb2StoresLikeCpp,
+    ServersideSpellStoreLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesStore, SpellCooldownsStore, SpellDurationEntry, SpellDurationStore,
+    SpellEffectDb2Entry, SpellEffectDb2Store, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
+    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{
     ACT_COMMAND_LIKE_CPP, ACT_ENABLED_LIKE_CPP, CharmType, Creature, CreatureCombatLogStatsLikeCpp,
     MapObjectRecord, Pet, PetType, Player, PlayerDeathOperationContext, SpellCastMetadata,
-    make_unit_action_button_like_cpp,
+    UNIT_MASK_VEHICLE, make_unit_action_button_like_cpp,
 };
 use wow_map::MapKey;
 use wow_packet::packets::pet::{COMMAND_ABANDON_LIKE_CPP, COMMAND_ATTACK_LIKE_CPP};
@@ -48,8 +49,10 @@ use wow_packet::packets::vehicle::{
     EjectPassenger, RequestVehicleNextSeat, RequestVehicleSwitchSeat, RideVehicleInteract,
 };
 use wow_packet::world_packet::WorldPacket;
-use wow_world::session::registry::build_dispatch_table;
-use wow_world::session::{SessionState, SharedCanonicalMapManager, WorldSession};
+use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
+use wow_world::session::{
+    SessionHandlerCatalogsLikeCpp, SessionState, SharedCanonicalMapManager, WorldSession,
+};
 use wow_world_application::{cleanup_shared_runtime_state, player_aura_application_cx_like_cpp};
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::SessionHubHostLikeCpp;
@@ -431,6 +434,33 @@ fn attach_session(
     flume::Receiver<Vec<u8>>,
     flume::Receiver<Vec<u8>>,
 ) {
+    attach_session_with_security(
+        canonical,
+        registry,
+        player_guid,
+        handle,
+        name,
+        pos,
+        stores,
+        0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn attach_session_with_security(
+    canonical: &SharedCanonicalMapManager,
+    registry: &Arc<PlayerRegistry>,
+    player_guid: ObjectGuid,
+    handle: wow_map::PlayerHandle,
+    name: &str,
+    pos: Position,
+    stores: &P2198Stores,
+    security: u8,
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (send_tx, send_rx) = flume::bounded(512);
     let (realm_tx, realm_rx) = flume::bounded(512);
     let (cmd_tx, _cmd_rx) = flume::bounded(64);
@@ -438,7 +468,7 @@ fn attach_session(
     let mut session = WorldSession::new(
         player_guid.counter() as u32,
         name.into(),
-        0,
+        security,
         2,
         2,
         54261,
@@ -487,21 +517,24 @@ fn attach_session(
             .set_equipment_inventory_authority_complete_like_cpp(true);
     });
 
+    let mut identity = PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+        name,
+        player_guid.counter() as u32,
+        0,
+        0,
+        1,
+        3,
+        0,
+        0,
+        "enUS",
+        Some(handle),
+    );
+    identity.security = security;
+    identity.can_be_game_master = security > 0;
     registry.register_or_replace(
         player_guid,
         PlayerSessionRegistrationLikeCpp {
-            identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
-                name,
-                player_guid.counter() as u32,
-                0,
-                0,
-                1,
-                3,
-                0,
-                0,
-                "enUS",
-                Some(handle),
-            ),
+            identity,
             placement: PlayerDirectoryPlacementLikeCpp {
                 map_id: 0,
                 instance_id: 0,
@@ -576,6 +609,53 @@ fn decode_pet_spells_messages(pkts: &[(u16, Vec<u8>)]) -> Vec<(ObjectGuid, [u32;
         .collect()
 }
 
+fn decode_vehicle_monster_moves(pkts: &[(u16, Vec<u8>)]) -> Vec<(ObjectGuid, u32, ObjectGuid, i8)> {
+    pkts.iter()
+        .filter(|(op, _)| *op == ServerOpcodes::OnMonsterMove as u16)
+        .map(|(_, raw)| {
+            let mut p = WorldPacket::from_bytes(raw);
+            let _ = p.read_uint16().unwrap();
+            let mover = p.read_packed_guid().unwrap();
+            let _ = (
+                p.read_float().unwrap(),
+                p.read_float().unwrap(),
+                p.read_float().unwrap(),
+            );
+            let _spline_id = p.read_uint32().unwrap();
+            let _ = (
+                p.read_float().unwrap(),
+                p.read_float().unwrap(),
+                p.read_float().unwrap(),
+            );
+            let _crz = p.read_bit().unwrap();
+            let _tol = p.read_bits(3).unwrap();
+            let flags = p.read_uint32().unwrap();
+            let _elapsed = p.read_int32().unwrap();
+            let _move_time = p.read_uint32().unwrap();
+            let _fade = p.read_uint32().unwrap();
+            let _mode = p.read_uint8().unwrap();
+            let transport_guid = p.read_packed_guid().unwrap();
+            let seat = p.read_int8().unwrap();
+            (mover, flags, transport_guid, seat)
+        })
+        .collect()
+}
+
+fn chat_say_packet(text: &str) -> WorldPacket {
+    let mut w = WorldPacket::new_server(ServerOpcodes::Chat);
+    w.write_int32(7);
+    w.write_bits(text.len() as u32, 11);
+    w.write_bit(false);
+    w.flush_bits();
+    w.write_bytes(text.as_bytes());
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&(ClientOpcodes::ChatMessageSay as u16).to_le_bytes());
+    raw.extend_from_slice(&w.data()[2..]);
+    let mut pkt = WorldPacket::from_bytes(&raw);
+    pkt.skip_opcode();
+    pkt
+}
+
 fn build_pet_action_packet(pet_guid: ObjectGuid, action: u32, target: ObjectGuid) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&pet_guid);
@@ -631,7 +711,7 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
 
     let p1_guid = ObjectGuid::create_player(1, 98_001);
     let p2_guid = ObjectGuid::create_player(1, 98_002);
-    let veh_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 98_801, 1);
+    let veh_guid = ObjectGuid::create_world_object(HighGuid::Vehicle, 0, 1, 0, 0, 98_801, 1);
     let mob_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 98_802, 2);
 
     let p1_handle = spawn_player(&canonical, p1_guid, Position::new(10.0, 10.0, 0.0, 0.0));
@@ -684,6 +764,33 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
         inst1
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::OnCancelExpectedRideVehicleAura as u16)
+    );
+    assert!(
+        inst1
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::MoveRoot as u16),
+        "boarding must emit SMSG_MOVE_ROOT"
+    );
+    assert!(
+        inst1
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::BreakTarget as u16),
+        "boarding must emit SMSG_BREAK_TARGET"
+    );
+    assert!(
+        inst1
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
+        "boarding must emit UnitData UpdateObject"
+    );
+    assert!(
+        decode_vehicle_monster_moves(&inst1).contains(&(p1_guid, 0x0000_8000, veh_guid, 0)),
+        "boarding must emit TransportEnter OnMonsterMove to passenger"
+    );
+    let inst2_board = drain_opcodes(&rx2_inst);
+    assert!(
+        decode_vehicle_monster_moves(&inst2_board).contains(&(p1_guid, 0x0000_8000, veh_guid, 0)),
+        "boarding must broadcast TransportEnter OnMonsterMove to nearby players"
     );
     assert_eq!(decode_control_updates(&realm1), vec![(veh_guid, true)]);
     assert!(
@@ -769,6 +876,16 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
         vec![(veh_guid, false), (p1_guid, true)]
     );
     assert_eq!(decode_pet_spells_messages(&inst_sw)[0].0, ObjectGuid::EMPTY);
+    assert!(
+        inst_sw
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
+        "seat switch must emit UnitData UpdateObject"
+    );
+    assert!(
+        decode_vehicle_monster_moves(&inst_sw).contains(&(p1_guid, 0x0000_8000, veh_guid, 1)),
+        "seat switch must emit TransportEnter OnMonsterMove for new seat"
+    );
 
     // Switch back seat 1 -> seat 0: re-acquires vehicle control.
     handle_request_vehicle_switch_seat(
@@ -827,6 +944,34 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
         cx.handle_eject_passenger(EjectPassenger { passenger: p2_guid })
             .await;
     }
+    let inst2_eject = drain_opcodes(&rx2_inst);
+    assert!(
+        inst2_eject
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::MoveUnroot as u16),
+        "eject must emit SMSG_MOVE_UNROOT"
+    );
+    assert!(
+        inst2_eject
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
+        "eject must emit UnitData UpdateObject"
+    );
+    assert!(
+        inst2_eject
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16),
+        "eject must clear SPELL_AURA_CONTROL_VEHICLE via AuraUpdate"
+    );
+    assert!(
+        decode_vehicle_monster_moves(&inst2_eject).contains(&(
+            p2_guid,
+            0x0001_0000,
+            ObjectGuid::EMPTY,
+            -1
+        )),
+        "eject must emit TransportExit OnMonsterMove"
+    );
     assert_eq!(
         canonical
             .lock()
@@ -898,6 +1043,22 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
     }
     let _ = complete_represented_creature_death_state_after_kill_hooks_like_cpp(
         &mut s1, mob_guid, veh_guid,
+    );
+    let inst1_death = drain_opcodes(&rx1_inst);
+    assert!(
+        inst1_death
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::MoveUnroot as u16),
+        "vehicle death eject must emit SMSG_MOVE_UNROOT"
+    );
+    assert!(
+        decode_vehicle_monster_moves(&inst1_death).contains(&(
+            p1_guid,
+            0x0001_0000,
+            ObjectGuid::EMPTY,
+            -1
+        )),
+        "vehicle death eject must emit TransportExit OnMonsterMove"
     );
     assert_eq!(
         decode_control_updates(&drain_opcodes(&rx1_realm)),
@@ -1231,7 +1392,7 @@ async fn p2_198_player_native_death_and_logout_cleanup_retire_vehicle_charm_bloc
 
     let p1_guid = ObjectGuid::create_player(1, 98_021);
     let p2_guid = ObjectGuid::create_player(1, 98_022);
-    let veh_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 98_821, 21);
+    let veh_guid = ObjectGuid::create_world_object(HighGuid::Vehicle, 0, 1, 0, 0, 98_821, 21);
     let charm_mob = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 98_822, 22);
 
     let p1_handle = spawn_player(&canonical, p1_guid, Position::new(20.0, 20.0, 0.0, 0.0));
@@ -1338,4 +1499,102 @@ async fn p2_198_player_native_death_and_logout_cleanup_retire_vehicle_charm_bloc
             "logout restored creature faction"
         );
     }
+}
+
+#[tokio::test]
+async fn p2_198_npc_add_temp_vehicle_spawns_highguid_vehicle_and_boards_like_cpp() {
+    let stores = build_stores();
+    let canonical = shared_map_manager();
+    canonical.lock().unwrap().create_world_map(0, 0);
+    let registry = Arc::new(PlayerRegistry::new());
+    let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 90);
+    let spawns = CreatureSpawnCatalogsLikeCpp::default();
+
+    let gm_guid = ObjectGuid::create_player(1, 98_099);
+    let gm_handle = spawn_player(&canonical, gm_guid, Position::new(30.0, 30.0, 0.0, 0.0));
+    let (mut gm, rx_inst, rx_realm) = attach_session_with_security(
+        &canonical,
+        &registry,
+        gm_guid,
+        gm_handle,
+        "VehicleGm",
+        Position::new(30.0, 30.0, 0.0, 0.0),
+        &stores,
+        3,
+    );
+
+    let mut tpl = CreatureTemplateLifecycleRecordLikeCpp {
+        entry: 24_418,
+        name: "Steel Gate Flying Machine".into(),
+        faction: 35,
+        npc_flags: 0x0100_0000, // UNIT_NPC_FLAG_SPELLCLICK
+        scale: 1.25,
+        unit_flags: 0,
+        unit_flags2: 2048,
+        unit_flags3: 0,
+        vehicle_id: VEHICLE_ID_SIEGE,
+        models: vec![CreatureTemplateLifecycleModelLikeCpp {
+            creature_display_id: 22_749,
+            display_scale: 1.0,
+            probability: 1.0,
+        }],
+        ..Default::default()
+    };
+    tpl.spells[0] = SPELL_VEH_CANNON as u32;
+    let cat = wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut gm);
+    cat.creatures.template_lifecycle_store_like_cpp = Some(Arc::new(
+        CreatureTemplateLifecycleStoreLikeCpp::from_templates([tpl]),
+    ));
+
+    let catalogs = SessionHandlerCatalogsLikeCpp::default();
+    let chat_entry = registered_handler_entries_like_cpp()
+        .into_iter()
+        .find(|e| e.opcode == ClientOpcodes::ChatMessageSay)
+        .unwrap();
+    (chat_entry.handler)(&mut gm, &catalogs, chat_say_packet(".npc add temp 24418")).await;
+    let _ = (drain_opcodes(&rx_inst), drain_opcodes(&rx_realm));
+
+    let spawned_guid = {
+        let guard = canonical.lock().unwrap();
+        let map = guard.find_map(0, 0).unwrap().map();
+        let guids = map.admitted_creature_guids_like_cpp();
+        assert_eq!(guids.len(), 1, ".npc add temp 24418 must spawn one vehicle");
+        let guid = guids[0];
+        assert!(
+            guid.is_vehicle(),
+            "vehicle spawn must use HighGuid::Vehicle"
+        );
+        let c = map.get_typed_creature(guid).unwrap();
+        assert_eq!(c.npc_flags(), 0x0100_0000);
+        assert_eq!(c.unit().unit_flags2_like_cpp().bits(), 2048);
+        assert!((c.unit().world().object().scale() - 1.25).abs() < 1e-5);
+        assert_eq!(c.unit().data().display_id, 22_749);
+        assert_eq!(c.spells()[0], SPELL_VEH_CANNON as u32);
+        assert_eq!(c.lifecycle_metadata().vehicle_id, Some(VEHICLE_ID_SIEGE));
+        assert!(c.has_unit_type_mask_like_cpp(UNIT_MASK_VEHICLE));
+        assert!(
+            c.unit().subsystems().vehicle.kit.is_some(),
+            ".npc add temp must install the Vehicle kit"
+        );
+        guid
+    };
+
+    // Board the .npc add temp HighGuid::Vehicle immediately via SPELL_AURA_CONTROL_VEHICLE.
+    cast_spell(
+        &mut gm,
+        &item_gen,
+        &spawns,
+        SPELL_RIDE_SEAT0,
+        spawned_guid,
+        1,
+    )
+    .await;
+    let inst = drain_opcodes(&rx_inst);
+    let realm = drain_opcodes(&rx_realm);
+    assert_eq!(decode_control_updates(&realm), vec![(spawned_guid, true)]);
+    assert!(
+        inst.iter()
+            .any(|(op, _)| *op == ServerOpcodes::MoveRoot as u16)
+    );
+    assert!(decode_vehicle_monster_moves(&inst).contains(&(gm_guid, 0x0000_8000, spawned_guid, 0)));
 }

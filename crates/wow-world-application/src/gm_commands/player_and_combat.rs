@@ -8,10 +8,7 @@
 
 use wow_constants::{InventoryResult, PowerType};
 use wow_core::ObjectGuid;
-use wow_entities::{
-    PlayerDeathOperationContext, PlayerKnownSpellRecord, PlayerQuestStatusRecord,
-    PlayerSpellLoadState,
-};
+use wow_entities::{PlayerDeathOperationContext, PlayerQuestStatusRecord};
 use wow_packet::ServerPacket;
 use wow_packet::packets::combat::PowerUpdate;
 use wow_packet::packets::misc::LevelUpInfo;
@@ -28,8 +25,7 @@ use wow_world_lifecycle::PlayerMoneyCommitCancellationFenceLikeCpp;
 use wow_world_quest::{QuestItemStorageHostLikeCpp, QuestSessionHostLikeCpp};
 use wow_world_social::command_parser::{parse_id_or_hyperlink_like_cpp, tokenize_gm_args_like_cpp};
 use wow_world_spell::{
-    AuraHostLikeCpp, PlayerCastHostLikeCpp, SpellStateHostLikeCpp, SpellbookHostLikeCpp,
-    TalentHostLikeCpp, learn_dependent_known_spell_like_cpp, remove_known_spell_like_cpp,
+    AuraHostLikeCpp, PlayerCastHostLikeCpp, SpellStateHostLikeCpp, TalentHostLikeCpp,
     remove_represented_auras_due_to_spell_like_cpp, unit_owned_apply_aura_effect_mask_like_cpp,
 };
 
@@ -276,7 +272,7 @@ where
         .durable_loot_money_persistence_tracker_like_cpp()
         .clone();
     let mut fence = PlayerMoneyCommitCancellationFenceLikeCpp::new_disarmed_like_cpp(tracker);
-    match return_pet_reagent_like_cpp(
+    let outcome = return_pet_reagent_like_cpp(
         host,
         &mut fence,
         catalogs.item_guid_generator,
@@ -284,8 +280,11 @@ where
         item_id,
         count,
     )
-    .await
-    {
+    .await;
+    if outcome.is_ok() {
+        fence.disarm_like_cpp();
+    }
+    match outcome {
         Ok(PetReagentReturnOutcome::Stored(_))
         | Ok(PetReagentReturnOutcome::BoundQuestObjective) => {
             format!("Added {count}x item {item_id}.")
@@ -299,83 +298,6 @@ where
         Ok(PetReagentReturnOutcome::Empty) => "Item count must be > 0.".to_string(),
         Err(reason) => format!("Failed to add item {item_id}: {reason}"),
     }
-}
-
-pub(super) fn handle_learn<H: SpellbookHostLikeCpp + SpellStateHostLikeCpp + AuraHostLikeCpp>(
-    host: &mut H,
-    args: &str,
-) -> String {
-    let tokens = tokenize_gm_args_like_cpp(args);
-    let Some(spell_id) = tokens
-        .first()
-        .and_then(|tok| parse_id_or_hyperlink_like_cpp(tok, "spell"))
-    else {
-        return "Syntax: .learn <spell_id|link>".to_string();
-    };
-    let Ok(spell_id_i32) = i32::try_from(spell_id) else {
-        return format!("Spell {spell_id} is out of range.");
-    };
-    if host.hub_ref().catalogs.spell_store().is_some_and(|store| {
-        store.get(spell_id_i32).is_none()
-            && !store.contains_spell_info_any_difficulty_like_cpp(spell_id)
-    }) {
-        return format!("Spell {spell_id} does not exist.");
-    }
-    let was_rows_complete = host
-        .core()
-        .with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().rows_complete_like_cpp())
-        .unwrap_or(false);
-    let existing_rows = was_rows_complete
-        .then(|| {
-            host.core()
-                .with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().rows_like_cpp().clone())
-        })
-        .flatten();
-    learn_dependent_known_spell_like_cpp(host, spell_id_i32);
-    if let Some(mut rows) = existing_rows {
-        rows.entry(spell_id_i32)
-            .and_modify(|row| {
-                row.active = true;
-                row.disabled = false;
-                if row.state == PlayerSpellLoadState::Removed {
-                    row.state = PlayerSpellLoadState::Changed;
-                }
-            })
-            .or_insert(PlayerKnownSpellRecord {
-                spell_id: spell_id_i32,
-                state: PlayerSpellLoadState::New,
-                active: true,
-                disabled: false,
-                favorite: false,
-                dependent: false,
-            });
-        let _ = host.mutate_player_spell_runtime_like_cpp(|runtime| {
-            runtime.replace_rows_like_cpp(rows, true);
-        });
-    }
-    host.core()
-        .send_packet(&wow_packet::packets::trainer::LearnedSpells::single(
-            spell_id_i32,
-        ));
-    format!("Learned spell {spell_id}.")
-}
-
-pub(super) fn handle_unlearn<H: SpellbookHostLikeCpp + SpellStateHostLikeCpp + AuraHostLikeCpp>(
-    host: &mut H,
-    args: &str,
-) -> String {
-    let tokens = tokenize_gm_args_like_cpp(args);
-    let Some(spell_id) = tokens
-        .first()
-        .and_then(|tok| parse_id_or_hyperlink_like_cpp(tok, "spell"))
-    else {
-        return "Syntax: .unlearn <spell_id|link>".to_string();
-    };
-    let Ok(spell_id_i32) = i32::try_from(spell_id) else {
-        return format!("Spell {spell_id} is out of range.");
-    };
-    remove_known_spell_like_cpp(host, spell_id_i32);
-    format!("Unlearned spell {spell_id}.")
 }
 
 pub(super) fn handle_aura<H: CreatureDamageHostLikeCpp + LoadedItemModsHostLikeCpp>(

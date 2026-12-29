@@ -1,6 +1,6 @@
 # RustyCore — Open Defects in Existing Code
 
-**Reconciled:** 2026-12-12 against `3.4.3` @ `133c34b2d` (originally audited 2026-07-22 @ `55719eb4`).
+**Reconciled:** 2026-12-12 against `3.4.3` @ `133c34b2d` (originally audited 2026-07-22 @ `55719eb4`; updated 2026-12-28 on `fix/final-54261-parity-polish` for `#1342` residual spawns and `0x3522` wire audit).
 
 This register tracks **open defects and verified behavioral discrepancies in already-implemented Rust code**, contrasted against C++ (`/home/server/woltk-trinity-legacy`). Entries from the July 2026 audit are **leads to verify against current code**, not automatic proof that the defect still exists unchanged; pre-`#1241` paths (such as `session.rs` or monolithic `handlers/*.rs`) have since been split across `crates/wow-world/` and `crates/wow-world-*`.
 
@@ -24,14 +24,14 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 
 ## Verified open discrepancies
 
-- **Remaining Sentinel Hill / Stormwind spawn coordinates (residual from closed `#1342`).**
-  TDB `343.24081` still has unresolved Wrath coordinates for Sentinel Hill Riverpaw Bandit `275256` and Stormwind rabbit `9006772` ([1342-real-client-2026-11-24.md](../architecture/captures/1342-real-client-2026-11-24.md)). *(Fixed: self-GUID `CMSG_OBJECT_UPDATE_FAILED` in `crates/wow-world-lifecycle/src/support.rs` now invokes `LogoutPlayer(true)` via `finalize_session_with_resurrection_catalogs(CharacterSelection)` matching C++ `MiscHandler.cpp:1083-1095`.)*
+- ~~**Remaining Sentinel Hill / Stormwind spawn coordinates (residual from closed `#1342`).**~~
+  Fixed in `fix/final-54261-parity-polish`: additive guarded world migration `core:world:2026.12.28.00` (`sql/updates/world/wotlk_classic/2026_12_28_00_world.sql`, registered in `database/migrations/manifest.toml`) aligns Sentinel Hill Riverpaw Bandit `275256` (`40.7784 -> 66.9870`) and Stormwind Rabbit `9006772` (`77.8678 -> 59.4562`) to verified build-`54261` `GridMap` terrain heights ([final-54261-holds-and-ui-qa-2026-12-28.md](../architecture/captures/final-54261-holds-and-ui-qa-2026-12-28.md), [1342-real-client-2026-11-24.md](../architecture/captures/1342-real-client-2026-11-24.md)). *(Self-GUID `CMSG_OBJECT_UPDATE_FAILED` in `crates/wow-world-lifecycle/src/support.rs` also invokes `LogoutPlayer(true)` via `finalize_session_with_resurrection_catalogs(CharacterSelection)` matching C++ `MiscHandler.cpp:1083-1095`.)*
 
 - ~~**Shared `SPELL_AURA_DUMMY` constant mismatch (`#32`/`#49`).**~~
   Fixed: `crates/wow-data/src/spell/aura_types.rs` now defines `SPELL_AURA_NONE = 0` and `SPELL_AURA_DUMMY = 4` (with `SPELL_AURA_DUMMY_LIKE_CPP` aliasing `aura_types::SPELL_AURA_DUMMY`), matching C++ `SpellAuraDefines.h:95-99`.
 
 - **Three unhandled 3.4.3 opcodes retained under bounded preservation holds (`#1263` D1–D3, expansion forbidden, no parity claimed):**
-  1. **D1 `CMSG_BATTLEMASTER_JOIN_SKIRMISH` (`0x3522`)**: `STATUS_UNHANDLED` in C++ `Opcodes.cpp:220`; Rust `handlers/battlegrounds/pvp.rs` runs read-only gates (intent push is `#[cfg(test)]`). Closes with 3.4.3 capture + upstream history check.
+  1. **D1 `CMSG_BATTLEMASTER_JOIN_SKIRMISH` (`0x3522`)**: `STATUS_UNHANDLED` in C++ `Opcodes.cpp:220`; Rust `handlers/battlegrounds/pvp.rs` runs read-only gates (intent push is `#[cfg(test)]`; `3.4.3.54261` wire decode aligned via `0x14075c880` in [track-a-54261.md](../audits/track-a-54261.md)). Closes with 3.4.3 capture + upstream history check.
   2. **D2 `CMSG_ACCEPT_WARGAME_INVITE` (`0x35E1`)**: `STATUS_UNHANDLED` in C++ `Opcodes.cpp:144`; Rust `handlers/battlegrounds/pvp.rs` runs read-only gates (acceptance push is `#[cfg(test)]`). Closes with 3.4.3 capture + upstream history check.
   3. **D3 `CMSG_SET_CURRENCY_FLAGS` (`0x316C`)**: `STATUS_UNHANDLED` in C++ `Opcodes.cpp:888`; Rust `handlers/account_data/client_state.rs` mutates currency flags, persists them, and emits `SMSG_SETUP_CURRENCIES`. Closes with 3.4.3 capture + `player_currencies_like_cpp` consumer trace.
 

@@ -222,7 +222,7 @@ pub fn sync_represented_creature_threat_to_canonical_like_cpp<H: SpellEffectHost
     };
     let map = managed.map_mut();
 
-    if attacker_guid.is_creature() {
+    if attacker_guid.is_creature_or_vehicle() {
         let both_player_controlled = map
             .with_creature_like_cpp(attacker_guid, |creature| {
                 creature.is_charmed_owned_by_player_or_player_like_cpp()

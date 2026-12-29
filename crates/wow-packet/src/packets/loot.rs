@@ -444,7 +444,10 @@ pub struct StartLootRoll {
     pub roll_time_ms: u32,
     pub method: u8,
     pub valid_rolls: u8,
-    pub loot_roll_ineligible_reason: [u32; 4],
+    /// WotLK Classic 3.4.3.54261 (`WowClassic.exe @ 0x1406cb9b0`) reads exactly
+    /// 3 `u32` ineligibility reasons (Need, Greed, Disenchant; no 4th Transmog
+    /// slot as in Retail 10.x) before `Method`, `DungeonEncounterID`, and `Item`.
+    pub loot_roll_ineligible_reason: [u32; 3],
     pub item: LootItemData,
     pub dungeon_encounter_id: i32,
 }

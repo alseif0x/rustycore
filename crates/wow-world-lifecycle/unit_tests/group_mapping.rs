@@ -25,7 +25,7 @@ fn group_insert_intent_maps_to_sqlx_free_command_like_cpp() {
         wow_persistence::RepresentedGroupPersistenceCommandLikeCpp::InsertGroup {
             db_store_id: 77,
             leader_guid: leader.counter() as u64,
-            loot_method: wow_social::group::LOOT_METHOD_PERSONAL_LIKE_CPP,
+            loot_method: wow_social::group_loot::LOOT_METHOD_GROUP_LIKE_CPP,
             looter_guid: leader.counter() as u64,
             loot_threshold: 2,
             group_flags: 0,

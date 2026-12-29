@@ -42,6 +42,12 @@ impl LootState {
         self.represented_loot_rolls.keys().copied().collect()
     }
 
+    pub fn has_represented_loot_roll_for_owner_like_cpp(&self, owner_guid: ObjectGuid) -> bool {
+        self.represented_loot_rolls
+            .values()
+            .any(|state| state.owner_guid == owner_guid)
+    }
+
     pub fn represented_loot_roll_command_identities_snapshot_like_cpp(
         &self,
     ) -> Vec<LootRollCommandIdentityLikeCpp> {

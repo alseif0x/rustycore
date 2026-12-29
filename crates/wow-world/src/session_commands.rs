@@ -300,7 +300,7 @@ async fn apply_player_melee_result_session_command_like_cpp(
     .await;
     if let Some(victim_guid) = proc_victim {
         if any_melee_contact {
-            if victim_guid.is_creature() {
+            if victim_guid.is_creature_or_vehicle() {
                 let _ = wow_world_spell::interrupt_creature_auras_on_damage_like_cpp(
                     session,
                     victim_guid,

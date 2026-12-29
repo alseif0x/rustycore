@@ -62,16 +62,20 @@ pub(crate) fn battlemaster_hello_packet(unit: ObjectGuid) -> WorldPacket {
 }
 
 pub(crate) fn battlemaster_join_skirmish_packet(
-    bg_type_id: u32,
-    bracket_id: u32,
+    roles: u8,
+    bracket: u8,
     as_group: u8,
-    is_rated: u8,
+    is_requeue: u8,
 ) -> WorldPacket {
+    // 3.4.3.54261 CMSG_BATTLEMASTER_JOIN_SKIRMISH (0x3522):
+    // battlemaster_guid, roles, bracket, join_as_group (bit 7), is_requeue (bit 6).
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(bg_type_id);
-    pkt.write_uint32(bracket_id);
-    pkt.write_uint8(as_group);
-    pkt.write_uint8(is_rated);
+    pkt.write_packed_guid(&ObjectGuid::EMPTY);
+    pkt.write_uint8(roles);
+    pkt.write_uint8(bracket);
+    pkt.write_bit(as_group != 0);
+    pkt.write_bit(is_requeue != 0);
+    pkt.flush_bits();
     pkt.reset_read();
     pkt
 }

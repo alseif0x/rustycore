@@ -7,9 +7,10 @@
 
 use tracing::warn;
 use wow_packet::packets::guild::{
-    GuildAddRank, GuildDeleteRank, GuildEventMotd, GuildEventRankChanged, GuildEventRanksUpdated,
-    GuildMemberUpdateNote, GuildSetMemberNote, GuildSetRankPermissions, GuildShiftRank,
-    GuildUpdateInfoText, GuildUpdateMotdText, PlayerSaveGuildEmblem, SaveGuildEmblem,
+    GUILD_BANK_MAX_TABS_WIRE, GuildAddRank, GuildDeleteRank, GuildEventMotd, GuildEventRankChanged,
+    GuildEventRanksUpdated, GuildMemberUpdateNote, GuildSetMemberNote, GuildSetRankPermissions,
+    GuildShiftRank, GuildUpdateInfoText, GuildUpdateMotdText, PlayerSaveGuildEmblem,
+    SaveGuildEmblem,
 };
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_social::guild::{
@@ -227,8 +228,11 @@ impl GuildHandlerCxLikeCpp<'_> {
         ) else {
             return;
         };
+        let Ok(rank_id) = u8::try_from(req.rank_id) else {
+            return;
+        };
         let mut tab_rights = [GuildBankTabRight::default(); GUILD_BANK_MAX_TABS];
-        for i in 0..GUILD_BANK_MAX_TABS {
+        for i in 0..GUILD_BANK_MAX_TABS_WIRE {
             tab_rights[i] = GuildBankTabRight {
                 flags: req.tab_flags[i] as i8,
                 withdraw_item_limit: req.tab_withdraw_item_limit[i],
@@ -236,7 +240,7 @@ impl GuildHandlerCxLikeCpp<'_> {
         }
         match reg.set_rank_permissions(
             actor_guid,
-            req.rank_id,
+            rank_id,
             &req.rank_name,
             req.flags,
             req.withdraw_gold_limit,

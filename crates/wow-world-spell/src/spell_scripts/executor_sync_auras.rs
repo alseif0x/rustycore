@@ -86,7 +86,7 @@ pub(super) fn apply_add_aura<H: SpellExecutionHostLikeCpp>(
         }
         return true;
     }
-    if eff_target.is_creature() {
+    if eff_target.is_creature_or_vehicle() {
         let _ = host.apply_creature_aura_with_provenance_like_cpp(
             spell_id_i32,
             eff_caster,

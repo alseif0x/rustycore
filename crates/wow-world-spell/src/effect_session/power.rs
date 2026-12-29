@@ -350,7 +350,7 @@ pub async fn apply_power_drain_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some(player_guid) = host.player_guid() else {
         return false;
     };
-    if damage < 0 || (target_guid != player_guid && !target_guid.is_creature()) {
+    if damage < 0 || (target_guid != player_guid && !target_guid.is_creature_or_vehicle()) {
         return false;
     }
     if target_guid == player_guid
@@ -371,7 +371,7 @@ pub async fn apply_power_drain_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     // burns through the gated owner root, so the drained pool and the damage
     // that follows are applied to the same admitted representation instead of
     // the canonical snapshot replacement discarding the drain.
-    if target_guid.is_creature() {
+    if target_guid.is_creature_or_vehicle() {
         let drained = host
             .core_mut()
             .mutate_world_creature(target_guid, |world_creature| {

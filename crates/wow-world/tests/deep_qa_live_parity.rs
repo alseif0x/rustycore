@@ -26,7 +26,7 @@ use wow_data::{
     TaxiNetworkCatalogLikeCpp, TaxiNodesDb2Entry, TaxiNodesDb2Store, TaxiPathEntry,
     TaxiPathNodeEntry, TaxiPathNodeStore, TaxiPathStore,
 };
-use wow_entities::{Creature, MapObjectRecord, PetSaveMode, PetStableInfo, PetType, Player};
+use wow_entities::{Creature, MapObjectRecord, PetStableInfo, PetType, Player};
 use wow_map::MapManager;
 use wow_packet::WorldPacket;
 use wow_packet::packets::misc::{ERR_TAXINOTVISITED_LIKE_CPP, ERR_TAXIOK_LIKE_CPP};
@@ -314,11 +314,36 @@ async fn request_stabled_pets_publishes_pet_stable_and_close_interaction_clears_
             .any(|w| w == b"ImpIgnored"),
         "PetStable update must exclude non-Hunter pets like C++ Player::_LoadPetStable"
     );
-    // Stabled pet slot = PET_SAVE_FIRST_STABLE_SLOT (5).
-    let expected_stable_slot = (PetSaveMode::stable_slot(0) as u32).to_le_bytes();
+    // Verify 3.4.3.54261 ActivePlayerData::PetStable VALUES wire framing:
+    // NumStableSlots(200) + flushed PetStable.has_value() byte (0x80) +
+    // byte-aligned StableInfo header ([0xE0, 0x00, 0x00, 0x00, 0x58] for mask=7, len=2) +
+    // StablePetInfo (no PetSlot; PetNumber..ExperienceLevel, PetFlags, PetLoyalty, Name) + Erma.
+    let mut expected_pet_stable_section = Vec::new();
+    expected_pet_stable_section.push(200u8); // NumStableSlots
+    expected_pet_stable_section.push(0x80u8); // flushed PetStable.has_value()
+    expected_pet_stable_section.extend_from_slice(&[0xE0, 0x00, 0x00, 0x00, 0x58]);
+    expected_pet_stable_section.push(0xFF);
+    expected_pet_stable_section.extend_from_slice(&101u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&299u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&1177u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&80u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&[0x01, 0x00, 9]);
+    expected_pet_stable_section.extend_from_slice(b"TrackWolf");
+    expected_pet_stable_section.push(0xFF);
+    expected_pet_stable_section.extend_from_slice(&102u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&681u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&320u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&80u32.to_le_bytes());
+    expected_pet_stable_section.extend_from_slice(&[0x02, 0x00, 8]);
+    expected_pet_stable_section.extend_from_slice(b"TrackCat");
+    let mut erma_packed = WorldPacket::new_empty();
+    erma_packed.write_packed_guid(&erma_guid);
+    expected_pet_stable_section.extend_from_slice(erma_packed.data());
     assert!(
-        update_payload.windows(4).any(|w| w == expected_stable_slot),
-        "Stabled pet must carry slot 5 (PET_SAVE_FIRST_STABLE_SLOT)"
+        update_payload
+            .windows(expected_pet_stable_section.len())
+            .any(|w| w == expected_pet_stable_section.as_slice()),
+        "RequestStabledPets UpdateObject must match 3.4.3.54261 PetStable wire layout"
     );
 
     // Negative: CloseInteraction for an unrelated NPC must not clear StableMaster.
@@ -354,11 +379,16 @@ async fn request_stabled_pets_publishes_pet_stable_and_close_interaction_clears_
         Some(ObjectGuid::EMPTY)
     );
     let close_pkts = drain_packets(&send_rx);
+    let close_update_payload = close_pkts
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+        .map(|(_, payload)| payload)
+        .expect("CloseInteraction matching StableMaster must publish clearing UpdateObject");
     assert!(
-        close_pkts
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16),
-        "CloseInteraction matching StableMaster must publish clearing UpdateObject"
+        close_update_payload
+            .windows(4)
+            .any(|w| w == [0x80, 0xA0, 0x00, 0x00]),
+        "CloseInteraction PetStable update must flush has_value(0x80) before mask(0xA0) + empty GUID"
     );
 }
 
@@ -760,23 +790,23 @@ fn player_create_object_serializes_active_player_pet_stable_like_cpp() {
             pets: vec![
                 StablePetInfoValuesUpdate {
                     stable_pet_mask: 0xFF,
-                    pet_slot: 0,
                     pet_number: 101,
                     creature_id: 299,
                     display_id: 1177,
                     experience_level: 80,
                     name: "TrackWolf".to_string(),
                     pet_flags: 0x01,
+                    pet_loyalty: 0,
                 },
                 StablePetInfoValuesUpdate {
                     stable_pet_mask: 0xFF,
-                    pet_slot: 5,
                     pet_number: 102,
                     creature_id: 681,
                     display_id: 320,
                     experience_level: 80,
                     name: "TrackCat".to_string(),
                     pet_flags: 0x02,
+                    pet_loyalty: 0,
                 },
             ],
             pets_update_mask: None,
@@ -788,10 +818,30 @@ fn player_create_object_serializes_active_player_pet_stable_like_cpp() {
     let mut with_stable_wire = WorldPacket::new_empty();
     pkt.write(&mut with_stable_wire);
     let bytes = with_stable_wire.data();
-    assert!(
-        bytes.len() > baseline_wire.data().len(),
-        "CreateObject with PetStable must include StableInfo::WriteCreate payload"
+    let mut expected_create_stable = Vec::new();
+    expected_create_stable.extend_from_slice(&2u32.to_le_bytes()); // Pets.len
+    expected_create_stable.extend_from_slice(&[0x00, 0x00]); // StableMaster = EMPTY
+    expected_create_stable.extend_from_slice(&101u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&299u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&1177u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&80u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&[0x01, 0x00, 9]);
+    expected_create_stable.extend_from_slice(b"TrackWolf");
+    expected_create_stable.extend_from_slice(&102u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&681u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&320u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&80u32.to_le_bytes());
+    expected_create_stable.extend_from_slice(&[0x02, 0x00, 8]);
+    expected_create_stable.extend_from_slice(b"TrackCat");
+    assert_eq!(
+        bytes.len() - baseline_wire.data().len(),
+        expected_create_stable.len(),
+        "CreateObject with PetStable must add exact 3.4.3.54261 StableInfo::ReadCreate bytes"
     );
-    assert!(bytes.windows(b"TrackWolf".len()).any(|w| w == b"TrackWolf"));
-    assert!(bytes.windows(b"TrackCat".len()).any(|w| w == b"TrackCat"));
+    assert!(
+        bytes
+            .windows(expected_create_stable.len())
+            .any(|w| w == expected_create_stable.as_slice()),
+        "CreateObject PetStable payload must match 3.4.3.54261 StableInfo::ReadCreate layout"
+    );
 }

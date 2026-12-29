@@ -544,35 +544,45 @@ fn battlefield_list_request_reads_list_id_like_cpp() {
 
 #[test]
 fn battlemaster_join_reads_queue_roles_blacklist_like_cpp() {
+    let bm_guid =
+        ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 0, 0, 2302, 11);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(2);
+    pkt.write_uint64(0x1F10_0000_0000_0003);
     pkt.write_uint8(0x07);
     pkt.write_int32(10);
     pkt.write_int32(-1);
-    pkt.write_uint64(0x1F10_0000_0000_0003);
-    pkt.write_uint64(0x1F10_0000_0001_0003);
+    pkt.write_packed_guid(&bm_guid);
+    pkt.write_int32(42);
+    pkt.write_int32(9);
+    pkt.write_bit(true);
+    pkt.flush_bits();
     pkt.reset_read();
 
     let parsed = BattlemasterJoin::read(&mut pkt).unwrap();
 
-    assert_eq!(
-        parsed.queue_ids,
-        [0x1F10_0000_0000_0003, 0x1F10_0000_0001_0003]
-    );
+    assert_eq!(parsed.queue_ids, [0x1F10_0000_0000_0003]);
     assert_eq!(parsed.roles, 0x07);
     assert_eq!(parsed.blacklist_map, [10, -1]);
+    assert_eq!(parsed.battlemaster_guid, bm_guid);
+    assert_eq!(parsed.battlemaster_param, 42);
+    assert_eq!(parsed.instance_id, 9);
+    assert!(parsed.join_as_group);
     assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
 fn battlemaster_join_arena_reads_team_size_index_and_roles_like_cpp() {
+    let bm_guid =
+        ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 0, 0, 19855, 7);
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&bm_guid);
     pkt.write_uint8(1);
     pkt.write_uint8(0x07);
     pkt.reset_read();
 
     let parsed = BattlemasterJoinArena::read(&mut pkt).unwrap();
 
+    assert_eq!(parsed.battlemaster_guid, bm_guid);
     assert_eq!(parsed.team_size_index, 1);
     assert_eq!(parsed.roles, 0x07);
     assert_eq!(pkt.remaining(), 0);
@@ -580,19 +590,24 @@ fn battlemaster_join_arena_reads_team_size_index_and_roles_like_cpp() {
 
 #[test]
 fn battlemaster_join_skirmish_reads_ids_group_and_rated_like_cpp() {
+    let bm_guid =
+        ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 0, 0, 19855, 8);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(5);
-    pkt.write_uint32(3);
+    pkt.write_packed_guid(&bm_guid);
+    pkt.write_uint8(0x02);
     pkt.write_uint8(1);
-    pkt.write_uint8(0);
+    pkt.write_bit(true);
+    pkt.write_bit(false);
+    pkt.flush_bits();
     pkt.reset_read();
 
     let parsed = BattlemasterJoinSkirmish::read(&mut pkt).unwrap();
 
-    assert_eq!(parsed.bg_type_id, 5);
-    assert_eq!(parsed.bracket_id, 3);
-    assert_eq!(parsed.as_group, 1);
-    assert_eq!(parsed.is_rated, 0);
+    assert_eq!(parsed.battlemaster_guid, bm_guid);
+    assert_eq!(parsed.roles, 0x02);
+    assert_eq!(parsed.bracket, 1);
+    assert!(parsed.join_as_group);
+    assert!(!parsed.is_requeue);
     assert_eq!(pkt.remaining(), 0);
 }
 

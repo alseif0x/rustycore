@@ -57,7 +57,10 @@ pub fn dispatch_creature_spell_click_smart_ai_like_cpp(
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
 ) -> SpellClickSmartAiDispatchSummaryLikeCpp {
     let mut out = SpellClickSmartAiDispatchSummaryLikeCpp::default();
-    if !spell_click_handled || !creature_guid.is_creature() || catalogs.smart_scripts.is_empty() {
+    if !spell_click_handled
+        || !creature_guid.is_creature_or_vehicle()
+        || catalogs.smart_scripts.is_empty()
+    {
         return out;
     }
 
@@ -236,7 +239,7 @@ pub fn dispatch_creature_spell_click_smart_ai_from_session_core_like_cpp(
     creature_guid: ObjectGuid,
     spell_click_handled: bool,
 ) -> SpellClickSmartAiDispatchSummaryLikeCpp {
-    if !spell_click_handled || !creature_guid.is_creature() {
+    if !spell_click_handled || !creature_guid.is_creature_or_vehicle() {
         return Default::default();
     }
     let (Some(clicker_guid), Some(manager), Some(registry), Some(catalogs)) = (

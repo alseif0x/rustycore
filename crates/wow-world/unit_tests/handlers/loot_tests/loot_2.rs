@@ -709,6 +709,7 @@ async fn dungeon_trash_builds_one_personal_pool_for_selected_group_looter_like_c
     let groups = Arc::new(GroupRegistry::default());
     let mut group = GroupInfo::new(fixture.first_tapper);
     group.add_member(fixture.second_tapper);
+    group.loot_method = wow_loot::LOOT_METHOD_PERSONAL_LIKE_CPP;
     group.looter_guid = fixture.second_tapper;
     let group_guid = group.group_guid;
     groups.register_group_like_cpp(group_guid, group);

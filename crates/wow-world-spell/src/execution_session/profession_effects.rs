@@ -4,26 +4,19 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 //! Part-2 Wave P2.18 WotLK 3.4.3 profession, enchantment, item, and currency
-//! direct spell effects (`SpellEffects.cpp`, L3 / #48):
-//! - `SPELL_EFFECT_CREATE_ITEM` (`24`, `SpellEffects.cpp:1389-1396`)
-//! - `SPELL_EFFECT_OPEN_LOCK` (`33`, `SpellEffects.cpp:1556-1645`)
-//! - `SPELL_EFFECT_ENCHANT_ITEM` (`53`, `SpellEffects.cpp:2346-2409`)
-//! - `SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY` (`54`, `SpellEffects.cpp:2475-2528`)
-//! - `SPELL_EFFECT_ENCHANT_HELD_ITEM` (`92`, `SpellEffects.cpp:3400-3446`)
-//! - `SPELL_EFFECT_DISENCHANT` (`99`, `SpellEffects.cpp:3448-3460`)
-//! - `SPELL_EFFECT_PROSPECTING` (`127`, `SpellEffects.cpp:4518-4543`)
-//! - `SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC` (`156`, `SpellEffects.cpp:2411-2473`)
-//! - `SPELL_EFFECT_CREATE_LOOT` (`157`, `SpellEffects.cpp:1398-1445`)
-//! - `SPELL_EFFECT_MILLING` (`158`, `SpellEffects.cpp:4545-4570`)
-//! - `SPELL_EFFECT_GIVE_CURRENCY` (`166`, `SpellEffects.cpp:5135-5145`)
-//! - `SPELL_EFFECT_DESTROY_ITEM` (`169`, `SpellEffects.cpp:5392-5404`)
+//! direct spell effects (`SpellEffects.cpp`, L3 / #48): CreateItem (24), OpenLock (33),
+//! EnchantItem/Temp/Held/Prismatic (53/54/92/156), Disenchant/Prospecting/Milling
+//! (99/127/158), CreateLoot (157), GiveCurrency (166), DestroyItem (169).
 
 use wow_constants::item::{EnchantmentSlot, ItemFieldFlags};
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::spell::spell_effect_types as effect_types;
 #[cfg(test)]
-use wow_entities::{Item, PlayerInventoryItem};
-use wow_entities::{Player, PlayerCurrency, PlayerCurrencyState, plan_remove_currency_like_cpp};
+use wow_entities::{INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, Item, PlayerInventoryItem};
+use wow_entities::{
+    INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START, Player, PlayerCurrency, PlayerCurrencyState,
+    plan_remove_currency_like_cpp,
+};
 use wow_packet::packets::item::{
     ItemEnchantTimeUpdate, ItemInstance, ItemPushResult, ItemPushResultDisplayType,
 };
@@ -38,9 +31,6 @@ use super::profession_loot_signals::{
 
 /// C++ `EQUIPMENT_SLOT_MAINHAND` (`Player.h`).
 const EQUIPMENT_SLOT_MAINHAND: u8 = 15;
-/// C++ backpack range `INVENTORY_SLOT_ITEM_START..INVENTORY_SLOT_ITEM_END`.
-#[cfg(test)]
-const BACKPACK_SLOT_START: u8 = 23;
 /// C++ `Spell::EffectEnchantHeldItem` special case for Venomhide Poison.
 const VENOMHIDE_POISON_SPELL_ID: i32 = 14792;
 const VENOMHIDE_POISON_DURATION_MS: u32 = 5 * 60 * 1000;
@@ -241,7 +231,7 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         .core()
         .with_owned_player_like_cpp(|player| {
             let inv = player.inventory_runtime_like_cpp();
-            (19u8..23u8)
+            (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END)
                 .filter_map(|bag_slot| {
                     let rec = inv.inventory_items().get(&bag_slot)?;
                     let slots = host
@@ -650,6 +640,7 @@ fn consume_salvage_item_stack_like_cpp(
         inv.remove_item_object_like_cpp(target_item_guid);
     } else if let Some(item) = inv.item_objects_mut().get_mut(&target_item_guid) {
         item.set_count(remaining);
+        let _ = item.set_state(wow_constants::ItemUpdateState::Changed);
     }
     true
 }
@@ -681,6 +672,7 @@ fn destroy_player_item_by_entry_like_cpp(
     };
     inv.remove_item_from_slot_like_cpp(slot);
     inv.remove_item_object_like_cpp(guid);
+    let _ = player.remove_top_level_item(slot);
     true
 }
 
@@ -795,50 +787,27 @@ mod tests {
     fn create_item_stacks_and_allocates_backpack_slots_like_cpp() {
         let (mut player, guid) = test_player();
         let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 100);
+        let create = |p: &mut Player, count| {
+            create_item_in_player_backpack_like_cpp(p, &guid_gen, guid, guid, 2589, count, 20, None)
+                .expect("item creation succeeds")
+        };
 
-        let (slot1, item1, total1) = create_item_in_player_backpack_like_cpp(
-            &mut player,
-            &guid_gen,
-            guid,
-            guid,
-            2589,
-            4,
-            20,
-            None,
-        )
-        .expect("first item creation succeeds");
-        assert_eq!(slot1, BACKPACK_SLOT_START);
+        let (slot1, item1, total1) = create(&mut player, 4);
+        assert_eq!(slot1, INVENTORY_SLOT_ITEM_START);
+        assert_eq!(
+            player.get_item_by_pos(INVENTORY_SLOT_BAG_0, slot1),
+            Some(item1)
+        );
+        assert_eq!(player.active_data().inv_slots[usize::from(slot1)], item1);
         assert_eq!(total1, 4);
 
         // Second create merges into the same stack because 4 + 6 <= 20.
-        let (slot2, item2, total2) = create_item_in_player_backpack_like_cpp(
-            &mut player,
-            &guid_gen,
-            guid,
-            guid,
-            2589,
-            6,
-            20,
-            None,
-        )
-        .expect("stack merge succeeds");
-        assert_eq!(slot2, slot1);
-        assert_eq!(item2, item1);
-        assert_eq!(total2, 10);
+        let (slot2, item2, total2) = create(&mut player, 6);
+        assert_eq!((slot2, item2, total2), (slot1, item1, 10));
 
         // Overflowing max_stack allocates the next backpack slot.
-        let (slot3, item3, total3) = create_item_in_player_backpack_like_cpp(
-            &mut player,
-            &guid_gen,
-            guid,
-            guid,
-            2589,
-            15,
-            20,
-            None,
-        )
-        .expect("overflow slot allocation succeeds");
-        assert_eq!(slot3, BACKPACK_SLOT_START + 1);
+        let (slot3, item3, total3) = create(&mut player, 15);
+        assert_eq!(slot3, INVENTORY_SLOT_ITEM_START + 1);
         assert_ne!(item3, item1);
         assert_eq!(total3, 25);
     }
@@ -881,9 +850,10 @@ mod tests {
             None,
         )
         .expect("permanent enchant applied");
-        assert_eq!(eg, weapon_guid);
-        assert_eq!(slot, EnchantmentSlot::EnhancementPermanent);
-        assert_eq!(dur, 0);
+        assert_eq!(
+            (eg, slot, dur),
+            (weapon_guid, EnchantmentSlot::EnhancementPermanent, 0)
+        );
 
         let (_, _, pslot, _, _, _) = enchant_player_item_like_cpp(
             &mut player,
@@ -909,8 +879,13 @@ mod tests {
             None,
         )
         .expect("held enchant applied to main-hand");
-        assert_eq!(tslot, EnchantmentSlot::EnhancementTemporary);
-        assert_eq!(tdur, VENOMHIDE_POISON_DURATION_MS);
+        assert_eq!(
+            (tslot, tdur),
+            (
+                EnchantmentSlot::EnhancementTemporary,
+                VENOMHIDE_POISON_DURATION_MS
+            )
+        );
 
         // Different temp enchant does not overwrite existing held enchant (C++ rule).
         assert!(

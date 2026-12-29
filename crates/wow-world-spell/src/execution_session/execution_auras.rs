@@ -169,7 +169,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         let mut generic_player_aura_applied = false;
         let is_mixed_player_aura = !player_resurrection_sickness
             && !server_triggered_player_ghost_wisp
-            && !(target_guid != player_guid && target_guid.is_creature())
+            && !(target_guid != player_guid && target_guid.is_creature_or_vehicle())
             && generic_apply_aura_rows_like_cpp >= 1
             && generic_apply_aura_rows_like_cpp < apply_aura_rows_like_cpp;
 
@@ -276,7 +276,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
             // flowing through the chain below instead of the generic
             // creature application.
             if target_guid != player_guid
-                && target_guid.is_creature()
+                && target_guid.is_creature_or_vehicle()
                 && effect.effect_aura != wow_data::spell::aura_types::SPELL_AURA_MOD_TAUNT
             {
                 if creature_aura_applied {
@@ -956,7 +956,7 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
                 dr_group,
             );
             crate::sync_player_cc_unit_flags_like_cpp(host);
-        } else if target_guid.is_creature()
+        } else if target_guid.is_creature_or_vehicle()
             && !super::totem_and_summon::is_creature_totem_immuned_to_spell_auras_like_cpp(
                 host,
                 target_guid,

@@ -87,12 +87,18 @@ fn mk_battlefield_list_req(list_id: i32) -> WorldPacket {
 }
 
 fn mk_battlemaster_join(queue_id: u64) -> WorldPacket {
+    // 3.4.3.54261 CMSG_BATTLEMASTER_JOIN (0x3520): single queue_id, roles, blacklist_map[2],
+    // battlemaster_guid, battlemaster_param, instance_id, join_as_group (1b).
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(1);
+    pkt.write_uint64(queue_id);
     pkt.write_uint8(0);
     pkt.write_int32(0);
     pkt.write_int32(0);
-    pkt.write_uint64(queue_id);
+    pkt.write_packed_guid(&ObjectGuid::EMPTY);
+    pkt.write_int32(0);
+    pkt.write_int32(0);
+    pkt.write_bit(false);
+    pkt.flush_bits();
     pkt.reset_read();
     pkt
 }
@@ -393,9 +399,14 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
         .expect("SMSG_BATTLEFIELD_LIST must route on CONNECTION_TYPE_REALM");
     let mut lr = WorldPacket::from_bytes(&list_bytes[2..]);
     assert_eq!(lr.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+    assert_eq!(lr.read_int32().unwrap(), 0); // 3.4.3.54261 battlemaster_param
     assert_eq!(lr.read_int32().unwrap(), BATTLEGROUND_WS_LIKE_CPP as i32);
     assert_eq!(lr.read_uint8().unwrap(), 10);
     assert_eq!(lr.read_uint8().unwrap(), 80);
+    assert_eq!(lr.read_uint32().unwrap(), 0);
+    assert!(lr.read_bit().unwrap());
+    assert!(!lr.read_bit().unwrap());
+    assert_eq!(lr.remaining(), 0);
 
     // 2. Negative queue gates on gate_tester: Deserter (26013), dupe queue, random conflict, >3 queues.
     {
@@ -641,12 +652,12 @@ async fn live_bg_queue_list_gates_invite_tick_port_leave_and_scoreboard_like_cpp
     )
     .await;
     let ally_port_realm = drain_opcodes(&ally.realm_rx);
-    assert!(
-        ally_port_realm
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::BattlefieldStatusActive as u16),
-        "accepting BG invite must emit SMSG_BATTLEFIELD_STATUS_ACTIVE on realm"
-    );
+    let (_, active_bytes) = ally_port_realm
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::BattlefieldStatusActive as u16)
+        .expect("accepting BG invite must emit SMSG_BATTLEFIELD_STATUS_ACTIVE on realm");
+    // 3.4.3.54261 3-bit tail: bit 7 reserved (0), bit 6 arena_faction (1 = Alliance), bit 5 left_early (0).
+    assert_eq!(*active_bytes.last().unwrap(), 0x40);
     let expected_ally_start = bg_team_start_position_like_cpp(
         u32::from(BG_MAP_WARSONG_GULCH_LIKE_CPP),
         BgTeamLikeCpp::Alliance,

@@ -533,6 +533,7 @@ fn add_backpack_item(
                 inventory_type: None,
             },
         );
+        let _ = player.store_top_level_item(slot, item_guid);
     });
     item_guid
 }
@@ -572,13 +573,29 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
     let spawns = CreatureSpawnCatalogsLikeCpp::default();
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 50_000);
 
-    let vellum_guid =
-        add_backpack_item(&mut session, guid, 23, ITEM_ARMOR_VELLUM, 3, 218_100, false);
-    let chest_guid = add_backpack_item(&mut session, guid, 24, ITEM_CHEST_ARMOR, 1, 218_101, true);
+    let base_slot = wow_entities::INVENTORY_SLOT_ITEM_START;
+    let vellum_guid = add_backpack_item(
+        &mut session,
+        guid,
+        base_slot,
+        ITEM_ARMOR_VELLUM,
+        3,
+        218_100,
+        false,
+    );
+    let chest_guid = add_backpack_item(
+        &mut session,
+        guid,
+        base_slot + 1,
+        ITEM_CHEST_ARMOR,
+        1,
+        218_101,
+        true,
+    );
     let sword_guid = add_backpack_item(
         &mut session,
         guid,
-        25,
+        base_slot + 2,
         ITEM_SWORD_WRONG_CLASS,
         1,
         218_102,
@@ -766,7 +783,8 @@ async fn enchanting_vellum_scroll_creation_anti_exploit_and_skillup_gates_like_c
             }
         }
     });
-    for slot in 26u8..39u8 {
+    let backpack_end = base_slot + wow_entities::INVENTORY_DEFAULT_SIZE;
+    for slot in (base_slot + 3)..backpack_end {
         if session.core().with_owned_player_like_cpp(|p| {
             p.inventory_runtime_like_cpp()
                 .inventory_items()

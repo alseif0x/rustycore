@@ -118,7 +118,7 @@ pub(crate) fn is_creature_totem_immuned_to_spell_auras_like_cpp<H: SpellExecutio
     spell_info: &wow_data::SpellInfo,
     effect_mask: u32,
 ) -> bool {
-    if !target_guid.is_creature() {
+    if !target_guid.is_creature_or_vehicle() {
         return false;
     }
     let is_totem = host
@@ -147,7 +147,7 @@ pub(crate) fn is_creature_totem_immuned_to_effect_like_cpp<H: SpellExecutionHost
     spell_info: &wow_data::SpellInfo,
     effect_index: u32,
 ) -> bool {
-    if !target_guid.is_creature() {
+    if !target_guid.is_creature_or_vehicle() {
         return false;
     }
     let is_totem = host

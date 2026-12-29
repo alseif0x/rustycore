@@ -17,7 +17,7 @@ fn strip_totem_aura_from_map_unit_like_cpp(
     } else if target_guid.is_pet() {
         map.get_typed_pet_mut(target_guid)
             .map(|p| p.creature_mut().unit_mut())
-    } else if target_guid.is_creature() {
+    } else if target_guid.is_creature_or_vehicle() {
         map.get_typed_creature_mut(target_guid)
             .map(|c| c.unit_mut())
     } else {

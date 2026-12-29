@@ -67,9 +67,10 @@ fn guild_client_packets_decode_exact_cpp_wire_layouts() {
     assert_eq!(add.rank_order, 5);
     assert_eq!(add.name, "Raider");
 
-    // GuildSetRankPermissions (8 tabs + 7-bit name + old_flags)
+    // GuildSetRankPermissions (3.4.3.54261: u32 rank_id, 6 tabs, old_flags before 7-bit name)
+    assert_eq!(GUILD_BANK_MAX_TABS_WIRE, 6);
     let mut pkt = client_pkt(ClientOpcodes::GuildSetRankPermissions, |w| {
-        w.write_uint8(1);
+        w.write_uint32(1);
         w.write_int32(1);
         w.write_uint32(0x1234);
         w.write_uint32(500);
@@ -77,15 +78,18 @@ fn guild_client_packets_decode_exact_cpp_wire_layouts() {
             w.write_uint32(i as u32);
             w.write_uint32((i * 10) as u32);
         }
+        w.write_uint32(0x00FF);
         w.write_bits(7, 7);
         w.flush_bits();
         w.write_string("Officer");
-        w.write_uint32(0x00FF);
     });
     let perm = GuildSetRankPermissions::read(&mut pkt).unwrap();
     assert_eq!(perm.rank_id, 1);
+    assert_eq!(perm.rank_order, 1);
+    assert_eq!(perm.flags, 0x1234);
+    assert_eq!(perm.withdraw_gold_limit, 500);
     assert_eq!(perm.rank_name, "Officer");
-    assert_eq!(perm.tab_withdraw_item_limit[7], 70);
+    assert_eq!(perm.tab_withdraw_item_limit[5], 50);
     assert_eq!(perm.old_flags, 0x00FF);
 
     // StoreGuildBankItem with optional container slot
@@ -243,5 +247,51 @@ fn guild_server_packets_encode_exact_cpp_wire_layouts() {
     assert_eq!(reader.read_string(officer_note_len).unwrap(), "Lead");
     assert_eq!(reader.read_string(welcome_len).unwrap(), "Hello!");
     assert_eq!(reader.read_string(info_len).unwrap(), "Info");
+    assert_eq!(reader.remaining(), 0);
+
+    // GuildRanks (0x29C9) with 2 ranks: WotLK Classic 3.4.3.54261 reads 6 bank tab pairs per rank
+    let ranks_pkt = GuildRanks {
+        ranks: vec![
+            GuildRankData {
+                rank_id: 0,
+                rank_order: 0,
+                flags: 0x00DD_FFBF,
+                withdraw_gold_limit: u32::MAX,
+                tab_flags: [u32::MAX; GUILD_BANK_MAX_TABS_WIRE],
+                tab_withdraw_item_limit: [u32::MAX; GUILD_BANK_MAX_TABS_WIRE],
+                rank_name: "Guild Master".to_owned(),
+            },
+            GuildRankData {
+                rank_id: 1,
+                rank_order: 1,
+                flags: 0x0011_FFFF,
+                withdraw_gold_limit: 500,
+                tab_flags: [1, 2, 3, 4, 5, 6],
+                tab_withdraw_item_limit: [10, 20, 30, 40, 50, 60],
+                rank_name: "Officer".to_owned(),
+            },
+        ],
+    };
+    let bytes = ranks_pkt.to_bytes();
+    let mut reader = WorldPacket::from_bytes(&bytes);
+    assert_eq!(
+        reader.read_uint16().unwrap(),
+        ServerOpcodes::GuildRanks as u16
+    );
+    assert_eq!(reader.read_uint32().unwrap(), 2);
+    for (expected_id, expected_order, expected_name) in
+        [(0u8, 0i32, "Guild Master"), (1u8, 1i32, "Officer")]
+    {
+        assert_eq!(reader.read_uint8().unwrap(), expected_id);
+        assert_eq!(reader.read_int32().unwrap(), expected_order);
+        let _flags = reader.read_uint32().unwrap();
+        let _withdraw_gold = reader.read_uint32().unwrap();
+        for _ in 0..6 {
+            let _tab_flags = reader.read_uint32().unwrap();
+            let _tab_limit = reader.read_uint32().unwrap();
+        }
+        let name_len = reader.read_bits(7).unwrap() as usize;
+        assert_eq!(reader.read_string(name_len).unwrap(), expected_name);
+    }
     assert_eq!(reader.remaining(), 0);
 }

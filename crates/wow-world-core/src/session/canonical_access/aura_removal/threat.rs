@@ -248,7 +248,7 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             ),
             None => return,
         };
-        if has_fixate_effect && caster_guid.is_creature() {
+        if has_fixate_effect && caster_guid.is_creature_or_vehicle() {
             if let Some(creature) = map.get_typed_creature_mut(caster_guid) {
                 let creature_alive = creature.is_alive();
                 let combat = &mut creature.unit_mut().subsystems_mut().combat;

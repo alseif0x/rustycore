@@ -39,6 +39,9 @@ pub const PLAYER_INTERACTION_TYPE_GUILD_BANKER_LIKE_CPP: i32 = 10;
 /// C++ `PlayerInteractionType::MailInfo` (`DBCEnums.h:1745`).
 pub const PLAYER_INTERACTION_TYPE_MAIL_INFO_LIKE_CPP: i32 = 17;
 
+/// C++ `PlayerInteractionType::SpiritHealer` (`DBCEnums.h:1746`).
+pub const PLAYER_INTERACTION_TYPE_SPIRIT_HEALER_LIKE_CPP: i32 = 18;
+
 /// C++ `PlayerMenu::SendPointOfInterest(uint32 id)` (`GossipDef.cpp:315-340`).
 ///
 /// Looks up `points_of_interest` and `points_of_interest_locale` from the startup
@@ -166,7 +169,8 @@ fn update_player_no_xp_gain_flag_like_cpp<H: CharacterLoginHostLikeCpp>(
 }
 
 /// Extended `GossipOptionNpc` actions from C++ `Player::OnGossipSelect`
-/// (`Player.cpp:13735-13845`):
+/// (`Player.cpp:13731-13865`):
+/// - `4`  (`SpiritHealer`): `SMSG_NPC_INTERACTION_OPEN_RESULT(SpiritHealer = 18)` (dead/ghost only)
 /// - `7`  (`PetitionVendor`): close gossip + `SMSG_PETITION_SHOW_LIST` (realm)
 /// - `11` (`TalentMaster`): close gossip + `SMSG_RESPEC_WIPE_CONFIRM` (`SPEC_RESET_TALENTS`)
 /// - `13` (`PetSpecializationMaster`): close gossip + `SMSG_RESPEC_WIPE_CONFIRM` (`SPEC_RESET_PET_TALENTS`)
@@ -180,6 +184,22 @@ pub(crate) fn handle_extended_gossip_option_npc_like_cpp<H: CharacterLoginHostLi
     option_npc: u8,
 ) -> bool {
     match option_npc {
+        4 => {
+            // SpiritHealer (`Player.cpp:13731-13734, 13836-13865` -> `PlayerInteractionType::SpiritHealer = 18`).
+            // Guard matches `Player::PrepareGossipMenu` (`Player.cpp:13545-13548`): only dead/ghost players
+            // open the Spirit Healer confirmation dialog (`CMSG_SPIRIT_HEALER_ACTIVATE` follows).
+            let is_dead = host
+                .core()
+                .with_owned_player_like_cpp(|player| !player.unit().is_alive())
+                .unwrap_or(false);
+            if is_dead {
+                host.send_packet(&NpcInteractionOpenResult::new(
+                    npc_guid,
+                    PLAYER_INTERACTION_TYPE_SPIRIT_HEALER_LIKE_CPP,
+                ));
+            }
+            true
+        }
         7 => {
             // PetitionVendor (`Player.cpp:13735-13738`).
             crate::clear_player_gossip_options_like_cpp(host);
