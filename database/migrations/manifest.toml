@@ -47,6 +47,15 @@ state = "active"
 
 [[migrations]]
 component = "core"
+database = "world"
+version = "2026.12.29.01"
+description = "backfill missing creature_model_info, prune residual TDB 343.24081 orphans, and re-anchor yearly game_event start_times"
+file = "../../sql/updates/world/wotlk_classic/2026_12_29_01_world.sql"
+sha256 = "6e52354f3a03bbfc81c229655b63a8b61de7ec23ffd2cdab012e759820393fb8"
+state = "active"
+
+[[migrations]]
+component = "core"
 database = "auth"
 version = "2026.08.02.00"
 description = "battle pet durable allocation and receipts"
