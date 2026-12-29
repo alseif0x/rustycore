@@ -35,6 +35,10 @@ pub struct GameObjectTemplateLifecycleRecordLikeCpp {
     pub addon: Option<GameObjectTemplateAddonLifecycleRecordLikeCpp>,
 }
 
+const GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP: u32 =
+    wow_entities::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT as u32;
+const GAMEOBJECT_TYPE_GARRISON_BUILDING_LIKE_CPP: u32 = 38;
+
 #[derive(Debug, Clone, Default)]
 pub struct GameObjectTemplateLifecycleStoreLikeCpp {
     templates: HashMap<u32, GameObjectTemplateLifecycleRecordLikeCpp>,
@@ -73,6 +77,30 @@ impl GameObjectTemplateLifecycleStoreLikeCpp {
         &self,
     ) -> impl Iterator<Item = &GameObjectTemplateLifecycleRecordLikeCpp> {
         self.templates.values()
+    }
+
+    /// C++ `ObjectMgr::_transportMaps` populated during `ObjectMgr::LoadGameObjectTemplate`:
+    /// - `GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT` (15): `moTransport.SpawnMap` (`data[6]`)
+    /// - `GAMEOBJECT_TYPE_GARRISON_BUILDING` (38): `garrisonBuilding.SpawnMap` (`data[0]`)
+    pub fn transport_map_ids_like_cpp(&self) -> HashSet<u32> {
+        let mut transport_maps = HashSet::new();
+        for template in self.templates.values() {
+            let spawn_map = match template.go_type {
+                GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP => {
+                    template.data.get(6).copied().unwrap_or(0) as i32
+                }
+                GAMEOBJECT_TYPE_GARRISON_BUILDING_LIKE_CPP => {
+                    template.data.first().copied().unwrap_or(0) as i32
+                }
+                _ => 0,
+            };
+            if let Ok(map_id) = u32::try_from(spawn_map)
+                && map_id != 0
+            {
+                transport_maps.insert(map_id);
+            }
+        }
+        transport_maps
     }
 
     pub fn len(&self) -> usize {
@@ -344,5 +372,48 @@ mod tests {
         assert!(!store.is_game_object_for_quests_like_cpp(106));
         assert!(!store.is_game_object_for_quests_like_cpp(107));
         assert_eq!(store.len(), 6);
+    }
+
+    #[test]
+    fn transport_map_ids_match_cpp_object_mgr_load_gameobject_template() {
+        let mut mo_transport_data = [0_u32; MAX_GAMEOBJECT_DATA];
+        mo_transport_data[6] = 591;
+
+        let mut mo_transport_negative = [0_u32; MAX_GAMEOBJECT_DATA];
+        mo_transport_negative[6] = u32::MAX; // -1 as i32 (NoValue)
+
+        let mut garrison_data = [0_u32; MAX_GAMEOBJECT_DATA];
+        garrison_data[0] = 1152;
+
+        let mut unrelated_data = [0_u32; MAX_GAMEOBJECT_DATA];
+        unrelated_data[0] = 999;
+        unrelated_data[6] = 998;
+
+        let templates = GameObjectTemplateLifecycleStoreLikeCpp::from_templates([
+            template_with_data(
+                164871,
+                GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP,
+                mo_transport_data,
+            ),
+            template_with_data(
+                181056,
+                GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP,
+                [0; MAX_GAMEOBJECT_DATA],
+            ),
+            template_with_data(
+                181057,
+                GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP,
+                mo_transport_negative,
+            ),
+            template_with_data(
+                230001,
+                GAMEOBJECT_TYPE_GARRISON_BUILDING_LIKE_CPP,
+                garrison_data,
+            ),
+            template_with_data(230002, wow_entities::GAMEOBJECT_TYPE_DOOR, unrelated_data),
+        ]);
+
+        let maps = templates.transport_map_ids_like_cpp();
+        assert_eq!(maps, HashSet::from([591, 1152]));
     }
 }

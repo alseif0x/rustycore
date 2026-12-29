@@ -407,10 +407,12 @@ fn pool_mgr_loader_skip_order_missing_spawn_before_template_and_chance_like_cpp(
     let difficulties = map_difficulty_store(&[(1, 0)]);
     let mut spawn_report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
+    let transport_maps = std::collections::HashSet::new();
     let spawn = creature_row_to_spawn_data_like_cpp(
         &creature_row(100, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut spawn_report,
     )
     .unwrap();
@@ -693,10 +695,12 @@ fn linked_respawn_loader_validation_invalid_type_and_missing_master_like_cpp() {
     let difficulties = map_difficulty_store(&[(1, 0)]);
     let mut kind_report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
+    let transport_maps = std::collections::HashSet::new();
     let creature = creature_row_to_spawn_data_like_cpp(
         &creature_row(100, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut kind_report,
     )
     .unwrap();
@@ -738,10 +742,12 @@ fn linked_respawn_loader_validation_difficulty_mismatch_like_cpp() {
     let difficulties = map_difficulty_store(&[(1, 0), (1, 1)]);
     let mut kind_report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
+    let transport_maps = std::collections::HashSet::new();
     let slave = creature_row_to_spawn_data_like_cpp(
         &creature_row(100, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut kind_report,
     )
     .unwrap();
@@ -749,6 +755,7 @@ fn linked_respawn_loader_validation_difficulty_mismatch_like_cpp() {
         &creature_row(200, 0, "1"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut kind_report,
     )
     .unwrap();
@@ -783,10 +790,12 @@ fn area_trigger_spawn_loads_cpp_validated_metadata_and_script_like_cpp() {
     let mut report = SpawnKindLoadReport::default();
     let mut runtime_rows = BTreeMap::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let spawn = area_trigger_row_to_spawn_data_like_cpp(
         &row,
         &maps,
         &difficulties,
+        &transport_maps,
         &area_trigger_templates,
         &mut |spell_id| spell_id == 1234,
         &mut |name| {

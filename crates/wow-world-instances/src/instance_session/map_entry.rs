@@ -279,20 +279,23 @@ fn prepare_canonical_map_entry_with_publication_like_cpp<H: InstanceSessionHostL
         .group
         .map(|group| group.difficulty_id)
         .unwrap_or(player.player_difficulty_id);
-    if is_dungeon && {
-        let (state, hub) = host.split_instances_ref();
-        state.create_map_db2_entries_like_cpp(hub, map_id, requested_difficulty)
-    }
-    .is_none()
-    {
-        if publish {
-            host.hub_ref()
-                .send_transfer_aborted_like_cpp(map_id, TRANSFER_ABORT_DIFFICULTY_LIKE_CPP);
-        }
-        return Some(wow_map::CreateMapDecision::Reject {
-            side_effects: Vec::new(),
-        });
-    }
+    let downscaled_difficulty = if is_dungeon {
+        let Some(entries) = ({
+            let (state, hub) = host.split_instances_ref();
+            state.create_map_db2_entries_like_cpp(hub, map_id, requested_difficulty)
+        }) else {
+            if publish {
+                host.hub_ref()
+                    .send_transfer_aborted_like_cpp(map_id, TRANSFER_ABORT_DIFFICULTY_LIKE_CPP);
+            }
+            return Some(wow_map::CreateMapDecision::Reject {
+                side_effects: Vec::new(),
+            });
+        };
+        entries.difficulty_id
+    } else {
+        requested_difficulty
+    };
     let is_game_master =
         is_dungeon && host.hub_ref().player_is_game_master_like_cpp() == Some(true);
     let run_player_cannot_enter_preflight =
@@ -301,7 +304,7 @@ fn prepare_canonical_map_entry_with_publication_like_cpp<H: InstanceSessionHostL
     if is_dungeon
         && run_player_cannot_enter_preflight
         && let Some((transfer_abort, arg, map_difficulty_x_condition_id)) =
-            host.access_requirement_abort_like_cpp(map_id, requested_difficulty as u8)
+            host.access_requirement_abort_like_cpp(map_id, downscaled_difficulty)
     {
         if publish {
             host.hub_ref().send_transfer_aborted_with_params_like_cpp(

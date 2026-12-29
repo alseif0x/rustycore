@@ -159,10 +159,12 @@ fn linked_respawn_loader_validation_valid_creature_to_gameobject_inserts_like_cp
     let difficulties = map_difficulty_store(&[(1, 0)]);
     let mut kind_report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
+    let transport_maps = std::collections::HashSet::new();
     let slave = creature_row_to_spawn_data_like_cpp(
         &creature_row(100, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut kind_report,
     )
     .unwrap();
@@ -170,6 +172,7 @@ fn linked_respawn_loader_validation_valid_creature_to_gameobject_inserts_like_cp
         &gameobject_row(200, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut kind_report,
     )
     .unwrap();
@@ -206,10 +209,12 @@ fn creature_row_indexes_only_non_event_rows_like_cpp() {
     let mut report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let indexed = creature_row_to_spawn_data_like_cpp(
         &creature_row(100, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .expect("non-event creature spawn should convert");
@@ -219,6 +224,7 @@ fn creature_row_indexes_only_non_event_rows_like_cpp() {
         &creature_row(101, 7, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .expect("event-managed creature spawn metadata should convert");
@@ -359,10 +365,12 @@ fn templates_and_spawn_group_apply_cover_creature_go_at_and_event_gap() {
     let area_trigger_templates = valid_area_trigger_template_store();
     let mut area_trigger_runtime_rows = BTreeMap::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let creature = creature_row_to_spawn_data_like_cpp(
         &creature_row(300, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .unwrap();
@@ -370,6 +378,7 @@ fn templates_and_spawn_group_apply_cover_creature_go_at_and_event_gap() {
         &gameobject_row(301, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .unwrap();
@@ -377,6 +386,7 @@ fn templates_and_spawn_group_apply_cover_creature_go_at_and_event_gap() {
         &area_trigger_row(302, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &area_trigger_templates,
         &mut |_| true,
         &mut |_| wow_data::ScriptIdLikeCpp(0),
@@ -388,6 +398,7 @@ fn templates_and_spawn_group_apply_cover_creature_go_at_and_event_gap() {
         &gameobject_row(303, 5, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .unwrap();

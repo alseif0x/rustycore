@@ -225,14 +225,29 @@ impl ServerPacket for BindPointUpdate {
 
 // ── PlayerBound (SMSG 0x2ff8) ───────────────────────────────────────
 
-/// World server info sent during login.
+/// World server info sent during login and non-seamless far teleport.
+/// C++ `WorldPackets::Misc::WorldServerInfo` (`MiscPackets.cpp:205-226`).
 pub struct WorldServerInfo {
     pub difficulty_id: i32,
+    pub instance_group_size: Option<u32>,
 }
 
 impl WorldServerInfo {
     pub fn default_open_world() -> Self {
-        Self { difficulty_id: 0 }
+        Self {
+            difficulty_id: 0,
+            instance_group_size: None,
+        }
+    }
+
+    pub fn for_map_difficulty_like_cpp(
+        difficulty_id: u8,
+        instance_group_size: Option<u32>,
+    ) -> Self {
+        Self {
+            difficulty_id: i32::from(difficulty_id),
+            instance_group_size,
+        }
     }
 }
 
@@ -245,9 +260,11 @@ impl ServerPacket for WorldServerInfo {
         pkt.write_bit(false); // XRealmPvpAlert
         pkt.write_bit(false); // RestrictedAccountMaxLevel.HasValue
         pkt.write_bit(false); // RestrictedAccountMaxMoney.HasValue
-        pkt.write_bit(false); // InstanceGroupSize.HasValue
+        pkt.write_bit(self.instance_group_size.is_some()); // InstanceGroupSize.HasValue
         pkt.flush_bits();
-        // No optional fields written (all HasValue=false)
+        if let Some(instance_group_size) = self.instance_group_size {
+            pkt.write_uint32(instance_group_size);
+        }
     }
 }
 

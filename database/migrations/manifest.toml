@@ -38,6 +38,15 @@ state = "active"
 
 [[migrations]]
 component = "core"
+database = "world"
+version = "2026.12.29.00"
+description = "restore Wrath 3.3.5a spawns on Cataclysm-corrupted maps, fix Retail spawnDifficulties, and restore game_event calendar"
+file = "../../sql/updates/world/wotlk_classic/2026_12_29_00_world.sql"
+sha256 = "e7222847273d0d4a460b72061dd84564b58d345f38f9f793f1242781dcb8f177"
+state = "active"
+
+[[migrations]]
+component = "core"
 database = "auth"
 version = "2026.08.02.00"
 description = "battle pet durable allocation and receipts"

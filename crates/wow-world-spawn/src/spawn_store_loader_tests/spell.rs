@@ -15,10 +15,12 @@ fn area_trigger_spawn_resets_invalid_spell_for_visuals_like_cpp() {
     let mut report = SpawnKindLoadReport::default();
     let mut runtime_rows = BTreeMap::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let spawn = area_trigger_row_to_spawn_data_like_cpp(
         &row,
         &maps,
         &difficulties,
+        &transport_maps,
         &area_trigger_templates,
         &mut |_| false,
         &mut |_| wow_data::ScriptIdLikeCpp(0),

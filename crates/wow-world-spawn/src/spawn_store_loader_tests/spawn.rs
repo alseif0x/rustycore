@@ -181,10 +181,12 @@ fn area_trigger_spawn_skips_missing_create_properties_like_cpp() {
     let mut report = SpawnKindLoadReport::default();
     let mut runtime_rows = BTreeMap::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let spawn = area_trigger_row_to_spawn_data_like_cpp(
         &area_trigger_row(302, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &area_trigger_templates,
         &mut |_| true,
         &mut |_| wow_data::ScriptIdLikeCpp(0),
@@ -203,6 +205,7 @@ fn area_trigger_spawn_skips_missing_create_properties_like_cpp() {
 fn area_trigger_spawn_skips_non_static_create_properties_like_cpp() {
     let maps = map_store(&[1]);
     let difficulties = map_difficulty_store(&[(1, 0)]);
+    let transport_maps = std::collections::HashSet::new();
     let load = |spawn_id, store: wow_data::AreaTriggerTemplateStore| {
         let mut report = SpawnKindLoadReport::default();
         let mut runtime_rows = BTreeMap::new();
@@ -210,6 +213,7 @@ fn area_trigger_spawn_skips_non_static_create_properties_like_cpp() {
             &area_trigger_row(spawn_id, "0"),
             &maps,
             &difficulties,
+            &transport_maps,
             &store,
             &mut |_| true,
             &mut |_| wow_data::ScriptIdLikeCpp(0),

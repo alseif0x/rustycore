@@ -128,7 +128,6 @@ use wow_persistence::{
 
 const DIFFICULTY_NONE_LIKE_CPP: Difficulty = 0;
 const PERSONAL_PHASE_FLAG_LIKE_CPP: u32 = 0x8000_0000;
-const TRANSPORT_MAP_IDS_REPRESENTED: &[u32] = &[];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpawnKindLoadReport {
@@ -576,12 +575,14 @@ pub struct AreaTriggerSpawnRuntimeRowLikeCpp {
     pub spell_for_visuals: Option<i32>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn load_canonical_spawn_store_like_cpp(
     spawn_persistence: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
     game_event_persistence: &dyn wow_persistence::GameEventPersistencePortLikeCpp,
     game_event_world_catalog: &dyn GameEventWorldCatalogPersistencePortLikeCpp,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     spawn_group_store: &wow_data::SpawnGroupTemplateStore,
     creature_equipment_store: &wow_data::CreatureEquipmentStoreLikeCpp,
     area_trigger_template_store: &wow_data::AreaTriggerTemplateStore,
@@ -598,6 +599,7 @@ pub async fn load_canonical_spawn_store_like_cpp(
         spawn_persistence,
         map_store,
         map_difficulty_store,
+        transport_maps,
         creature_equipment_store,
         &mut store,
         &mut creature_runtime_rows,
@@ -614,6 +616,7 @@ pub async fn load_canonical_spawn_store_like_cpp(
         spawn_persistence,
         map_store,
         map_difficulty_store,
+        transport_maps,
         &mut store,
         &mut gameobject_runtime_rows,
         &mut report,
@@ -623,6 +626,7 @@ pub async fn load_canonical_spawn_store_like_cpp(
         spawn_persistence,
         map_store,
         map_difficulty_store,
+        transport_maps,
         area_trigger_template_store,
         &mut area_trigger_spell_exists,
         &mut script_id_for_name,

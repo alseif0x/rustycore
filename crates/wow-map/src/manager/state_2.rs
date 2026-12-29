@@ -279,6 +279,11 @@ impl MapManager {
                         side_effects: Vec::new(),
                     };
                 };
+                // C++ `MapManager::CreateMap` (MapManager.cpp:176-177) passes `difficulty`
+                // by reference into `DB2Manager::GetDownscaledMapDifficultyData(mapId, difficulty)`,
+                // so `CreateInstance` and subsequent lock/map operations use the downscaled
+                // `difficulty_context.difficulty_id` rather than the raw player/group preference.
+                difficulty = difficulty_context.difficulty_id;
 
                 let owner_guid_counter = group
                     .map(|group| group.recent_instance_owner_guid_counter)

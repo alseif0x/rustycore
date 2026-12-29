@@ -355,12 +355,14 @@ async fn holiday_db2_timing_arena_season_startup_and_spawn_npc_flags_p2_231() {
         flags1: 0,
         flags2: 0,
     }]);
+    let transport_maps = std::collections::HashSet::new();
     let (mut metadata, report) = load_canonical_spawn_store_like_cpp(
         &EmptySpawnCatalog,
         &EmptyCharEvents,
         &world_catalog,
         &maps,
         &MapDifficultyStore::from_entries([]),
+        &transport_maps,
         &SpawnGroupTemplateStore::default(),
         &CreatureEquipmentStoreLikeCpp::default(),
         &AreaTriggerTemplateStore::default(),

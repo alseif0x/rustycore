@@ -30,10 +30,12 @@ fn canonical_spawn_metadata_spawn_group_helper_filters_by_map_and_template_like_
     let mut report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
 
+    let transport_maps = std::collections::HashSet::new();
     let map_one_a = creature_row_to_spawn_data_like_cpp(
         &creature_row(400, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .unwrap();
@@ -41,14 +43,20 @@ fn canonical_spawn_metadata_spawn_group_helper_filters_by_map_and_template_like_
         &gameobject_row(401, 0, "0"),
         &maps,
         &difficulties,
+        &transport_maps,
         &mut report,
     )
     .unwrap();
     let mut map_two_row = creature_row(402, 0, "0");
     map_two_row.map_id = 2;
-    let map_two =
-        creature_row_to_spawn_data_like_cpp(&map_two_row, &maps, &difficulties, &mut report)
-            .unwrap();
+    let map_two = creature_row_to_spawn_data_like_cpp(
+        &map_two_row,
+        &maps,
+        &difficulties,
+        &transport_maps,
+        &mut report,
+    )
+    .unwrap();
 
     store.add_object_spawn(&map_one_a, is_personal_phase_like_cpp_represented);
     store.add_object_spawn(&map_one_b, is_personal_phase_like_cpp_represented);

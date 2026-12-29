@@ -128,6 +128,7 @@ pub(super) async fn load_canonical_spawn_metadata_phase_like_cpp(
     >,
     map_store: &Arc<wow_data::MapStore>,
     map_difficulty_store: &Arc<wow_data::MapDifficultyStore>,
+    gameobject_template_lifecycle_store: &wow_data::GameObjectTemplateLifecycleStoreLikeCpp,
     spawn_group_store: &wow_data::SpawnGroupTemplateStore,
     creature_equipment_store: &Arc<wow_data::CreatureEquipmentStoreLikeCpp>,
     area_trigger_template_store: &Arc<wow_data::AreaTriggerTemplateStore>,
@@ -141,6 +142,7 @@ pub(super) async fn load_canonical_spawn_metadata_phase_like_cpp(
             &world_db,
         )),
     );
+    let transport_maps = gameobject_template_lifecycle_store.transport_map_ids_like_cpp();
     let (canonical_spawn_metadata, canonical_spawn_report) =
         spawn_store_loader::load_canonical_spawn_store_like_cpp(
             canonical_spawn_catalog.as_ref(),
@@ -148,6 +150,7 @@ pub(super) async fn load_canonical_spawn_metadata_phase_like_cpp(
             game_event_world_catalog.as_ref(),
             &map_store,
             &map_difficulty_store,
+            &transport_maps,
             &spawn_group_store,
             creature_equipment_store.as_ref(),
             area_trigger_template_store.as_ref(),

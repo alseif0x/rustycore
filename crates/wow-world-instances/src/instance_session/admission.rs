@@ -90,20 +90,19 @@ pub fn player_cannot_enter_target_map_like_cpp<H: InstanceSessionHostLikeCpp>(
         .map(|group| group.difficulty_id)
         .unwrap_or(player.player_difficulty_id);
 
-    if {
+    let Some(downscaled_entries) = ({
         let (state, hub) = host.split_instances_ref();
         state.create_map_db2_entries_like_cpp(hub, map_id, requested_difficulty)
-    }
-    .is_none()
-    {
+    }) else {
         return Some((TRANSFER_ABORT_DIFFICULTY_LIKE_CPP, 0, 0));
-    }
+    };
 
     if host.hub_ref().player_is_game_master_like_cpp() == Some(true) {
         return None;
     }
 
-    if let Some(abort) = host.access_requirement_abort_like_cpp(map_id, requested_difficulty as u8)
+    if let Some(abort) =
+        host.access_requirement_abort_like_cpp(map_id, downscaled_entries.difficulty_id)
     {
         return Some(abort);
     }
