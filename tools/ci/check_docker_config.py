@@ -40,6 +40,11 @@ def check_dockerfile(root: Path) -> list[str]:
         expected_from = f"FROM rust:{channel}-bookworm AS builder"
         if expected_from not in text:
             errors.append(f"Dockerfile must pin builder base to `{expected_from}` (matching rust-toolchain.toml)")
+        expected_env = f"ENV RUSTUP_TOOLCHAIN={channel}"
+        if expected_env not in text:
+            errors.append(
+                f"Dockerfile must pin `{expected_env}` in builder to avoid online rustup dev-component syncs"
+            )
 
     protoc_path = root / ".protoc-version"
     if protoc_path.is_file():
