@@ -92,13 +92,20 @@ fn spawn_difficulty_parser_matches_cpp_token_rules() {
 fn row_conversion_skips_missing_map_and_empty_difficulties() {
     let maps = map_store(&[1]);
     let difficulties = map_difficulty_store(&[(1, 0)]);
+    let transport_maps = std::collections::HashSet::new();
     let mut report = SpawnKindLoadReport::default();
 
     let mut missing_map = creature_row(200, 0, "0");
     missing_map.map_id = 999;
     assert!(
-        creature_row_to_spawn_data_like_cpp(&missing_map, &maps, &difficulties, &mut report)
-            .is_none()
+        creature_row_to_spawn_data_like_cpp(
+            &missing_map,
+            &maps,
+            &difficulties,
+            &transport_maps,
+            &mut report,
+        )
+        .is_none()
     );
     assert_eq!(report.skipped_missing_map, 1);
 
@@ -107,9 +114,45 @@ fn row_conversion_skips_missing_map_and_empty_difficulties() {
             &creature_row(201, 0, ""),
             &maps,
             &difficulties,
+            &transport_maps,
             &mut report,
         )
         .is_none()
     );
     assert_eq!(report.skipped_empty_difficulties, 1);
+}
+
+#[test]
+fn row_conversion_allows_transport_maps_without_map_difficulty_and_uses_legacy_group() {
+    let maps = map_store(&[591, 672]);
+    let difficulties = map_difficulty_store(&[]);
+    let transport_maps = std::collections::HashSet::from([591, 672]);
+    let mut cre_report = SpawnKindLoadReport::default();
+    let mut go_report = SpawnKindLoadReport::default();
+
+    let mut cre_row = creature_row(901, 0, "0");
+    cre_row.map_id = 591;
+    let cre = creature_row_to_spawn_data_like_cpp(
+        &cre_row,
+        &maps,
+        &difficulties,
+        &transport_maps,
+        &mut cre_report,
+    )
+    .expect("transport-map creature spawn must load without MapDifficulty entry");
+    assert_eq!(cre.spawn_difficulties, vec![0]);
+    assert_eq!(cre.spawn_group, SpawnGroupTemplateData::legacy_group());
+
+    let mut go_row = gameobject_row(902, 0, "1,3");
+    go_row.map_id = 672;
+    let go = gameobject_row_to_spawn_data_like_cpp(
+        &go_row,
+        &maps,
+        &difficulties,
+        &transport_maps,
+        &mut go_report,
+    )
+    .expect("transport-map gameobject spawn must load without MapDifficulty entry");
+    assert_eq!(go.spawn_difficulties, vec![1, 3]);
+    assert_eq!(go.spawn_group, SpawnGroupTemplateData::legacy_group());
 }

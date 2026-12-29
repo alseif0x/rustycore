@@ -269,7 +269,7 @@ impl MapDifficultyEntry {
 
 pub struct MapDifficultyStore {
     by_id: HashMap<u32, MapDifficultyEntry>,
-    by_map_difficulty: HashMap<(u32, u8), u32>,
+    by_map_difficulty: BTreeMap<(u32, u8), u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -387,7 +387,7 @@ impl MapDifficultyXConditionStore {
 impl MapDifficultyStore {
     pub fn from_entries(entries: impl IntoIterator<Item = MapDifficultyEntry>) -> Self {
         let mut by_id = HashMap::new();
-        let mut by_map_difficulty = HashMap::new();
+        let mut by_map_difficulty = BTreeMap::new();
         for entry in entries {
             by_map_difficulty.insert((entry.map_id, entry.difficulty_id), entry.id);
             by_id.insert(entry.id, entry);
@@ -418,28 +418,19 @@ impl MapDifficultyStore {
             entries.push(MapDifficultyEntry {
                 id,
                 message: reader.get_field_string(idx, 0),
-                // WDC4 record ids supply C++ field 0 (`ID`) and this reader
-                // exposes the numeric payload in physical order:
-                // ContentTuning, ItemContextPicker, ItemContext,
-                // DifficultyID, LockID, ResetInterval, MaxPlayers, Flags, MapID.
+                // C++ `DB2Metadata.h::MapDifficultyMeta`:
+                //   FieldCount = 10, FileFieldCount = 9, ParentIndexField = 9 (`MapID`).
+                // Physical fields 0..=8 in WDC4 payload order:
+                //   0: Message, 1: ItemContextPickerID, 2: ContentTuningID,
+                //   3: DifficultyID, 4: LockID, 5: ResetInterval,
+                //   6: MaxPlayers, 7: ItemContext, 8: Flags.
+                // Logical field 9 (`MapID`) is stored in the WDC4 relationship block.
                 difficulty_id: reader.get_field_u8(idx, 3),
                 lock_id: reader.get_field_u8(idx, 4),
                 reset_interval: reader.get_field_u8(idx, 5),
                 max_players: reader.get_field_u32(idx, 6),
-                flags: reader.get_field_u8(idx, 7),
-                // In 3.4.3 WDC4 data, C++ field `MapID` is sometimes exposed
-                // as the physical payload field and sometimes only as the
-                // relationship id. Prefer the non-zero physical field, matching
-                // older rows, and fall back to the WDC4 relationship for rows
-                // such as Northrend normal (map 571, difficulty 0).
-                map_id: {
-                    let physical_map_id = reader.get_field_u32(idx, 8);
-                    if physical_map_id != 0 {
-                        physical_map_id
-                    } else {
-                        reader.get_relationship_id(idx).unwrap_or(0)
-                    }
-                },
+                flags: reader.get_field_u8(idx, 8),
+                map_id: reader.get_relationship_id(idx).unwrap_or(0),
             });
         }
 
@@ -469,11 +460,10 @@ impl MapDifficultyStore {
         difficulty_store: &DifficultyStore,
     ) -> Option<&MapDifficultyEntry> {
         let mut fallback = None;
-        for ((entry_map_id, difficulty_id), entry_id) in &self.by_map_difficulty {
-            if *entry_map_id != map_id {
-                continue;
-            }
-
+        for ((_, difficulty_id), entry_id) in self
+            .by_map_difficulty
+            .range((map_id, 0)..=(map_id, u8::MAX))
+        {
             let Some(entry) = self.by_id.get(entry_id) else {
                 continue;
             };

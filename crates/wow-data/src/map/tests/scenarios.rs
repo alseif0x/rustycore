@@ -514,6 +514,79 @@ fn downscaled_for_map_falls_back_to_default_when_chain_breaks_like_cpp() {
 }
 
 #[test]
+fn default_for_map_deterministically_prefers_lowest_default_difficulty_like_cpp() {
+    let difficulties = DifficultyStore::from_entries([
+        crate::DifficultyEntry {
+            id: 3,
+            instance_type: 2,
+            flags: (DifficultyFlags::DEFAULT | DifficultyFlags::CAN_SELECT).bits(),
+            fallback_difficulty_id: 0,
+            toggle_difficulty_id: 5,
+        },
+        crate::DifficultyEntry {
+            id: 4,
+            instance_type: 2,
+            flags: (DifficultyFlags::DEFAULT | DifficultyFlags::CAN_SELECT).bits(),
+            fallback_difficulty_id: 0,
+            toggle_difficulty_id: 6,
+        },
+        crate::DifficultyEntry {
+            id: 148,
+            instance_type: 2,
+            flags: 0,
+            fallback_difficulty_id: 0,
+            toggle_difficulty_id: 0,
+        },
+    ]);
+    let store = MapDifficultyStore::from_entries([
+        MapDifficultyEntry {
+            id: 1,
+            message: String::new(),
+            map_id: 603,
+            difficulty_id: 4,
+            lock_id: 1,
+            reset_interval: 2,
+            max_players: 25,
+            flags: 0,
+        },
+        MapDifficultyEntry {
+            id: 2,
+            message: String::new(),
+            map_id: 603,
+            difficulty_id: 3,
+            lock_id: 1,
+            reset_interval: 2,
+            max_players: 10,
+            flags: 32,
+        },
+        MapDifficultyEntry {
+            id: 3,
+            message: String::new(),
+            map_id: 309,
+            difficulty_id: 148,
+            lock_id: 2,
+            reset_interval: 3,
+            max_players: 20,
+            flags: 32,
+        },
+    ]);
+
+    let (ulduar, ulduar_eff) = store
+        .downscaled_for_map_like_cpp(603, 14, &difficulties)
+        .unwrap();
+    assert_eq!(ulduar.difficulty_id, 3);
+    assert_eq!(ulduar.max_players, 10);
+    assert_eq!(ulduar_eff, 3);
+
+    let (zg, zg_eff) = store
+        .downscaled_for_map_like_cpp(309, 14, &difficulties)
+        .unwrap();
+    assert_eq!(zg.difficulty_id, 148);
+    assert_eq!(zg.max_players, 20);
+    assert_eq!(zg_eff, 148);
+}
+
+#[test]
 fn map_difficulty_x_conditions_are_grouped_in_cpp_order() {
     let store = MapDifficultyXConditionStore::from_entries([
         MapDifficultyXConditionEntry {
@@ -625,16 +698,68 @@ fn load_map_and_map_difficulty_db2_when_fixtures_exist() {
     let icc = maps.get(631).expect("Icecrown Citadel map missing");
     assert_eq!(icc.instance_type, 2);
 
-    let known_difficulty = difficulties
-        .get(32, 4)
-        .expect("known MapDifficulty row for map 32 difficulty 4 missing");
-    assert_eq!(known_difficulty.map_id, 32);
-    assert_eq!(known_difficulty.difficulty_id, 4);
-    assert_eq!(known_difficulty.reset_interval, 2);
+    // Regression: physical field 8 in 3.4.3 MapDifficulty.db2 is `Flags` (often 0x20 = 32),
+    // while `MapID` is WDC4 ParentIndexField 9 (`get_relationship_id`). Previously, reading
+    // field 8 as `map_id` collapsed every raid row with `Flags == 32` onto nonexistent map 32.
+    assert!(
+        difficulties.get(32, 4).is_none() && difficulties.get(32, 3).is_none(),
+        "nonexistent map 32 must not steal raid difficulties with Flags == 32"
+    );
 
-    let northrend_normal = difficulties
-        .get(571, 0)
-        .expect("known MapDifficulty row for Northrend map 571 difficulty 0 missing");
-    assert_eq!(northrend_normal.map_id, 571);
-    assert_eq!(northrend_normal.difficulty_id, 0);
+    let icc_10n = difficulties
+        .get(631, 3)
+        .expect("Icecrown Citadel 10N (map 631, difficulty 3) missing");
+    assert_eq!(icc_10n.map_id, 631);
+    assert_eq!(icc_10n.difficulty_id, 3);
+    assert_eq!(icc_10n.max_players, 10);
+    assert_eq!(icc_10n.reset_interval, 2);
+    assert_eq!(icc_10n.flags, 32);
+
+    for (map_id, diff_id, expected_players) in [
+        (0, 0, 0),
+        (1, 0, 0),
+        (33, 1, 5),
+        (34, 1, 5),
+        (36, 1, 5),
+        (43, 1, 5),
+        (109, 1, 5),
+        (249, 3, 10),
+        (249, 4, 25),
+        (309, 148, 20),
+        (369, 1, 0),
+        (409, 9, 40),
+        (469, 9, 40),
+        (509, 148, 20),
+        (530, 0, 0),
+        (531, 9, 40),
+        (532, 3, 10),
+        (533, 3, 10),
+        (533, 4, 25),
+        (534, 4, 25),
+        (548, 4, 25),
+        (550, 4, 25),
+        (564, 4, 25),
+        (565, 4, 25),
+        (568, 3, 10),
+        (571, 0, 0),
+        (580, 4, 25),
+        (603, 3, 10),
+        (603, 4, 25),
+        (609, 0, 0),
+        (615, 3, 10),
+        (616, 3, 10),
+        (624, 3, 10),
+        (631, 4, 25),
+        (631, 5, 10),
+        (631, 6, 25),
+        (649, 3, 10),
+        (724, 3, 10),
+    ] {
+        let row = difficulties.get(map_id, diff_id).unwrap_or_else(|| {
+            panic!("MapDifficulty row for map {map_id} difficulty {diff_id} missing")
+        });
+        assert_eq!(row.map_id, map_id);
+        assert_eq!(row.difficulty_id, diff_id);
+        assert_eq!(row.max_players, expected_players);
+    }
 }

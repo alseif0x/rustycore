@@ -254,7 +254,9 @@ pub async fn handle_world_port_response_with_catalogs_like_cpp<H: WorldportHostL
         host.send_packet(&packet);
     }
     host.send_packet(&wow_packet::packets::misc::LoginSetTimeSpeed::now());
-    host.send_packet(&wow_packet::packets::misc::WorldServerInfo::default_open_world());
+    let world_server_info =
+        crate::login_session::world_server_info_for_map_like_cpp(host.hub_ref(), new_map);
+    host.send_packet(&world_server_info);
     host.send_raw_packet(&wow_packet::packets::misc::SetSpellModifier::flat_empty().to_bytes());
     host.send_raw_packet(&wow_packet::packets::misc::SetSpellModifier::pct_empty().to_bytes());
     host.send_packet(&wow_packet::packets::misc::InitialSetup::wotlk());

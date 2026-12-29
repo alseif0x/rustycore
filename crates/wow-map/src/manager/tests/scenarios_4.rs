@@ -259,6 +259,67 @@ fn create_map_decision_dungeon_generates_instance_and_lock_side_effect_like_cpp(
 }
 
 #[test]
+fn create_map_decision_dungeon_uses_downscaled_difficulty_like_cpp() {
+    let mut manager = MapManager::default();
+    manager.init_instance_ids(10);
+    let mut raid_player = player();
+    raid_player.player_difficulty_id = 14;
+
+    assert_eq!(
+        manager.create_map_decision_like_cpp(
+            Some(dungeon_entry(309, false)),
+            Some(raid_player),
+            |_, _| Some(difficulty(148, true, true)),
+            None,
+            |_, _| None,
+        ),
+        CreateMapDecision::Create {
+            key: MapKey::new(309, 1),
+            difficulty_id: 148,
+            kind: ManagedMapKind::Dungeon {
+                has_reset_schedule: true,
+            },
+            side_effects: vec![
+                CreateMapSideEffect::CreateInstanceLockForNewInstance {
+                    owner_guid_counter: 77,
+                    instance_id: 1,
+                },
+                CreateMapSideEffect::SetPlayerRecentInstance { instance_id: 1 },
+            ],
+        }
+    );
+
+    // Existing raid map re-entry must also report the downscaled difficulty.
+    manager.create_map_entry(
+        564,
+        2,
+        4,
+        ManagedMapKind::Dungeon {
+            has_reset_schedule: true,
+        },
+    );
+    assert_eq!(
+        manager.create_map_decision_like_cpp(
+            Some(dungeon_entry(564, true)),
+            Some(raid_player),
+            |_, _| Some(difficulty(4, true, true)),
+            Some(CreateMapInstanceLockContext {
+                instance_id: 2,
+                difficulty_id: 4,
+                token: 7,
+                owner_guid_counter: 77,
+            }),
+            |_, _| None,
+        ),
+        CreateMapDecision::Existing {
+            key: MapKey::new(564, 2),
+            difficulty_id: 4,
+            side_effects: Vec::new(),
+        }
+    );
+}
+
+#[test]
 fn create_map_decision_flex_lock_conflict_regenerates_instance_like_cpp() {
     let mut manager = MapManager::default();
     manager.init_instance_ids(50);

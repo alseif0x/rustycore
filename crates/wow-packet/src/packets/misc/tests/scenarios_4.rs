@@ -44,6 +44,14 @@ fn world_server_info_serializes() {
     let bytes = pkt.to_bytes();
     // opcode(2) + int32(4) + 5 bits flushed to 1 byte = 7
     assert_eq!(bytes.len(), 7);
+
+    let raid_pkt = WorldServerInfo::for_map_difficulty_like_cpp(148, Some(20));
+    let raid_bytes = raid_pkt.to_bytes();
+    // opcode(2) + int32(4) + 5 bits flushed to 1 byte (0x08) + uint32(4) = 11
+    assert_eq!(raid_bytes.len(), 11);
+    assert_eq!(&raid_bytes[2..6], &148i32.to_le_bytes());
+    assert_eq!(raid_bytes[6], 0x08);
+    assert_eq!(&raid_bytes[7..11], &20u32.to_le_bytes());
 }
 
 #[test]

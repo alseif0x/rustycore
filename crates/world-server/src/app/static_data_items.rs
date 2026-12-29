@@ -207,6 +207,7 @@ pub(super) async fn load_like_cpp(
         &game_event_world_catalog,
         &core.map_store,
         &skills.map_difficulty_store,
+        &core.gameobject_template_lifecycle_store,
         &core.spawn_group_store,
         &creature_equipment_store,
         &skills.area_trigger_template_store,

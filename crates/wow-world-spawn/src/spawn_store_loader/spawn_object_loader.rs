@@ -2,10 +2,12 @@
 //! The parent remains the startup composition facade.
 
 use super::*;
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn load_creature_spawns_like_cpp(
     persistence: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     creature_equipment_store: &wow_data::CreatureEquipmentStoreLikeCpp,
     store: &mut SpawnStore,
     creature_runtime_rows: &mut BTreeMap<SpawnId, CreatureSpawnRuntimeRowLikeCpp>,
@@ -25,6 +27,7 @@ pub(super) async fn load_creature_spawns_like_cpp(
             &row,
             map_store,
             map_difficulty_store,
+            transport_maps,
             &mut report.creature,
         ) {
             if row.event_entry != 0 {
@@ -45,6 +48,7 @@ pub(super) async fn load_gameobject_spawns_like_cpp(
     persistence: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     store: &mut SpawnStore,
     gameobject_runtime_rows: &mut BTreeMap<SpawnId, GameObjectSpawnRuntimeRowLikeCpp>,
     report: &mut CanonicalSpawnStoreLoadReport,
@@ -62,6 +66,7 @@ pub(super) async fn load_gameobject_spawns_like_cpp(
             &row,
             map_store,
             map_difficulty_store,
+            transport_maps,
             &mut report.gameobject,
         ) {
             if row.event_entry != 0 {
@@ -78,10 +83,12 @@ pub(super) async fn load_gameobject_spawns_like_cpp(
 
     Ok(())
 }
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn load_area_trigger_spawns_like_cpp(
     persistence: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     area_trigger_template_store: &wow_data::AreaTriggerTemplateStore,
     spell_exists: &mut impl FnMut(u32) -> bool,
     script_id_for_name: &mut impl FnMut(&str) -> wow_data::ScriptIdLikeCpp,
@@ -101,6 +108,7 @@ pub(super) async fn load_area_trigger_spawns_like_cpp(
             &row,
             map_store,
             map_difficulty_store,
+            transport_maps,
             area_trigger_template_store,
             spell_exists,
             script_id_for_name,
@@ -272,6 +280,7 @@ pub(super) fn creature_row_to_spawn_data_like_cpp(
     row: &CreatureSpawnRow,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     report: &mut SpawnKindLoadReport,
 ) -> Option<SpawnData> {
     object_row_to_spawn_data_like_cpp(
@@ -294,6 +303,7 @@ pub(super) fn creature_row_to_spawn_data_like_cpp(
         &row.string_id,
         map_store,
         map_difficulty_store,
+        transport_maps,
         report,
     )
 }
@@ -364,6 +374,7 @@ pub(super) fn gameobject_row_to_spawn_data_like_cpp(
     row: &GameObjectSpawnRow,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     report: &mut SpawnKindLoadReport,
 ) -> Option<SpawnData> {
     object_row_to_spawn_data_like_cpp(
@@ -386,6 +397,7 @@ pub(super) fn gameobject_row_to_spawn_data_like_cpp(
         &row.string_id,
         map_store,
         map_difficulty_store,
+        transport_maps,
         report,
     )
 }
@@ -411,6 +423,7 @@ pub(super) fn object_row_to_spawn_data_like_cpp(
     string_id: &str,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     report: &mut SpawnKindLoadReport,
 ) -> Option<SpawnData> {
     if map_store.get(map_id).is_none() {
@@ -422,7 +435,7 @@ pub(super) fn object_row_to_spawn_data_like_cpp(
         return None;
     }
 
-    let is_transport = is_transport_map_like_cpp_represented(map_id);
+    let is_transport = transport_maps.contains(&map_id);
     let parsed = parse_spawn_difficulties_like_cpp(
         spawn_difficulties,
         map_id,
@@ -459,10 +472,12 @@ pub(super) fn object_row_to_spawn_data_like_cpp(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn area_trigger_row_to_spawn_data_like_cpp(
     row: &AreaTriggerSpawnRow,
     map_store: &wow_data::MapStore,
     map_difficulty_store: &wow_data::MapDifficultyStore,
+    transport_maps: &std::collections::HashSet<u32>,
     area_trigger_template_store: &wow_data::AreaTriggerTemplateStore,
     spell_exists: &mut impl FnMut(u32) -> bool,
     script_id_for_name: &mut impl FnMut(&str) -> wow_data::ScriptIdLikeCpp,
@@ -545,7 +560,7 @@ pub(super) fn area_trigger_row_to_spawn_data_like_cpp(
     let parsed = parse_spawn_difficulties_like_cpp(
         &row.spawn_difficulties,
         row.map_id,
-        is_transport_map_like_cpp_represented(row.map_id),
+        transport_maps.contains(&row.map_id),
         map_difficulty_store,
     );
     if parsed.difficulties.is_empty() {
@@ -650,12 +665,4 @@ pub(super) fn is_personal_phase_like_cpp_represented(phase_id: u32) -> bool {
     // Phase DB2 flag lookup is not available in this metadata-only loader yet, so
     // this keeps the predicate isolated and intentionally conservative.
     phase_id & PERSONAL_PHASE_FLAG_LIKE_CPP != 0
-}
-
-pub(super) fn is_transport_map_like_cpp_represented(map_id: u32) -> bool {
-    // C++ `ObjectMgr::_transportMaps` is populated while validating
-    // GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT/GARRISON_BUILDING templates. RustyCore
-    // has no canonical transport-map store yet; keep the fallback explicit so a
-    // later transport-template slice can replace only this predicate.
-    TRANSPORT_MAP_IDS_REPRESENTED.contains(&map_id)
 }

@@ -48,6 +48,7 @@ async fn run_empty_canonical_spawn_pipeline_like_cpp(
 ) -> Result<(CanonicalSpawnMetadataLikeCpp, CanonicalSpawnStoreLoadReport)> {
     let maps = map_store(&[]);
     let difficulties = map_difficulty_store(&[]);
+    let transport_maps = std::collections::HashSet::new();
     let spawn_groups = wow_data::SpawnGroupTemplateStore::default();
     let equipment = wow_data::CreatureEquipmentStoreLikeCpp::default();
     let area_triggers = wow_data::AreaTriggerTemplateStore::default();
@@ -58,6 +59,7 @@ async fn run_empty_canonical_spawn_pipeline_like_cpp(
         game_event_world,
         &maps,
         &difficulties,
+        &transport_maps,
         &spawn_groups,
         &equipment,
         &area_triggers,
@@ -561,9 +563,14 @@ fn game_event_npc_vendor_store(spawns: &[(SpawnId, u32)]) -> SpawnStore {
         let mut row = creature_row(*spawn_id, 0, "0");
         row.entry = *entry;
         let mut report = SpawnKindLoadReport::default();
-        let spawn =
-            creature_row_to_spawn_data_like_cpp(&row, &maps, &map_difficulties, &mut report)
-                .expect("valid test creature spawn");
+        let spawn = creature_row_to_spawn_data_like_cpp(
+            &row,
+            &maps,
+            &map_difficulties,
+            &std::collections::HashSet::new(),
+            &mut report,
+        )
+        .expect("valid test creature spawn");
         store.add_object_spawn(&spawn, |_| false);
     }
     store
@@ -670,11 +677,13 @@ fn formation_test_store(spawn_ids: &[SpawnId]) -> SpawnStore {
     let difficulties = map_difficulty_store(&[(1, 0)]);
     let mut report = SpawnKindLoadReport::default();
     let mut store = SpawnStore::new();
+    let transport_maps = std::collections::HashSet::new();
     for spawn_id in spawn_ids {
         let spawn = creature_row_to_spawn_data_like_cpp(
             &creature_row(*spawn_id, 0, "0"),
             &maps,
             &difficulties,
+            &transport_maps,
             &mut report,
         )
         .expect("test creature spawn row should be valid");

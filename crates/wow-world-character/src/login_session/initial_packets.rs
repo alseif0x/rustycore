@@ -16,13 +16,27 @@ use std::sync::Arc;
 use tracing::{info, warn};
 use wow_core::{ObjectGuid, Position};
 use wow_packet::packets::misc::{
-    AccountMount, AccountMountUpdate, InitWorldStates, InitialSetup, LoginSetTimeSpeed,
-    MoveSetActiveMover, SendKnownSpells, SendSpellCharges, SendSpellHistory, SendUnlearnSpells,
-    SetSpellModifier, SetupCurrency, SpellChargeEntry, SpellHistoryEntry, UpdateActionButtons,
-    WorldServerInfo,
+    AccountMount, AccountMountUpdate, DungeonDifficultySet, InitWorldStates, InitialSetup,
+    LoginSetTimeSpeed, MoveSetActiveMover, RaidDifficultySet, SendKnownSpells, SendSpellCharges,
+    SendSpellHistory, SendUnlearnSpells, SetSpellModifier, SetupCurrency, SpellChargeEntry,
+    SpellHistoryEntry, UpdateActionButtons, WorldServerInfo,
 };
 use wow_persistence::PlayerInitialWorldStateRowsLikeCpp;
+use wow_world_core::session::HubRef;
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
+
+/// C++ `Player::SendInitialPacketsBeforeAddToMap` (`Player.cpp:23531-23539`):
+/// populate `DifficultyID` from `GetMap()->GetDifficultyID()` and
+/// `InstanceGroupSize` from `GetMap()->GetMapDifficulty()->MaxPlayers`.
+pub(crate) fn world_server_info_for_map_like_cpp(hub: HubRef<'_>, map_id: u32) -> WorldServerInfo {
+    let difficulty_id = hub.core.current_map_difficulty_id_like_cpp();
+    let instance_group_size = hub
+        .catalogs
+        .map_difficulty_store()
+        .and_then(|store| store.get(map_id, difficulty_id))
+        .map(|entry| entry.max_players);
+    WorldServerInfo::for_map_difficulty_like_cpp(difficulty_id, instance_group_size)
+}
 
 /// C++ `Player::SendInitialPacketsBeforeAddToMap` (Player.cpp:23479-23590): the init
 /// packets sent before the player is added to the map, ending with `SetMovedUnit`
@@ -35,7 +49,7 @@ pub async fn send_initial_packets_before_add_to_map<H: CharacterLoginHostLikeCpp
     host: &mut H,
     guid: ObjectGuid,
     _position: &Position,
-    _map_id: i32,
+    map_id: i32,
     _zone_id: i32,
     homebind: CharacterLoginLocationLikeCpp,
     known_spells: Vec<i32>,
@@ -161,7 +175,10 @@ pub async fn send_initial_packets_before_add_to_map<H: CharacterLoginHostLikeCpp
     host.send_packet(&LoginSetTimeSpeed::now());
 
     // 21. WorldServerInfo
-    host.send_packet(&WorldServerInfo::default_open_world());
+    let world_server_info = u32::try_from(map_id)
+        .map(|id| world_server_info_for_map_like_cpp(host.hub_ref(), id))
+        .unwrap_or_else(|_| WorldServerInfo::default_open_world());
+    host.send_packet(&world_server_info);
 
     // 22. SetFlatSpellModifier + SetPctSpellModifier.
     //      C++ `Player::SendInitialPacketsBeforeAddToMap` calls
@@ -305,6 +322,67 @@ pub async fn send_initial_packets_after_add_to_map_with_catalogs_like_cpp<
     };
     if aura_publication.is_err() {
         return false;
+    }
+    // C++ `Player::SendInitialPacketsAfterAddToMap` (`Player.cpp:23639-23647`):
+    // send the active raid/dungeon map difficulty before `PhasingHandler::OnMapChange`.
+    if let Ok(map_id_u32) = u32::try_from(map_id)
+        && let Some(map_entry) = host
+            .hub_ref()
+            .catalogs
+            .map_store()
+            .and_then(|store| store.get(map_id_u32))
+            .copied()
+    {
+        let map_difficulty = host.core().current_map_difficulty_id_like_cpp();
+        if map_entry.instance_type == wow_data::map::MAP_RAID {
+            if let Some(difficulty) = host
+                .hub_ref()
+                .catalogs
+                .difficulty_store()
+                .and_then(|store| store.get(u32::from(map_difficulty)))
+                .copied()
+            {
+                let legacy =
+                    wow_constants::shared::DifficultyFlags::from_bits_truncate(difficulty.flags)
+                        .contains(wow_constants::shared::DifficultyFlags::LEGACY);
+                if !host
+                    .core()
+                    .wait_for_instance_send_before_realm_send_like_cpp()
+                    .await
+                {
+                    return false;
+                }
+                host.send_packet(&RaidDifficultySet {
+                    difficulty_id: i32::from(map_difficulty),
+                    legacy,
+                });
+                if !host
+                    .core()
+                    .wait_for_realm_send_before_instance_update_like_cpp()
+                    .await
+                {
+                    return false;
+                }
+            }
+        } else if map_entry.instance_type == wow_data::map::MAP_INSTANCE {
+            if !host
+                .core()
+                .wait_for_instance_send_before_realm_send_like_cpp()
+                .await
+            {
+                return false;
+            }
+            host.send_packet(&DungeonDifficultySet {
+                difficulty_id: i32::from(map_difficulty),
+            });
+            if !host
+                .core()
+                .wait_for_realm_send_before_instance_update_like_cpp()
+                .await
+            {
+                return false;
+            }
+        }
     }
     // C++ calls PhasingHandler::OnMapChange(this) only after CUF profiles, the
     // login-effect/movement-aura work and SendAurasForTarget (Player.cpp:23600-23672).

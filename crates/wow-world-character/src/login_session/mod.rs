@@ -87,6 +87,7 @@ pub use entry_zone::apply_post_add_zone_from_terrain_like_cpp;
 pub use glyph_loading::load_character_glyphs_for_login_like_cpp;
 pub use group_loading::load_group_membership_for_login_like_cpp;
 pub use initial_packets::send_initial_packets_after_add_to_map_with_catalogs_like_cpp;
+pub(crate) use initial_packets::world_server_info_for_map_like_cpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use initial_packets::{
     load_initial_world_states_for_login_like_cpp, send_initial_packets_before_add_to_map,
