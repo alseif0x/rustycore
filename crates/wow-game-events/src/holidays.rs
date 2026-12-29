@@ -18,6 +18,10 @@ pub const GAME_EVENT_HOUR_SECS_LIKE_CPP: u64 = 3_600;
 pub const GAME_EVENT_WEEK_MINUTES_LIKE_CPP: u32 = 7 * 24 * 60;
 /// C++ `YEAR / MINUTE` (`Common.h:33-34`, `12 * 30 * 24 * 60 = 518_400`).
 pub const GAME_EVENT_YEAR_MINUTES_LIKE_CPP: u32 = 12 * 30 * 24 * 60;
+/// Full 365-day year in minutes (`365 * 24 * 60 = 525_600`), used when a non-looping
+/// yearly holiday exhausts all explicit `Holidays.db2` dates (e.g. post-2024 on static
+/// 3.4.3.54261 DB2 data) so long-running servers do not drift backwards by 5 days/year.
+pub const GAME_EVENT_GREGORIAN_YEAR_MINUTES: u32 = 365 * 24 * 60;
 /// C++ `MAX_HOLIDAY_DURATIONS` (`DB2Structure.h`).
 pub const MAX_HOLIDAY_DURATIONS_LIKE_CPP: usize = 10;
 /// C++ `MAX_HOLIDAY_DATES` (`DB2Structure.h`).
@@ -96,6 +100,9 @@ pub fn set_holiday_event_time_like_cpp(
     let (cur_year, _, _) = civil_from_unix_secs(current_time_secs);
     let length_secs = u64::from(event.length).saturating_mul(GAME_EVENT_MINUTE_SECS_LIKE_CPP);
 
+    let mut matched_date = false;
+    let mut latest_past: Option<(u64, u32, u32, u32, u32)> = None;
+
     for &date in &holiday.date {
         if date == 0 {
             break;
@@ -116,17 +123,59 @@ pub fn set_holiday_event_time_like_cpp(
         };
         if current_time_secs < start_time.saturating_add(length_secs) {
             event.start = start_time.saturating_add(stage_offset_secs);
+            matched_date = true;
             break;
         } else if single_date {
             if let Some(this_year_start) = unix_secs_from_civil(cur_year, month, day, hour, minute)
             {
                 event.start = this_year_start.saturating_add(stage_offset_secs);
+                matched_date = true;
             }
             break;
+        } else if latest_past.is_none_or(|(prev_ts, ..)| start_time > prev_ts) {
+            latest_past = Some((start_time, month, day, hour, minute));
+        }
+    }
+
+    // Explicit behavior contract (post-2024 static Holidays.db2 exhaustion guard):
+    // WotLK Classic 3.4.3.54261's `Holidays.db2` only encodes explicit variable-date
+    // yearly entries (`CalendarFilterType == -1`, `Looping == 0`, `single_date == false`)
+    // through 2024. Falling off the end of `Date[]` leaves `event.start` on an old SQL
+    // `start_time` (e.g. 2020-01-24 for Lunar Festival) after overwriting `event.occurence`
+    // to `YEAR / MINUTE` (360 days = 518_400 min), which drifts backwards 5.25 days/year
+    // (making Lunar Festival fire in late December alongside Winter Veil by 2026).
+    // When all explicit `Date[]` entries of a non-looping yearly holiday are in the past,
+    // re-anchor the latest valid `(month, day, hour, minute)` from `Date[]` to the active
+    // or next upcoming civil year (`cur_year - 1`, `cur_year`, or `cur_year + 1`) and use
+    // a 365-day cadence (`GAME_EVENT_GREGORIAN_YEAR_MINUTES`).
+    if !matched_date
+        && holiday.calendar_filter_type == -1
+        && holiday.looping == 0
+        && let Some((_, month, day, hour, minute)) = latest_past
+    {
+        event.occurence = GAME_EVENT_GREGORIAN_YEAR_MINUTES;
+        let window_end_offset = stage_offset_secs.saturating_add(length_secs);
+        for candidate_year in [cur_year - 1, cur_year, cur_year + 1] {
+            let clamped_day = if month == 2 && day == 29 && !is_leap_year(candidate_year) {
+                28
+            } else {
+                day
+            };
+            if let Some(base_start) =
+                unix_secs_from_civil(candidate_year, month, clamped_day, hour, minute)
+                && current_time_secs < base_start.saturating_add(window_end_offset)
+            {
+                event.start = base_start.saturating_add(stage_offset_secs);
+                break;
+            }
         }
     }
 
     true
+}
+
+fn is_leap_year(year: i32) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 }
 
 /// Convert Unix seconds to `(year, month 1..=12, day 1..=31)` in proleptic Gregorian UTC
@@ -320,5 +369,118 @@ mod tests {
         assert_eq!(event.occurence, 999);
         assert_eq!(event.length, 168 * 60);
         assert_eq!(event.start, unix_secs_from_civil(2026, 5, 3, 0, 0).unwrap());
+    }
+
+    #[test]
+    fn set_holiday_event_time_exhausted_yearly_dates_do_not_drift_into_winter_veil() {
+        // Reproduces live Dec 29, 2026 Lunar Festival (holiday 327) drift:
+        // static 3.4.3.54261 Holidays.db2 explicit dates end in 2024 while SQL start_time is 2020-01-24.
+        let mut event = GameEventDataLikeCpp {
+            event_id: 7,
+            start: unix_secs_from_civil(2020, 1, 24, 0, 1).unwrap(),
+            end: unix_secs_from_civil(2030, 12, 31, 6, 0).unwrap(),
+            occurence: GAME_EVENT_GREGORIAN_YEAR_MINUTES,
+            length: 20_160,
+            holiday_id: 327,
+            holiday_stage: 1,
+            ..Default::default()
+        };
+        let mut duration = [0_u16; MAX_HOLIDAY_DURATIONS_LIKE_CPP];
+        duration[0] = 24 * 14; // 14 days
+        let mut date = [0_u32; MAX_HOLIDAY_DATES_LIKE_CPP];
+        date[0] = pack_wow_date(23, 1, 20, 10, 0); // 2023-01-20 10:00
+        date[1] = pack_wow_date(24, 2, 3, 10, 0); // 2024-02-03 10:00 (latest in DB2)
+        let spec = HolidayScheduleSpecLikeCpp {
+            looping: 0,
+            calendar_filter_type: -1,
+            duration,
+            date,
+        };
+
+        // Dec 29, 2026: must schedule next upcoming Feb 3, 2027 (inactive on Dec 29!).
+        let dec_29_2026 = unix_secs_from_civil(2026, 12, 29, 19, 30).unwrap();
+        assert!(set_holiday_event_time_like_cpp(
+            &mut event,
+            &spec,
+            dec_29_2026
+        ));
+        assert_eq!(event.occurence, GAME_EVENT_GREGORIAN_YEAR_MINUTES);
+        assert_eq!(
+            event.start,
+            unix_secs_from_civil(2027, 2, 3, 10, 0).unwrap()
+        );
+        assert!(
+            dec_29_2026 < event.start,
+            "Lunar Festival must not be active on Dec 29, 2026"
+        );
+
+        // Feb 10, 2026: must be active for the 2026-02-03..2026-02-17 window.
+        let feb_10_2026 = unix_secs_from_civil(2026, 2, 10, 12, 0).unwrap();
+        assert!(set_holiday_event_time_like_cpp(
+            &mut event,
+            &spec,
+            feb_10_2026
+        ));
+        let expected_2026 = unix_secs_from_civil(2026, 2, 3, 10, 0).unwrap();
+        assert_eq!(event.start, expected_2026);
+        assert!(feb_10_2026 >= event.start && feb_10_2026 < event.start + 14 * 86_400);
+    }
+
+    #[test]
+    fn set_holiday_event_time_exhausted_yearly_handles_leap_day_and_new_year_multistage() {
+        // 1. Leap day 2024-02-29 anchored into non-leap year 2026 clamps to 2026-02-28.
+        let mut leap_ev = GameEventDataLikeCpp {
+            event_id: 9,
+            holiday_id: 181,
+            holiday_stage: 1,
+            ..Default::default()
+        };
+        let mut dur = [0_u16; MAX_HOLIDAY_DURATIONS_LIKE_CPP];
+        dur[0] = 24 * 7;
+        let mut date = [0_u32; MAX_HOLIDAY_DATES_LIKE_CPP];
+        date[0] = pack_wow_date(24, 2, 29, 8, 0);
+        let spec = HolidayScheduleSpecLikeCpp {
+            looping: 0,
+            calendar_filter_type: -1,
+            duration: dur,
+            date,
+        };
+        let mar_1_2026 = unix_secs_from_civil(2026, 3, 1, 12, 0).unwrap();
+        assert!(set_holiday_event_time_like_cpp(
+            &mut leap_ev,
+            &spec,
+            mar_1_2026
+        ));
+        assert_eq!(
+            leap_ev.start,
+            unix_secs_from_civil(2026, 2, 28, 8, 0).unwrap()
+        );
+
+        // 2. Multi-stage yearly holiday crossing New Year stays active on Jan 2, 2026.
+        let mut ny_ev = GameEventDataLikeCpp {
+            event_id: 24,
+            holiday_id: 372,
+            holiday_stage: 2,
+            ..Default::default()
+        };
+        let mut ny_dur = [0_u16; MAX_HOLIDAY_DURATIONS_LIKE_CPP];
+        ny_dur[0] = 48; // 2d stage 1
+        ny_dur[1] = 24 * 14; // 14d stage 2
+        let mut ny_date = [0_u32; MAX_HOLIDAY_DATES_LIKE_CPP];
+        ny_date[0] = pack_wow_date(24, 12, 20, 6, 0);
+        let ny_spec = HolidayScheduleSpecLikeCpp {
+            looping: 0,
+            calendar_filter_type: -1,
+            duration: ny_dur,
+            date: ny_date,
+        };
+        let jan_2_2026 = unix_secs_from_civil(2026, 1, 2, 12, 0).unwrap();
+        assert!(set_holiday_event_time_like_cpp(
+            &mut ny_ev, &ny_spec, jan_2_2026
+        ));
+        assert_eq!(
+            ny_ev.start,
+            unix_secs_from_civil(2025, 12, 20, 6, 0).unwrap() + 48 * 3_600
+        );
     }
 }
