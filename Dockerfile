@@ -4,6 +4,10 @@
 
 FROM rust:1.98.0-bookworm AS builder
 
+# Use the base image's preinstalled Rust toolchain directly instead of triggering
+# rustup network syncs for dev-only components (rustfmt/clippy) from rust-toolchain.toml.
+ENV RUSTUP_TOOLCHAIN=1.98.0
+
 WORKDIR /src
 
 RUN apt-get update \

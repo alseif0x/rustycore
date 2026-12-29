@@ -31,6 +31,7 @@ class DockerConfigCheckTests(unittest.TestCase):
             )
             errors = check_docker_config.check_dockerfile(root)
             self.assertTrue(any("1.98.0-bookworm" in e for e in errors), errors)
+            self.assertTrue(any("ENV RUSTUP_TOOLCHAIN=1.98.0" in e for e in errors), errors)
             self.assertTrue(any("28.3" in e for e in errors), errors)
             self.assertTrue(any("sha256sum --check" in e for e in errors), errors)
             self.assertTrue(any("rustycore-db" in e and "USER rustycore" in e for e in errors), errors)
@@ -42,6 +43,7 @@ class DockerConfigCheckTests(unittest.TestCase):
             (root / ".protoc-version").write_text("28.3\n", encoding="utf-8")
             (root / "Dockerfile").write_text(
                 'FROM rust:1.98.0-bookworm AS builder\n'
+                'ENV RUSTUP_TOOLCHAIN=1.98.0\n'
                 'RUN test "28.3" = "28.3" && sha256sum --check\n'
                 'FROM builder AS builder-world-modules\n'
                 'RUN cargo build --profile "${CARGO_PROFILE}"\n'
