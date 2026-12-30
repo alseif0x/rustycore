@@ -83,8 +83,9 @@ fn bundled_manifest_has_four_explicit_baselines_and_exact_sources() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../database/migrations/manifest.toml");
     let manifest = MigrationManifest::load(&path).expect("bundled manifest must validate");
     assert_eq!(manifest.baselines.len(), 4);
-    assert_eq!(manifest.migrations.len(), 9);
-    assert_eq!(manifest.migrations_for(DatabaseKind::World).len(), 4);
+    assert_eq!(manifest.migrations.len(), 11);
+    assert_eq!(manifest.migrations_for(DatabaseKind::World).len(), 5);
+    assert_eq!(manifest.migrations_for(DatabaseKind::Hotfixes).len(), 1);
     assert_eq!(
         manifest
             .baseline(DatabaseKind::World)
