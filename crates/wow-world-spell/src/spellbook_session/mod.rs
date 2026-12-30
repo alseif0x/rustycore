@@ -69,6 +69,8 @@ pub trait SpellbookHostLikeCpp: SessionHubHostLikeCpp {
         f: impl FnOnce(&mut wow_entities::PlayerSpellRuntimeState) -> R,
     ) -> Option<R>;
     fn represented_auto_unequip_offhand_if_need_like_cpp(&mut self, force: bool) -> bool;
+    fn apply_represented_passive_spell_aura_like_cpp(&mut self, spell_id: i32) -> bool;
     fn remove_represented_auras_due_to_spell_like_cpp(&mut self, spell_id: i32) -> usize;
+    fn remove_represented_owned_auras_due_to_spell_like_cpp(&mut self, spell_id: i32) -> usize;
     fn remove_auras_with_interrupt_flags_like_cpp(&mut self, flags: u32, flags2: u32) -> usize;
 }

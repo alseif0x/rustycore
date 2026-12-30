@@ -580,3 +580,4 @@ fn represented_current_pet_stable_like_cpp(pet_number: u32) -> PetStable {
 
 mod scenarios_1;
 mod scenarios_2;
+mod scenarios_3;

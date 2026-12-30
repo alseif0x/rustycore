@@ -14,66 +14,80 @@ use wow_world_spell::unit_owned_apply_aura_effect_mask_like_cpp;
 
 use super::ContinueLoginHostLikeCpp;
 
+/// Apply a single passive known spell's aura if it passes C++
+/// `Player::HandlePassiveSpellLearn` (`Player.cpp:3165-3190`) checks
+/// (passive flag, not already active, aura effect mask, `EquippedItemClass`,
+/// shapeshift stance, and `CasterAuraState`).
+///
+/// Shared by both login passive replay (`Player::_LoadSpells`) and live
+/// spell/talent learning (`Player::AddSpell`, `Player.cpp:2972-3019`).
+pub fn apply_represented_passive_known_spell_aura_like_cpp<H: ContinueLoginHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+) -> bool {
+    let Some(player_guid) = host.player_guid() else {
+        return false;
+    };
+    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
+        return false;
+    };
+
+    if spell_id <= 0
+        || !spell_store.is_passive_like_cpp(spell_id)
+        || host
+            .hub_ref()
+            .player_has_visible_aura_spell_like_cpp(spell_id)
+            != Some(false)
+    {
+        return false;
+    }
+
+    let Some(spell_info) = spell_store.get(spell_id).cloned() else {
+        return false;
+    };
+    let effect_mask = unit_owned_apply_aura_effect_mask_like_cpp(&spell_info);
+    if effect_mask == 0 {
+        return false;
+    }
+
+    if let Some(equipped) = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_equipped_items_store
+        .as_ref()
+        .and_then(|store| store.entry_for_spell_id_like_cpp(spell_id))
+        .filter(|entry| entry.equipped_item_class >= 0)
+        .cloned()
+    {
+        let (inventory, hub) = LootSessionHostLikeCpp::split_inventory_ref(host);
+        if !inventory.represented_has_item_fit_to_spell_requirements_like_cpp(hub, &equipped) {
+            return false;
+        }
+    } else if !wow_world_spell::represented_login_passive_spell_cast_gate_like_cpp(host, spell_id) {
+        return false;
+    }
+
+    host.apply_aura_with_effect_mask_like_cpp(
+        spell_id,
+        player_guid,
+        0,
+        AFLAG_NOCASTER_LIKE_CPP | 0x0000_0100 | 0x0000_0200,
+        effect_mask,
+    )
+    .is_ok()
+}
+
 pub fn apply_login_passive_known_spell_auras_like_cpp<H: ContinueLoginHostLikeCpp>(
     host: &mut H,
 ) -> usize {
-    let Some(player_guid) = host.player_guid() else {
+    if host.player_guid().is_none() || host.hub_ref().catalogs.spell_store().is_none() {
         return 0;
-    };
-    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
-        return 0;
-    };
+    }
 
     let mut applied = 0usize;
     for spell_id in wow_world_spell::known_spells_like_cpp(host).to_vec() {
-        if spell_id <= 0
-            || !spell_store.is_passive_like_cpp(spell_id)
-            || host
-                .hub_ref()
-                .player_has_visible_aura_spell_like_cpp(spell_id)
-                != Some(false)
-        {
-            continue;
-        }
-
-        let Some(spell_info) = spell_store.get(spell_id).cloned() else {
-            continue;
-        };
-        let effect_mask = unit_owned_apply_aura_effect_mask_like_cpp(&spell_info);
-        if effect_mask == 0 {
-            continue;
-        }
-
-        if let Some(equipped) = host
-            .hub_ref()
-            .catalogs
-            .spell_catalogs
-            .spell_equipped_items_store
-            .as_ref()
-            .and_then(|store| store.entry_for_spell_id_like_cpp(spell_id))
-            .filter(|entry| entry.equipped_item_class >= 0)
-            .cloned()
-        {
-            let (inventory, hub) = LootSessionHostLikeCpp::split_inventory_ref(host);
-            if !inventory.represented_has_item_fit_to_spell_requirements_like_cpp(hub, &equipped) {
-                continue;
-            }
-        } else if !wow_world_spell::represented_login_passive_spell_cast_gate_like_cpp(
-            host, spell_id,
-        ) {
-            continue;
-        }
-
-        if host
-            .apply_aura_with_effect_mask_like_cpp(
-                spell_id,
-                player_guid,
-                0,
-                AFLAG_NOCASTER_LIKE_CPP | 0x0000_0100 | 0x0000_0200,
-                effect_mask,
-            )
-            .is_ok()
-        {
+        if apply_represented_passive_known_spell_aura_like_cpp(host, spell_id) {
             applied += 1;
         }
     }

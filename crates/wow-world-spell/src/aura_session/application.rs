@@ -63,6 +63,32 @@ pub fn remove_represented_auras_due_to_spell_like_cpp<H: AuraHostLikeCpp>(
     removed
 }
 
+/// Remove only self-cast auras matching `spell_id` (`caster_guid == player_guid`),
+/// matching C++ `Unit::RemoveOwnedAura(spell_id, GetGUID())` (`Player::RemoveSpell`,
+/// `Player.cpp:3280`).
+pub fn remove_represented_owned_auras_due_to_spell_like_cpp<H: AuraHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+) -> usize {
+    let Some(player_guid) = host.player_guid() else {
+        return 0;
+    };
+    let Some(visible_auras) = host.hub_ref().resolved_player_visible_auras_like_cpp() else {
+        return 0;
+    };
+    let slots = visible_auras
+        .values()
+        .filter_map(|aura| {
+            (aura.spell_id == spell_id && aura.caster_guid == player_guid).then_some(aura.slot)
+        })
+        .collect::<Vec<_>>();
+    let removed = slots.len();
+    for slot in slots {
+        let _ = host.remove_aura(slot);
+    }
+    removed
+}
+
 fn item_spell_aura_slots_like_cpp(
     auras: &wow_entities::AuraSubsystem,
     spell_id: i32,

@@ -137,7 +137,8 @@ fn select_aura_stat_application_from_effects<'a>(
                 }
                 _ => None,
             },
-            wow_data::spell::aura_types::SPELL_AURA_MOD_PERCENT_STAT => {
+            wow_data::spell::aura_types::SPELL_AURA_MOD_PERCENT_STAT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_STAT_BONUS_PCT => {
                 match effect.effect_misc_value_1 {
                     -1 => {
                         has_stat_aura = true;
@@ -201,10 +202,14 @@ fn select_aura_stat_application_from_effects<'a>(
                 }
                 None
             }
-            // C++ `SpellAuraEffects.cpp` stat-conversion, AP/SP/healing, and armor-from-stat
+            // C++ `SpellAuraEffects.cpp` stat-conversion, AP/SP/healing, armor/resistance,
+            // defensive/crit percentages, expertise, ratings, versatility, and target-resistance
             // handlers (`UpdateSpellDamageAndHealingBonus`, `UpdateAttackPowerAndDamage`,
-            // `UpdateArmor`): refresh derived `PlayerEffectiveCombatStatsLikeCpp` without
-            // mutating max HP or max mana.
+            // `UpdateArmor`, `UpdateResistances`, `UpdateParryPercentage`, `UpdateDodgePercentage`,
+            // `UpdateBlockPercentage`, `UpdateShieldBlockValue`, `UpdateAllCritPercentages`,
+            // `UpdateSpellCritChance`, `UpdateExpertise`, `UpdateAllRatings`):
+            // refresh derived `PlayerEffectiveCombatStatsLikeCpp` and publish updated
+            // `ActivePlayerData` stats without mutating max HP or max mana.
             wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT
             | wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_HEALING_OF_STAT_PERCENT
             | wow_data::spell::aura_types::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT
@@ -217,7 +222,26 @@ fn select_aura_stat_application_from_effects<'a>(
             | wow_data::spell::aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT
             | wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE
             | wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE
-            | wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE_PERCENT => {
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_PARRY_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_DODGE_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BLOCK_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_WEAPON_CRIT_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_CRIT_CHANCE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RESISTANCE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_RESISTANCE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RESISTANCE_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BONUS_ARMOR
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BONUS_ARMOR_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_EXPERTISE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RATING
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RATING_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_VERSATILITY
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_TARGET_RESISTANCE => {
                 if damage_pct_operation.is_none() {
                     damage_pct_operation = Some(PlayerDamagePctOperation::PreserveOffhand);
                 }

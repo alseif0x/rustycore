@@ -89,6 +89,7 @@ pub use login_hook::PlayerLoginHookEventLikeCpp;
 pub use passive_auras::{
     apply_loaded_known_spell_previous_rank_passive_auras_like_cpp,
     apply_login_passive_known_spell_auras_like_cpp,
+    apply_represented_passive_known_spell_aura_like_cpp,
 };
 pub use spell_reset::apply_represented_login_spell_reset_if_needed_like_cpp;
 
