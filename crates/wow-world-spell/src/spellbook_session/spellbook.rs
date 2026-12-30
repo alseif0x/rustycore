@@ -211,6 +211,10 @@ pub fn learn_known_spell_like_cpp<H: SpellbookHostLikeCpp>(host: &mut H, spell_i
     let _ = host.mutate_player_spell_runtime_like_cpp(|runtime| {
         runtime.learn_known_spell_id_like_cpp(spell_id);
     });
+    // C++ `Player::AddSpell` (`Player.cpp:2972-3019`, `HandlePassiveSpellLearn` `:3165-3190`):
+    // cast learned passive spells so their passive auras and derived stat updates
+    // take effect immediately (e.g., passive talents learned via `CMSG_LEARN_TALENT`).
+    let _ = host.apply_represented_passive_spell_aura_like_cpp(spell_id);
 }
 pub fn learn_dependent_known_spell_like_cpp<H: SpellbookHostLikeCpp>(host: &mut H, spell_id: i32) {
     learn_known_spell_like_cpp(host, spell_id);
@@ -314,6 +318,11 @@ fn remove_known_spell_with_seen_like_cpp<H: SpellbookHostLikeCpp>(
     }) else {
         return;
     };
+
+    // C++ `Player::RemoveSpell` (`Player.cpp:3280`): `RemoveOwnedAura(spell_id, GetGUID());`
+    // Removes self-cast passive/talent auras (e.g., prior rank during talent upgrade or
+    // all active talent passives on reset/spec swap) and triggers stat recalculation.
+    let _ = host.remove_represented_owned_auras_due_to_spell_like_cpp(spell_id);
 
     let mut unlearned_spells_packet_like_cpp = None;
 

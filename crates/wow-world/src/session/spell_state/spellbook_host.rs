@@ -32,8 +32,14 @@ impl wow_world_spell::SpellbookHostLikeCpp for WorldSession {
     fn represented_auto_unequip_offhand_if_need_like_cpp(&mut self, force: bool) -> bool {
         wow_world_inventory::represented_auto_unequip_offhand_if_need_like_cpp(self, force)
     }
+    fn apply_represented_passive_spell_aura_like_cpp(&mut self, spell_id: i32) -> bool {
+        wow_world_application::apply_represented_passive_known_spell_aura_like_cpp(self, spell_id)
+    }
     fn remove_represented_auras_due_to_spell_like_cpp(&mut self, spell_id: i32) -> usize {
         wow_world_spell::remove_represented_auras_due_to_spell_like_cpp(self, spell_id)
+    }
+    fn remove_represented_owned_auras_due_to_spell_like_cpp(&mut self, spell_id: i32) -> usize {
+        wow_world_spell::remove_represented_owned_auras_due_to_spell_like_cpp(self, spell_id)
     }
     fn remove_auras_with_interrupt_flags_like_cpp(&mut self, flags: u32, flags2: u32) -> usize {
         wow_world_spell::remove_auras_with_interrupt_flags_like_cpp(self, flags, flags2)

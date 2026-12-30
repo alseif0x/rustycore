@@ -119,6 +119,7 @@ pub use aura_session::{
     remove_represented_auras_due_to_item_spell_like_cpp,
     remove_represented_auras_due_to_spell_like_cpp,
     remove_represented_mounted_auras_by_type_like_cpp,
+    remove_represented_owned_auras_due_to_spell_like_cpp,
     represented_mount_capability_selection_for_type_like_cpp,
     represented_spell_area_autocast_source_is_empty_like_cpp,
     represented_trait_config_aura_source_is_empty_like_cpp, send_aura_update_applied,

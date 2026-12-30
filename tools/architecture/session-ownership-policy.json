@@ -15800,6 +15800,19 @@
           "module": "crate::session",
           "trait_path": "wow_world_spell :: SpellbookHostLikeCpp",
           "kind": "method",
+          "name": "apply_represented_passive_spell_aura_like_cpp",
+          "visibility": "private",
+          "signature": "fn apply_represented_passive_spell_aura_like_cpp (& mut self , spell_id : i32) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellbookHostLikeCpp",
+          "kind": "method",
           "name": "mutate_player_spell_runtime_like_cpp",
           "visibility": "private",
           "signature": "fn mutate_player_spell_runtime_like_cpp < R > (& mut self , f : impl FnOnce (& mut wow_entities :: PlayerSpellRuntimeState) -> R ,) -> Option < R >",
@@ -15829,6 +15842,19 @@
           "name": "remove_represented_auras_due_to_spell_like_cpp",
           "visibility": "private",
           "signature": "fn remove_represented_auras_due_to_spell_like_cpp (& mut self , spell_id : i32) -> usize",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellbookHostLikeCpp",
+          "kind": "method",
+          "name": "remove_represented_owned_auras_due_to_spell_like_cpp",
+          "visibility": "private",
+          "signature": "fn remove_represented_owned_auras_due_to_spell_like_cpp (& mut self , spell_id : i32) -> usize",
           "cfg": [],
           "source_class": "production",
           "guards": [
