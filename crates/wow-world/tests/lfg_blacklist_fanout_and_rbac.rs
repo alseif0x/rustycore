@@ -24,8 +24,8 @@ use wow_data::quest::QuestStore;
 use wow_data::{
     AccessRequirementRowLikeCpp, AccessRequirementStoreLikeCpp, DISABLE_TYPE_LFG_MAP,
     DisableDbRowLikeCpp, DisableMgrLikeCpp, DisableMgrRefsLikeCpp, LFG_TYPE_DUNGEON_LIKE_CPP,
-    LfgDungeonStoreLikeCpp, LfgDungeonTemplateRowLikeCpp, LfgDungeonsEntry, LfgDungeonsStore,
-    MapDifficultyEntry, MapDifficultyStore, MapEntry, MapStore,
+    LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp, LfgDungeonTemplateRowLikeCpp,
+    LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry, MapDifficultyStore, MapEntry, MapStore,
 };
 use wow_entities::{MapObjectRecord, Player, PlayerGroupState};
 use wow_map::MapManager;
@@ -229,14 +229,45 @@ fn decode_blacklist(raw: &[u8]) -> Vec<(u32, u32, i32, i32, u32)> {
     out
 }
 
-fn decode_join_result(raw: &[u8]) -> u8 {
+fn decode_join_result_with_blacklist(
+    raw: &[u8],
+) -> (
+    u8,
+    Vec<(Option<ObjectGuid>, Vec<(u32, u32, i32, i32, u32)>)>,
+) {
     assert_eq!(
         u16::from_le_bytes([raw[0], raw[1]]),
         ServerOpcodes::LfgJoinResult as u16
     );
     let mut pkt = WorldPacket::from_bytes(&raw[2..]);
     read_ticket(&mut pkt);
-    pkt.read_uint8().unwrap()
+    let result = pkt.read_uint8().unwrap();
+    let _result_detail = pkt.read_uint8().unwrap();
+    let bl_count = pkt.read_uint32().unwrap();
+    let _name_count = pkt.read_uint32().unwrap();
+    let mut black_list = Vec::with_capacity(bl_count as usize);
+    for _ in 0..bl_count {
+        let has_guid = pkt.has_bit().unwrap();
+        pkt.reset_bits();
+        let slot_count = pkt.read_uint32().unwrap();
+        let guid = has_guid.then(|| pkt.read_packed_guid().unwrap());
+        let mut slots = Vec::with_capacity(slot_count as usize);
+        for _ in 0..slot_count {
+            slots.push((
+                pkt.read_uint32().unwrap(),
+                pkt.read_uint32().unwrap(),
+                pkt.read_int32().unwrap(),
+                pkt.read_int32().unwrap(),
+                pkt.read_uint32().unwrap(),
+            ));
+        }
+        black_list.push((guid, slots));
+    }
+    (result, black_list)
+}
+
+fn decode_join_result(raw: &[u8]) -> u8 {
+    decode_join_result_with_blacklist(raw).0
 }
 
 fn decode_update_status(raw: &[u8]) -> (u8, Vec<u32>, bool, bool, bool, bool) {
@@ -1005,4 +1036,95 @@ async fn lfg_party_role_check_and_party_leave_fanout_with_cpp_enum_values() {
         assert_eq!(reason, LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP);
         assert!(is_party && !joined && !lfg_joined && !queued);
     }
+}
+
+#[tokio::test]
+async fn df_join_rejects_gear_locked_random_dungeon_and_zero_group_random_like_cpp() {
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = Arc::new(PlayerRegistry::new());
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let group_registry = Arc::new(GroupRegistry::new());
+
+    let p1 = ObjectGuid::create_player(1, 126_301);
+    let (h1, _, _cmd1) = register_player(&manager, &registry, p1, "NakedLfg", 80, true);
+    let (mut session, send_rx) = make_session(p1, h1, &manager, &registry, &group_registry, None);
+
+    let mut beta_random = lfg_dungeon_entry(2470, -1, 80, 83, 200.0);
+    beta_random.type_id = LFG_TYPE_RANDOM_LIKE_CPP;
+    beta_random.difficulty_id = 0;
+    beta_random.group_id = 175;
+
+    // Even when a child dungeon in group 175 has required_item_level = 0, parent random 2470's
+    // own gear gate (200) must not be bypassed by child expansion.
+    let mut beta_child = lfg_dungeon_entry(2471, 574, 80, 83, 0.0);
+    beta_child.group_id = 175;
+
+    let mut zero_group_random = lfg_dungeon_entry(9260, -1, 80, 83, 0.0);
+    zero_group_random.type_id = LFG_TYPE_RANDOM_LIKE_CPP;
+    zero_group_random.difficulty_id = 0;
+    zero_group_random.group_id = 0;
+
+    let db2 = LfgDungeonsStore::from_entries([beta_random, beta_child, zero_group_random]);
+    let map_diff = MapDifficultyStore::from_entries([map_diff_entry(1, 574)]);
+    let lfg_store = Arc::new(
+        LfgDungeonStoreLikeCpp::from_sources_like_cpp(
+            &db2,
+            &map_diff,
+            [LfgDungeonTemplateRowLikeCpp {
+                dungeon_id: 2470,
+                position_x: 0.0,
+                position_y: 0.0,
+                position_z: 0.0,
+                orientation: 0.0,
+                required_item_level: 200,
+            }],
+            [],
+            &QuestStore::default(),
+        )
+        .store,
+    );
+    let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
+    catalogs.lfg_dungeons = Arc::clone(&lfg_store);
+
+    // 1. Gear-locked random dungeon 2470 (Beta, ilvl 200 at player ilvl 0) -> NO_SLOTS with parent lock.
+    let beta_slot = lfg_store.get(2470).unwrap().entry_like_cpp();
+    dispatch_client_packet(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::DfJoin,
+        mk_df_join(false, LFG_ROLE_DAMAGE_LIKE_CPP, &[beta_slot]),
+    )
+    .await;
+    let (result, black_list) = decode_join_result_with_blacklist(
+        &send_rx.try_recv().expect("gear-locked random join result"),
+    );
+    assert_eq!(result, LFG_JOIN_NO_SLOTS_LIKE_CPP);
+    assert_eq!(
+        black_list,
+        vec![(
+            Some(p1),
+            vec![(
+                beta_slot,
+                LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP,
+                200,
+                0,
+                0,
+            )],
+        )]
+    );
+
+    // 2. Random dungeon with group == 0 must not expand cached_by_random[0] (all dungeons).
+    let zero_group_slot = lfg_store.get(9260).unwrap().entry_like_cpp();
+    dispatch_client_packet(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::DfJoin,
+        mk_df_join(false, LFG_ROLE_DAMAGE_LIKE_CPP, &[zero_group_slot]),
+    )
+    .await;
+    let (result, black_list) = decode_join_result_with_blacklist(
+        &send_rx.try_recv().expect("zero-group random join result"),
+    );
+    assert_eq!(result, LFG_JOIN_NO_SLOTS_LIKE_CPP);
+    assert!(black_list.is_empty());
 }

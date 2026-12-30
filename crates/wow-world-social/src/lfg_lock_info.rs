@@ -73,18 +73,14 @@ pub fn lfg_player_lock_info_like_cpp<H: SocialSessionHostLikeCpp>(
         let Some(dungeon) = store.get(dungeon_id) else {
             continue;
         };
-        if host
-            .hub_ref()
-            .catalogs
-            .map_store()
-            .is_some_and(|map_store| {
-                !wow_data::lfg_dungeon_is_known_map_like_cpp(dungeon, map_store)
-            })
-        {
-            continue;
-        }
-        if dungeon.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP
-            && (dungeon.min_level > level || dungeon.max_level < level)
+        if dungeon.type_id != wow_data::LFG_TYPE_RANDOM_LIKE_CPP
+            && host
+                .hub_ref()
+                .catalogs
+                .map_store()
+                .is_some_and(|map_store| {
+                    !wow_data::lfg_dungeon_is_known_map_like_cpp(dungeon, map_store)
+                })
         {
             continue;
         }
@@ -127,24 +123,27 @@ pub fn lfg_lock_status_like_cpp<H: SocialSessionHostLikeCpp>(
     if dungeon.expansion > expansion {
         return Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP);
     }
-    if lfg_is_disabled_map_type_for_player_like_cpp(
-        host,
-        wow_data::DISABLE_TYPE_MAP,
-        dungeon.map,
-        dungeon.difficulty,
-    ) {
-        return Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP);
-    }
-    if lfg_is_disabled_map_type_for_player_like_cpp(
-        host,
-        wow_data::DISABLE_TYPE_LFG_MAP,
-        dungeon.map,
-        dungeon.difficulty,
-    ) {
-        return Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
-    }
-    if host.lfg_has_active_instance_lock_like_cpp(dungeon.map, dungeon.difficulty) {
-        return Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
+    let is_random = dungeon.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP;
+    if !is_random {
+        if lfg_is_disabled_map_type_for_player_like_cpp(
+            host,
+            wow_data::DISABLE_TYPE_MAP,
+            dungeon.map,
+            dungeon.difficulty,
+        ) {
+            return Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP);
+        }
+        if lfg_is_disabled_map_type_for_player_like_cpp(
+            host,
+            wow_data::DISABLE_TYPE_LFG_MAP,
+            dungeon.map,
+            dungeon.difficulty,
+        ) {
+            return Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
+        }
+        if host.lfg_has_active_instance_lock_like_cpp(dungeon.map, dungeon.difficulty) {
+            return Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
+        }
     }
     if dungeon.min_level > level {
         return Some(LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP);
@@ -155,17 +154,20 @@ pub fn lfg_lock_status_like_cpp<H: SocialSessionHostLikeCpp>(
     if dungeon.seasonal && !host.core().lfg_season_is_active_like_cpp(dungeon.id) {
         return Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP);
     }
-    let Some(current_item_level) = host.represented_average_item_level_like_cpp() else {
-        return Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP);
-    };
-    if f32::from(dungeon.required_item_level) > current_item_level {
-        return Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP);
+    if dungeon.required_item_level > 0 {
+        let Some(current_item_level) = host.represented_average_item_level_like_cpp() else {
+            return Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP);
+        };
+        if f32::from(dungeon.required_item_level) > current_item_level {
+            return Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP);
+        }
     }
-    if let Some(requirement) = host
-        .hub_ref()
-        .catalogs
-        .access_requirement_store()
-        .and_then(|store| store.get(dungeon.map, dungeon.difficulty))
+    if !is_random
+        && let Some(requirement) = host
+            .hub_ref()
+            .catalogs
+            .access_requirement_store()
+            .and_then(|store| store.get(dungeon.map, dungeon.difficulty))
     {
         if requirement.completed_achievement != 0
             && !host.access_requirement_leader_has_achievement_like_cpp(

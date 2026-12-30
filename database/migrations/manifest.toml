@@ -56,6 +56,15 @@ state = "active"
 
 [[migrations]]
 component = "core"
+database = "world"
+version = "2026.12.30.01"
+description = "restore 3.4.3 LFG dungeon rewards, template gear thresholds, and protocol DF quest flags"
+file = "../../sql/updates/world/wotlk_classic/2026_12_30_01_world.sql"
+sha256 = "8cfd95b453231899b5afa73cb75c66cc079bc2b472a9ef33e8b8d6c9ef364a93"
+state = "active"
+
+[[migrations]]
+component = "core"
 database = "auth"
 version = "2026.08.02.00"
 description = "battle pet durable allocation and receipts"
@@ -153,3 +162,12 @@ SELECT IF(
   AND (SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'loot_money_source_binding' AND index_name = 'PRIMARY') = 'realm_id,map_id,instance_id,spawn_id,generation,scope_type,scope_owner'
   AND (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'loot_money_source_binding' AND index_name = 'uq_loot_money_source_claim_id' AND column_name = 'claim_id' AND non_unique = 0) = 1, 1, 0)
 '''
+
+[[migrations]]
+component = "core"
+database = "hotfixes"
+version = "2026.12.30.01"
+description = "remove stale and corrupt LFGDungeons.db2 hotfix overlay rows"
+file = "../../sql/updates/hotfixes/wotlk_classic/2026_12_30_01_hotfixes.sql"
+sha256 = "48959ea5c7249ed8256791d1ee3b4a95eb428d4f677e8453be026d8ebc5e13dc"
+state = "active"

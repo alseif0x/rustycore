@@ -5,6 +5,8 @@
 
 //! Dungeon Finder & LFG List client handler bodies (`LFGHandler.cpp`, Part-2 Wave P2.4 / #48).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_packet::packets::lfg::{
@@ -19,6 +21,7 @@ use wow_packet::{ClientPacket, WorldPacket};
 
 use crate::dungeon_finding_handlers::DungeonFindingHandlerCxLikeCpp;
 use crate::lfg_compatibility::{
+    LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP, LfgLockInfoLikeCpp,
     evaluate_member_locked_dungeons_like_cpp, get_compatible_dungeons_like_cpp,
 };
 use crate::lfg_fanout::{
@@ -236,88 +239,113 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 .first()
                 .copied()
                 .and_then(|id| lfg_dungeons.get(id))
-                .filter(|d| d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP)
-                .map(|d| d.id);
-            let mut candidates: std::collections::BTreeSet<u32> = match first_random {
-                Some(rid) => lfg_dungeons
-                    .dungeons_by_random_like_cpp(rid)
-                    .into_iter()
-                    .collect(),
-                None => selected_dungeons.iter().copied().collect(),
-            };
-            let candidate_ids: Vec<u32> = candidates.iter().copied().collect();
-            let now_u64 = u64::try_from(now).unwrap_or(0);
-            let lock_mgr_guard = hub
-                .core
-                .instance_lock_mgr
-                .as_ref()
-                .and_then(|m| m.read().ok());
-            let active_lock_id = |guid: ObjectGuid, dungeon_id: u32| -> Option<u32> {
-                let d = lfg_dungeons.get(dungeon_id)?;
-                let map = map_store?.get(d.map)?;
-                let md = map_diff_store?.get(d.map, d.difficulty)?;
-                let entries = wow_instances::MapDb2Entries {
-                    map_id: d.map,
-                    difficulty_id: d.difficulty,
-                    lock_id: u32::from(md.lock_id),
-                    reset_interval: match md.reset_interval {
-                        1 => wow_instances::MapDifficultyResetInterval::Daily,
-                        2 => wow_instances::MapDifficultyResetInterval::Weekly,
-                        _ => wow_instances::MapDifficultyResetInterval::Anytime,
-                    },
-                    max_players: md.max_players,
-                    is_flex_locking: map.is_flex_locking(),
-                    is_using_encounter_locks: md.is_using_encounter_locks(),
-                };
-                lock_mgr_guard
-                    .as_ref()?
-                    .find_active_instance_lock_at(guid, &entries, now_u64)
-                    .map(|lock| lock.instance_id)
-            };
-            let (lock_map, missing_names) = get_compatible_dungeons_like_cpp(
-                &mut candidates,
-                &players,
-                is_continue,
-                |guid| {
+                .filter(|d| d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP);
+            let mut lock_map: BTreeMap<ObjectGuid, BTreeMap<u32, LfgLockInfoLikeCpp>> =
+                BTreeMap::new();
+            let mut missing_names = Vec::new();
+            let mut candidates: BTreeSet<u32> = if let Some(random_dungeon) = first_random {
+                for &guid in &players {
                     if let Some(member) = member_snapshots.get(&guid) {
-                        evaluate_member_locked_dungeons_like_cpp(
+                        for (did, info) in evaluate_member_locked_dungeons_like_cpp(
                             member,
-                            &candidate_ids,
+                            &[random_dungeon.id],
                             lfg_dungeons,
                             map_store,
                             disable_mgr,
                             access_requirements,
                             |cid| hub.core.lfg_season_is_active_like_cpp(cid),
-                            |g, cid| active_lock_id(g, cid).is_some(),
-                        )
-                    } else {
-                        let mut out = Vec::new();
-                        for &cid in &candidate_ids {
-                            if active_lock_id(guid, cid).is_some() {
-                                out.push((
-                                    cid,
-                                    crate::lfg_compatibility::LfgLockInfoLikeCpp {
-                                        lock_status: crate::lfg_compatibility::LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP,
-                                        required_item_level: lfg_dungeons
-                                            .get(cid)
-                                            .map_or(0, |d| d.required_item_level),
-                                        current_item_level: 0,
-                                    },
-                                ));
-                            }
+                            |_, _| false,
+                        ) {
+                            lock_map.entry(guid).or_default().insert(did, info);
+                            missing_names.push(member.name.clone());
                         }
-                        out
                     }
-                },
-                active_lock_id,
-                |guid| {
-                    member_snapshots
-                        .get(&guid)
-                        .map(|m| m.name.clone())
-                        .unwrap_or_default()
-                },
-            );
-            drop(lock_mgr_guard);
+                }
+                if !lock_map.is_empty() || random_dungeon.group == 0 {
+                    BTreeSet::new()
+                } else {
+                    lfg_dungeons.dungeons_by_random_like_cpp(random_dungeon.id)
+                }
+            } else {
+                selected_dungeons.iter().copied().collect()
+            };
+            if !candidates.is_empty() {
+                let candidate_ids: Vec<u32> = candidates.iter().copied().collect();
+                let now_u64 = u64::try_from(now).unwrap_or(0);
+                let lock_mgr_guard = hub
+                    .core
+                    .instance_lock_mgr
+                    .as_ref()
+                    .and_then(|m| m.read().ok());
+                let active_lock_id = |guid: ObjectGuid, dungeon_id: u32| -> Option<u32> {
+                    let d = lfg_dungeons.get(dungeon_id)?;
+                    if d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP {
+                        return None;
+                    }
+                    let map = map_store?.get(d.map)?;
+                    let md = map_diff_store?.get(d.map, d.difficulty)?;
+                    let entries = wow_instances::MapDb2Entries {
+                        map_id: d.map,
+                        difficulty_id: d.difficulty,
+                        lock_id: u32::from(md.lock_id),
+                        reset_interval: match md.reset_interval {
+                            1 => wow_instances::MapDifficultyResetInterval::Daily,
+                            2 => wow_instances::MapDifficultyResetInterval::Weekly,
+                            _ => wow_instances::MapDifficultyResetInterval::Anytime,
+                        },
+                        max_players: md.max_players,
+                        is_flex_locking: map.is_flex_locking(),
+                        is_using_encounter_locks: md.is_using_encounter_locks(),
+                    };
+                    lock_mgr_guard
+                        .as_ref()?
+                        .find_active_instance_lock_at(guid, &entries, now_u64)
+                        .map(|lock| lock.instance_id)
+                };
+                (lock_map, missing_names) = get_compatible_dungeons_like_cpp(
+                    &mut candidates,
+                    &players,
+                    is_continue,
+                    |guid| {
+                        if let Some(member) = member_snapshots.get(&guid) {
+                            evaluate_member_locked_dungeons_like_cpp(
+                                member,
+                                &candidate_ids,
+                                lfg_dungeons,
+                                map_store,
+                                disable_mgr,
+                                access_requirements,
+                                |cid| hub.core.lfg_season_is_active_like_cpp(cid),
+                                |g, cid| active_lock_id(g, cid).is_some(),
+                            )
+                        } else {
+                            let mut out = Vec::new();
+                            for &cid in &candidate_ids {
+                                if active_lock_id(guid, cid).is_some() {
+                                    out.push((
+                                        cid,
+                                        LfgLockInfoLikeCpp {
+                                            lock_status: LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP,
+                                            required_item_level: lfg_dungeons
+                                                .get(cid)
+                                                .map_or(0, |d| d.required_item_level),
+                                            current_item_level: 0,
+                                        },
+                                    ));
+                                }
+                            }
+                            out
+                        }
+                    },
+                    active_lock_id,
+                    |guid| {
+                        member_snapshots
+                            .get(&guid)
+                            .map(|m| m.name.clone())
+                            .unwrap_or_default()
+                    },
+                );
+            }
             if candidates.is_empty() {
                 let black_list = lock_map
                     .into_iter()

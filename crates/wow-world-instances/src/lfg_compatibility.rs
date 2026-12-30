@@ -13,7 +13,7 @@ use wow_constants::{Team, TypeId};
 use wow_core::ObjectGuid;
 use wow_data::{
     AccessRequirementStoreLikeCpp, DISABLE_TYPE_LFG_MAP, DISABLE_TYPE_MAP, DisableMgrLikeCpp,
-    DisableWorldObjectRefLikeCpp, LfgDungeonStoreLikeCpp, MapStore,
+    DisableWorldObjectRefLikeCpp, LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp, MapStore,
 };
 
 /// C++ `LfgLockStatusType` (`LFG.h:96-112`).
@@ -72,6 +72,7 @@ where
         let Some(d) = lfg_dungeons.get(cid) else {
             continue;
         };
+        let is_random = d.type_id == LFG_TYPE_RANDOM_LIKE_CPP;
         let disable_ref = DisableWorldObjectRefLikeCpp {
             type_id: TypeId::Player,
             map_id: u32::from(member.map_id),
@@ -85,21 +86,31 @@ where
             Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
         } else if d.expansion > member.expansion {
             Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP)
-        } else if disable_mgr.is_some_and(|dm| {
-            dm.is_disabled_for_like_cpp(DISABLE_TYPE_MAP, d.map, Some(disable_ref), 0, map_store)
-        }) {
+        } else if !is_random
+            && disable_mgr.is_some_and(|dm| {
+                dm.is_disabled_for_like_cpp(
+                    DISABLE_TYPE_MAP,
+                    d.map,
+                    Some(disable_ref),
+                    0,
+                    map_store,
+                )
+            })
+        {
             Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
-        } else if disable_mgr.is_some_and(|dm| {
-            dm.is_disabled_for_like_cpp(
-                DISABLE_TYPE_LFG_MAP,
-                d.map,
-                Some(disable_ref),
-                0,
-                map_store,
-            )
-        }) {
+        } else if !is_random
+            && disable_mgr.is_some_and(|dm| {
+                dm.is_disabled_for_like_cpp(
+                    DISABLE_TYPE_LFG_MAP,
+                    d.map,
+                    Some(disable_ref),
+                    0,
+                    map_store,
+                )
+            })
+        {
             Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
-        } else if has_active_instance_lock(member.guid, cid) {
+        } else if !is_random && has_active_instance_lock(member.guid, cid) {
             Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
         } else if d.min_level > member.level {
             Some(LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP)
@@ -111,7 +122,9 @@ where
             && f32::from(d.required_item_level) > member.avg_item_level
         {
             Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP)
-        } else if let Some(ar) = access_requirements.and_then(|s| s.get(d.map, d.difficulty)) {
+        } else if !is_random
+            && let Some(ar) = access_requirements.and_then(|s| s.get(d.map, d.difficulty))
+        {
             if ar.completed_achievement != 0
                 && !member.achievements.contains(&ar.completed_achievement)
             {
