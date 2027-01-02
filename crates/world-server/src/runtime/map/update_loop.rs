@@ -33,6 +33,9 @@ use super::{
 use super::{
     drain_manual_game_event_outcomes_like_cpp, has_pending_manual_game_event_outcomes_like_cpp,
 };
+use wow_world_core::game_event_db_writer::{
+    drain_game_event_db_writer_like_cpp, spawn_game_event_db_writer_like_cpp,
+};
 
 pub(crate) struct CanonicalMapLifecycleOwnersLikeCpp {
     pub instance_lock_mgr: Arc<std::sync::RwLock<wow_instances::InstanceLockMgr>>,
@@ -278,6 +281,8 @@ pub(crate) fn spawn_canonical_map_update_loop(
             tokio::sync::mpsc::unbounded_channel();
         let mut respawn_condition_scheduler =
             CanonicalRespawnConditionSchedulerLikeCpp::new(respawn_condition_interval_ms);
+        let (game_event_db_writer_tx, game_event_db_writer_handle) =
+            spawn_game_event_db_writer_like_cpp(game_event_persistence);
         loop {
             interval.tick().await;
             if next_queue_sample.is_some_and(|due| Instant::now() >= due) {
@@ -1049,12 +1054,34 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         .collect::<Vec<_>>();
                     (outcome, active_event_ids, db_bridge_summary)
                 };
-                warn_about_sync_queries_scope_like_cpp(
-                    execute_game_event_world_event_state_db_bridge_like_cpp(
-                        game_event_persistence.as_ref(),
-                        &mut db_bridge_summary,
-                    ),
-                )
+                warn_about_sync_queries_scope_like_cpp(async {
+                    let ops = std::mem::take(&mut db_bridge_summary.operations);
+                    let mutations = ops.iter().map(|op| op.mutation.clone()).collect();
+                    if game_event_db_writer_tx
+                        .submit_mutations_like_cpp(mutations)
+                        .is_err()
+                    {
+                        for op in &ops {
+                            match op.kind {
+                                super::GameEventWorldEventStateDbOperationKindLikeCpp::Save => {
+                                    db_bridge_summary.saves_failed += 1;
+                                }
+                                super::GameEventWorldEventStateDbOperationKindLikeCpp::Delete => {
+                                    if op.delete_world_event_state {
+                                        db_bridge_summary.deletes_failed += 1;
+                                    }
+                                    if op.delete_condition_saves {
+                                        db_bridge_summary.condition_delete_rows_failed += 1;
+                                    }
+                                }
+                            }
+                        }
+                        tracing::error!(
+                            dropped = ops.len(),
+                            "Async game-event DB writer stopped before world-event state submission"
+                        );
+                    }
+                })
                 .await;
                 let mut side_effect_summary = {
                     let Ok(mut manager) = map_manager.lock() else {
@@ -1090,12 +1117,23 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         .extend(manager.drain_creature_lifecycle_events_like_cpp());
                     summary
                 };
-                warn_about_sync_queries_scope_like_cpp(
-                    execute_game_event_seasonal_quest_db_deletes_like_cpp(
-                        game_event_persistence.as_ref(),
-                        &mut side_effect_summary,
-                    ),
-                )
+                warn_about_sync_queries_scope_like_cpp(async {
+                    let deletes = std::mem::take(
+                        &mut side_effect_summary.reset_event_seasonal_quest_db_deletes,
+                    );
+                    let mutations = deletes.into_iter().map(|del| del.mutation).collect();
+                    if let Err(dropped) =
+                        game_event_db_writer_tx.submit_mutations_like_cpp(mutations)
+                    {
+                        side_effect_summary
+                            .reset_event_seasonal_quests_character_db_delete_failed +=
+                            dropped.len();
+                        tracing::error!(
+                            dropped = dropped.len(),
+                            "Async game-event DB writer stopped before seasonal-quest DB delete submission"
+                        );
+                    }
+                })
                 .await;
                 fanout_reset_event_seasonal_quests_to_player_sessions_after_db_delete_like_cpp(
                     Some(player_registry.as_ref()),
@@ -1302,6 +1340,8 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 break;
             }
         }
+        drop(game_event_db_writer_tx);
+        drain_game_event_db_writer_like_cpp(game_event_db_writer_handle).await;
     })
 }
 
