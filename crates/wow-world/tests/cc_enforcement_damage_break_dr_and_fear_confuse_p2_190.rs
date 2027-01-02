@@ -326,13 +326,17 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         base.insert(id, spell_info(id, eff, aura, bp, t1));
     }
 
-    let mut reactive_attrs = [0_i32; 15];
+    let mut no_miss_attrs = [0_i32; 15];
+    no_miss_attrs[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
+
+    let mut reactive_attrs = no_miss_attrs;
     reactive_attrs[4] = attributes::SPELL_ATTR4_REACTIVE_DAMAGE_PROC as i32;
 
     let misc_entries = [
         SpellMiscEntry {
             id: 1,
             spell_id: SPELL_POLYMORPH as u32,
+            attributes: no_miss_attrs,
             duration_index: 1,
             school_mask: 64,
             ..Default::default()
@@ -340,6 +344,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 2,
             spell_id: SPELL_KIDNEY_SHOT as u32,
+            attributes: no_miss_attrs,
             duration_index: 2,
             school_mask: 1,
             ..Default::default()
@@ -347,6 +352,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 3,
             spell_id: SPELL_FEAR as u32,
+            attributes: no_miss_attrs,
             duration_index: 3,
             school_mask: 32,
             ..Default::default()
@@ -354,6 +360,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 4,
             spell_id: SPELL_TAUNT as u32,
+            attributes: no_miss_attrs,
             duration_index: 4,
             school_mask: 1,
             ..Default::default()
@@ -361,6 +368,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 5,
             spell_id: SPELL_FIREBALL as u32,
+            attributes: no_miss_attrs,
             school_mask: 4,
             ..Default::default()
         },
@@ -374,6 +382,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 7,
             spell_id: SPELL_NON_PERIODIC_CC as u32,
+            attributes: no_miss_attrs,
             duration_index: 3,
             school_mask: 1,
             ..Default::default()
@@ -381,6 +390,7 @@ fn install_p2_190_catalogs(session: &mut WorldSession) {
         SpellMiscEntry {
             id: 8,
             spell_id: SPELL_ROOT_2 as u32,
+            attributes: no_miss_attrs,
             duration_index: 2,
             school_mask: 16,
             ..Default::default()
