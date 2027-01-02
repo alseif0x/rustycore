@@ -8,14 +8,13 @@
 //!
 //! All `GuildRegistry` (`DashMap`) and `MapManager` locks are leaf-scoped and
 //! dropped strictly before any `.await` or packet delivery. Every mutation is
-//! gated behind durable `GuildPersistencePortLikeCpp` COMMIT.
+//! serialized per-guild via `guild_bank_vault_lock_like_cpp` and gated behind
+//! durable `GuildPersistencePortLikeCpp` COMMIT.
 
 use wow_constants::InventoryResult;
-use wow_constants::item::ItemFieldFlags;
 use wow_core::ObjectGuid;
 use wow_entities::{
-    INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_END, INVENTORY_SLOT_ITEM_START, Item, NULL_SLOT,
-    PlayerInventoryItem,
+    INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START, NULL_SLOT,
 };
 use wow_packet::packets::guild::GuildEventBankContentsChanged;
 use wow_packet::packets::update::UpdateObject;
@@ -27,14 +26,17 @@ use wow_social::guild::{
 use wow_world_core::session::connection_identity::unix_now;
 
 use crate::guild_bank_handlers::GuildBankHandlerCxLikeCpp;
-use crate::guild_bank_live::{
-    apply_item_metadata_like_cpp, extract_item_metadata_like_cpp,
-    item_create_data_with_metadata_like_cpp, next_split_item_db_guid_like_cpp,
+use crate::guild_bank_live::guild_bank_vault_lock_like_cpp;
+use crate::guild_bank_live::helpers::{
+    equipped_bag_info_like_cpp, find_bag_child_item_like_cpp,
+    install_withdrawn_item_on_player_like_cpp, item_allowed_in_bag_like_cpp,
+    item_create_data_with_metadata_like_cpp, resolve_withdraw_destination_like_cpp,
+    snapshot_player_slot_item_like_cpp, validate_deposit_item_eligible_like_cpp,
 };
 
 impl GuildBankHandlerCxLikeCpp<'_> {
     /// Live COMMIT-fenced vault <-> player inventory item transfer (deposit,
-    /// withdraw, merge, split, auto-store, and 2-way backpack/vault swap).
+    /// withdraw, merge, split, auto-store, and 2-way inventory/vault swap).
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn handle_live_guild_bank_inventory_transfer_like_cpp(
         &mut self,
@@ -146,52 +148,39 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         stack_count: u32,
         now_unix: u64,
     ) -> bool {
-        let inv_item_info = self
+        let vault_lock = guild_bank_vault_lock_like_cpp(guild_id);
+        let vault_guard = vault_lock.lock_owned().await;
+
+        let Some(snap) = self
             .hub
             .shared()
             .core
             .with_owned_player_like_cpp(|player| {
-                let inv = player.inventory_runtime_like_cpp();
-                let item = if player_bag == INVENTORY_SLOT_BAG_0 {
-                    let rec = inv.inventory_items().get(&player_slot)?;
-                    inv.item_objects().get(&rec.guid)?
-                } else {
-                    let bag_guid = inv.inventory_items().get(&player_bag)?.guid;
-                    inv.item_objects()
-                        .values()
-                        .find(|i| i.data().contained_in == bag_guid && i.slot() == player_slot)?
-                };
-                Some((
-                    item.object().guid(),
-                    item.object().entry(),
-                    item.count(),
-                    item.has_item_flag(ItemFieldFlags::SOULBOUND),
-                    extract_item_metadata_like_cpp(item),
-                ))
+                snapshot_player_slot_item_like_cpp(player, player_bag, player_slot)
             })
-            .flatten();
-        let Some((item_guid, item_entry, current_count, is_soulbound, meta)) = inv_item_info else {
+            .flatten()
+        else {
             return false;
         };
-        if is_soulbound {
-            self.hub.shared().core.send_equip_error(
-                InventoryResult::DropBoundItem,
-                Some(item_guid),
-                None,
-                0,
-                0,
-            );
+        if let Err(equip_err) =
+            validate_deposit_item_eligible_like_cpp(self.hub.shared().catalogs, &snap)
+        {
+            drop(vault_guard);
+            self.hub
+                .shared()
+                .core
+                .send_equip_error(equip_err, Some(snap.guid), None, 0, 0);
             return false;
         }
+
         let max_stack = self
             .hub
             .shared()
             .catalogs
-            .item_storage_template(item_entry)
-            .map(|t| t.max_stack_size.max(1))
-            .unwrap_or(1);
-        let move_count = if stack_count == 0 || stack_count >= current_count {
-            current_count
+            .item_storage_template(snap.entry)
+            .map_or(1, |t| t.max_stack_size.max(1));
+        let move_count = if stack_count == 0 || stack_count >= snap.count {
+            snap.count
         } else {
             stack_count
         };
@@ -201,7 +190,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             };
             if bank_slot == NULL_SLOT {
                 let Some(s) = reg.find_free_or_stackable_bank_slot_like_cpp(
-                    guild_id, bank_tab, item_entry, move_count, max_stack,
+                    guild_id, bank_tab, snap.entry, move_count, max_stack,
                 ) else {
                     return false;
                 };
@@ -214,11 +203,6 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return false;
         }
 
-        let deposit_guid = if move_count < current_count {
-            ObjectGuid::create_item(player_guid.realm_id(), next_split_item_db_guid_like_cpp())
-        } else {
-            item_guid
-        };
         let pre_check = {
             let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() else {
                 return false;
@@ -246,27 +230,35 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                 .and_then(|t| t.slots.get(&target_slot))
                 .cloned();
             if let Some(ref existing) = target_existing
-                && (existing.item_entry != item_entry
+                && (existing.item_entry != snap.entry
                     || existing.count.saturating_add(move_count)
                         > existing.max_stack.max(max_stack))
             {
                 return false;
             }
-            let persist_guid_low = target_existing
-                .as_ref()
-                .map_or(deposit_guid.counter() as u64, |e| {
-                    e.item_guid.counter() as u64
-                });
-            (persist_guid_low, next_log)
+            (target_existing, next_log)
         };
 
-        let (persist_guid_low, next_log) = pre_check;
+        let (target_existing, next_log) = pre_check;
+        let deposit_guid = if move_count < snap.count {
+            let Some(guid) = self.allocate_split_item_guid_like_cpp(player_guid.realm_id()) else {
+                return false;
+            };
+            guid
+        } else {
+            snap.guid
+        };
+        let persist_guid_low = target_existing
+            .as_ref()
+            .map_or(deposit_guid.counter() as u64, |e| {
+                e.item_guid.counter() as u64
+            });
         let event_log = GuildBankEventLogPersistRowLikeCpp {
             log_guid: next_log,
             tab_id: bank_tab,
             event_type: GuildBankEventLogTypeLikeCpp::DepositItem as u8,
             player_guid_low: player_guid.counter() as u64,
-            item_or_money: u64::from(item_entry),
+            item_or_money: u64::from(snap.entry),
             item_stack_count: move_count.min(u32::from(u16::MAX)) as u16,
             dest_tab_id: bank_tab,
             timestamp: now_unix,
@@ -296,7 +288,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                     target_slot,
                     GuildBankSlotItemLikeCpp {
                         item_guid: deposit_guid,
-                        item_entry,
+                        item_entry: snap.entry,
                         count: move_count,
                         max_stack,
                     },
@@ -306,49 +298,69 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             {
                 return false;
             }
-            reg.set_bank_slot_metadata_like_cpp(guild_id, bank_tab, target_slot, meta);
+            reg.set_bank_slot_metadata_like_cpp(guild_id, bank_tab, target_slot, snap.meta);
             reg.get_by_id(guild_id)
                 .map(|g| g.members.keys().copied().collect::<Vec<_>>())
                 .unwrap_or_default()
         };
 
-        let remaining = current_count.saturating_sub(move_count);
+        let remaining = snap.count.saturating_sub(move_count);
         let _ = self
             .hub
             .shared()
             .core
             .with_owned_player_mut_like_cpp(|player| {
-                let inv = player.inventory_runtime_mut_like_cpp();
                 if remaining == 0 {
                     if player_bag == INVENTORY_SLOT_BAG_0 {
-                        inv.remove_item_from_slot_like_cpp(player_slot);
+                        player
+                            .inventory_runtime_mut_like_cpp()
+                            .remove_item_from_slot_like_cpp(player_slot);
+                        let _ = player.remove_top_level_item(player_slot);
+                    } else {
+                        let _ = player.remove_bag_item(player_bag, player_slot);
                     }
-                    inv.remove_item_object_like_cpp(item_guid);
-                } else if let Some(obj) = inv.item_objects_mut().get_mut(&item_guid) {
+                    player
+                        .inventory_runtime_mut_like_cpp()
+                        .remove_item_object_like_cpp(snap.guid);
+                } else if let Some(obj) = player
+                    .inventory_runtime_mut_like_cpp()
+                    .item_objects_mut()
+                    .get_mut(&snap.guid)
+                {
                     obj.set_count(remaining);
                 }
             });
+        drop(vault_guard);
+
         let map_id = self.hub.shared().core.player_map_id_like_cpp();
-        if remaining == 0 && player_bag == INVENTORY_SLOT_BAG_0 {
-            let coinage = self
-                .inventory
-                .resolved_player_money_like_cpp(self.hub.shared())
-                .unwrap_or(0);
-            self.hub
-                .shared()
-                .core
-                .send_packet(&UpdateObject::player_money_update(
-                    player_guid,
-                    map_id,
-                    coinage,
-                    Some((player_slot, ObjectGuid::EMPTY)),
-                ));
-        } else if remaining > 0 {
+        if remaining == 0 {
+            if player_bag == INVENTORY_SLOT_BAG_0 {
+                let coinage = self
+                    .inventory
+                    .resolved_player_money_like_cpp(self.hub.shared())
+                    .unwrap_or(0);
+                self.hub
+                    .shared()
+                    .core
+                    .send_packet(&UpdateObject::player_money_update(
+                        player_guid,
+                        map_id,
+                        coinage,
+                        Some((player_slot, ObjectGuid::EMPTY)),
+                    ));
+            } else if let Some(bag_guid) = snap.source_bag_guid {
+                self.publish_bag_slot_update_like_cpp(player_bag, bag_guid, player_slot);
+                self.hub
+                    .shared()
+                    .core
+                    .send_packet(&UpdateObject::destroy_objects(vec![snap.guid], map_id));
+            }
+        } else {
             self.hub
                 .shared()
                 .core
                 .send_packet(&UpdateObject::item_stack_count_update(
-                    item_guid, map_id, remaining,
+                    snap.guid, map_id, remaining,
                 ));
         }
 
@@ -370,6 +382,9 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         stack_count: u32,
         now_unix: u64,
     ) -> bool {
+        let vault_lock = guild_bank_vault_lock_like_cpp(guild_id);
+        let vault_guard = vault_lock.lock_owned().await;
+
         let pre_withdraw = {
             let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() else {
                 return false;
@@ -424,44 +439,51 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let (existing, meta, take_count, remaining_in_slot, tabs_after, next_log, can_deposit) =
             pre_withdraw;
 
-        // Check for true 2-way backpack <-> vault swap (`CMSG_SWAP_ITEM_WITH_GUILD_BANK_ITEM`)
-        // when target backpack slot holds a different non-soulbound item and full stack is swapped.
-        let swap_incoming =
-            if !auto_store_to_char_slot && stack_count == 0 && player_bag == INVENTORY_SLOT_BAG_0 {
-                self.hub
-                    .shared()
-                    .core
-                    .with_owned_player_like_cpp(|player| {
-                        let inv = player.inventory_runtime_like_cpp();
-                        let rec = inv.inventory_items().get(&player_slot)?;
-                        let obj = inv.item_objects().get(&rec.guid)?;
-                        if rec.entry_id == existing.item_entry
-                            && obj.count().saturating_add(take_count) <= existing.max_stack.max(1)
+        let swap_incoming = if !auto_store_to_char_slot
+            && stack_count == 0
+            && (player_bag == INVENTORY_SLOT_BAG_0
+                || (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&player_bag))
+        {
+            let catalogs = self.hub.shared().catalogs;
+            self.hub
+                .shared()
+                .core
+                .with_owned_player_like_cpp(|player| {
+                    if player_bag != INVENTORY_SLOT_BAG_0 {
+                        let (_, bag_entry, bag_slots) =
+                            equipped_bag_info_like_cpp(player, catalogs, player_bag)?;
+                        if player_slot >= bag_slots
+                            || !item_allowed_in_bag_like_cpp(
+                                catalogs,
+                                existing.item_entry,
+                                bag_entry,
+                            )
                         {
                             return None;
                         }
-                        Some((
-                            obj.object().guid(),
-                            obj.object().entry(),
-                            obj.count(),
-                            obj.has_item_flag(ItemFieldFlags::SOULBOUND),
-                            extract_item_metadata_like_cpp(obj),
-                        ))
-                    })
-                    .flatten()
-            } else {
-                None
-            };
+                    }
+                    let snap = snapshot_player_slot_item_like_cpp(player, player_bag, player_slot)?;
+                    if snap.entry == existing.item_entry
+                        && snap.count.saturating_add(take_count) <= existing.max_stack.max(1)
+                    {
+                        return None;
+                    }
+                    Some(snap)
+                })
+                .flatten()
+        } else {
+            None
+        };
 
-        if let Some((in_guid, in_entry, in_count, in_soulbound, in_meta)) = swap_incoming {
-            if in_soulbound {
-                self.hub.shared().core.send_equip_error(
-                    InventoryResult::DropBoundItem,
-                    Some(in_guid),
-                    None,
-                    0,
-                    0,
-                );
+        if let Some(in_snap) = swap_incoming {
+            if let Err(equip_err) =
+                validate_deposit_item_eligible_like_cpp(self.hub.shared().catalogs, &in_snap)
+            {
+                drop(vault_guard);
+                self.hub
+                    .shared()
+                    .core
+                    .send_equip_error(equip_err, Some(in_snap.guid), None, 0, 0);
                 return false;
             }
             if !can_deposit {
@@ -471,9 +493,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                 .hub
                 .shared()
                 .catalogs
-                .item_storage_template(in_entry)
-                .map(|t| t.max_stack_size.max(1))
-                .unwrap_or(1);
+                .item_storage_template(in_snap.entry)
+                .map_or(1, |t| t.max_stack_size.max(1));
             let event_log = GuildBankEventLogPersistRowLikeCpp {
                 log_guid: next_log,
                 tab_id: bank_tab,
@@ -489,7 +510,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                     guild_id,
                     bank_tab,
                     bank_slot,
-                    Some(in_guid.counter() as u64),
+                    Some(in_snap.guid.counter() as u64),
                     Some((player_guid.counter() as u64, tabs_after)),
                     Some(event_log),
                 )
@@ -507,12 +528,12 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                     bank_slot,
                     Some((
                         GuildBankSlotItemLikeCpp {
-                            item_guid: in_guid,
-                            item_entry: in_entry,
-                            count: in_count,
+                            item_guid: in_snap.guid,
+                            item_entry: in_snap.entry,
+                            count: in_snap.count,
                             max_stack: in_max_stack,
                         },
-                        in_meta,
+                        in_snap.meta,
                     )),
                     now_unix,
                 ) else {
@@ -525,40 +546,40 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                 (ext_item, ext_meta, members)
             };
 
-            let new_db_guid = extracted.item_guid.counter();
-            let new_item_guid = ObjectGuid::create_item(player_guid.realm_id(), new_db_guid);
+            let new_item_guid =
+                ObjectGuid::create_item(player_guid.realm_id(), extracted.item_guid.counter());
             let _ = self
                 .hub
                 .shared()
                 .core
                 .with_owned_player_mut_like_cpp(|player| {
-                    let inv = player.inventory_runtime_mut_like_cpp();
-                    inv.remove_item_from_slot_like_cpp(player_slot);
-                    inv.remove_item_object_like_cpp(in_guid);
-                    let mut item = Item::new(0);
-                    item.object_mut().create(new_item_guid);
-                    item.object_mut().set_entry(extracted.item_entry);
-                    item.set_owner_guid(player_guid);
-                    item.set_contained_in(player_guid);
-                    item.set_slot(player_slot);
-                    item.set_count(extracted.count);
-                    apply_item_metadata_like_cpp(&mut item, &ext_meta);
-                    inv.store_item_object_like_cpp(item);
-                    inv.store_item_in_slot_like_cpp(
+                    if player_bag == INVENTORY_SLOT_BAG_0 {
+                        player
+                            .inventory_runtime_mut_like_cpp()
+                            .remove_item_from_slot_like_cpp(player_slot);
+                        let _ = player.remove_top_level_item(player_slot);
+                    } else {
+                        let _ = player.remove_bag_item(player_bag, player_slot);
+                    }
+                    player
+                        .inventory_runtime_mut_like_cpp()
+                        .remove_item_object_like_cpp(in_snap.guid);
+                    install_withdrawn_item_on_player_like_cpp(
+                        player,
+                        player_guid,
+                        player_bag,
                         player_slot,
-                        PlayerInventoryItem {
-                            guid: new_item_guid,
-                            entry_id: extracted.item_entry,
-                            db_guid: new_db_guid as u64,
-                            inventory_type: None,
-                        },
+                        in_snap.source_bag_guid,
+                        new_item_guid,
+                        extracted.item_entry,
+                        extracted.count,
+                        &ext_meta,
                     );
                 });
+            drop(vault_guard);
+
             let map_id = self.hub.shared().core.player_map_id_like_cpp();
-            let coinage = self
-                .inventory
-                .resolved_player_money_like_cpp(self.hub.shared())
-                .unwrap_or(0);
+            let contained_in = in_snap.source_bag_guid.unwrap_or(player_guid);
             self.hub
                 .shared()
                 .core
@@ -567,20 +588,33 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                         new_item_guid,
                         extracted.item_entry,
                         player_guid,
+                        contained_in,
                         extracted.count,
                         &ext_meta,
                     )],
                     map_id,
                 ));
-            self.hub
-                .shared()
-                .core
-                .send_packet(&UpdateObject::player_money_update(
-                    player_guid,
-                    map_id,
-                    coinage,
-                    Some((player_slot, new_item_guid)),
-                ));
+            if let Some(bag_guid) = in_snap.source_bag_guid {
+                self.publish_bag_slot_update_like_cpp(player_bag, bag_guid, player_slot);
+                self.hub
+                    .shared()
+                    .core
+                    .send_packet(&UpdateObject::destroy_objects(vec![in_snap.guid], map_id));
+            } else {
+                let coinage = self
+                    .inventory
+                    .resolved_player_money_like_cpp(self.hub.shared())
+                    .unwrap_or(0);
+                self.hub
+                    .shared()
+                    .core
+                    .send_packet(&UpdateObject::player_money_update(
+                        player_guid,
+                        map_id,
+                        coinage,
+                        Some((player_slot, new_item_guid)),
+                    ));
+            }
             self.send_guild_bank_list_like_cpp(bank_tab, true);
             self.broadcast_guild_realm_packet_like_cpp(
                 &member_guids,
@@ -589,49 +623,40 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return true;
         }
 
-        // Standard withdraw / auto-store / split / merge to player backpack.
-        let dest_backpack_slot = self
+        let catalogs = self.hub.shared().catalogs;
+        let dest = self
             .hub
             .shared()
             .core
             .with_owned_player_like_cpp(|player| {
-                let inv = player.inventory_runtime_like_cpp();
-                if auto_store_to_char_slot {
-                    (INVENTORY_SLOT_ITEM_START..INVENTORY_SLOT_ITEM_END)
-                        .find(|s| {
-                            inv.inventory_items().get(s).is_some_and(|rec| {
-                                rec.entry_id == existing.item_entry
-                                    && inv.item_objects().get(&rec.guid).is_some_and(|obj| {
-                                        obj.count().saturating_add(take_count)
-                                            <= existing.max_stack.max(1)
-                                    })
-                            })
-                        })
-                        .or_else(|| {
-                            (INVENTORY_SLOT_ITEM_START..INVENTORY_SLOT_ITEM_END)
-                                .find(|s| !inv.inventory_items().contains_key(s))
-                        })
-                } else if player_bag == INVENTORY_SLOT_BAG_0 {
-                    let occupied_compat =
-                        inv.inventory_items().get(&player_slot).is_none_or(|rec| {
-                            rec.entry_id == existing.item_entry
-                                && inv.item_objects().get(&rec.guid).is_some_and(|obj| {
-                                    obj.count().saturating_add(take_count)
-                                        <= existing.max_stack.max(1)
-                                })
-                        });
-                    occupied_compat.then_some(player_slot)
-                } else {
-                    None
-                }
+                resolve_withdraw_destination_like_cpp(
+                    player,
+                    catalogs,
+                    existing.item_entry,
+                    take_count,
+                    existing.max_stack,
+                    player_bag,
+                    player_slot,
+                    auto_store_to_char_slot,
+                )
             })
             .flatten();
-        let Some(dest_slot) = dest_backpack_slot else {
+        let Some((dest_bag, dest_slot, dest_bag_guid)) = dest else {
+            drop(vault_guard);
             self.hub
                 .shared()
                 .core
                 .send_equip_error(InventoryResult::InvFull, None, None, 0, 0);
             return false;
+        };
+
+        let split_item_guid = if remaining_in_slot > 0 {
+            let Some(guid) = self.allocate_split_item_guid_like_cpp(player_guid.realm_id()) else {
+                return false;
+            };
+            Some(guid)
+        } else {
+            None
         };
 
         let persist_slot_guid =
@@ -680,52 +705,53 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             (ext, members)
         };
 
-        let new_db_guid = if remaining_in_slot > 0 {
-            next_split_item_db_guid_like_cpp()
-        } else {
-            extracted.item_guid.counter()
-        };
-        let new_item_guid = ObjectGuid::create_item(player_guid.realm_id(), new_db_guid);
+        let new_item_guid = split_item_guid.unwrap_or_else(|| {
+            ObjectGuid::create_item(player_guid.realm_id(), extracted.item_guid.counter())
+        });
         let placement = self
             .hub
             .shared()
             .core
             .with_owned_player_mut_like_cpp(|player| {
-                let inv = player.inventory_runtime_mut_like_cpp();
-                if let Some(rec) = inv.inventory_items().get(&dest_slot).cloned()
-                    && let Some(obj) = inv.item_objects_mut().get_mut(&rec.guid)
+                let existing_guid = if let Some(bag_guid) = dest_bag_guid {
+                    find_bag_child_item_like_cpp(player, bag_guid, dest_slot)
+                        .map(|i| i.object().guid())
+                } else {
+                    player
+                        .inventory_runtime_like_cpp()
+                        .inventory_items()
+                        .get(&dest_slot)
+                        .map(|rec| rec.guid)
+                };
+                if let Some(target_guid) = existing_guid
+                    && let Some(obj) = player
+                        .inventory_runtime_mut_like_cpp()
+                        .item_objects_mut()
+                        .get_mut(&target_guid)
                 {
                     let next_c = obj.count().saturating_add(extracted.count);
                     obj.set_count(next_c);
-                    return (false, rec.guid, next_c);
+                    return (false, target_guid, next_c);
                 }
-                let mut item = Item::new(0);
-                item.object_mut().create(new_item_guid);
-                item.object_mut().set_entry(extracted.item_entry);
-                item.set_owner_guid(player_guid);
-                item.set_contained_in(player_guid);
-                item.set_slot(dest_slot);
-                item.set_count(extracted.count);
-                apply_item_metadata_like_cpp(&mut item, &meta);
-                inv.store_item_object_like_cpp(item);
-                inv.store_item_in_slot_like_cpp(
+                install_withdrawn_item_on_player_like_cpp(
+                    player,
+                    player_guid,
+                    dest_bag,
                     dest_slot,
-                    PlayerInventoryItem {
-                        guid: new_item_guid,
-                        entry_id: extracted.item_entry,
-                        db_guid: new_db_guid as u64,
-                        inventory_type: None,
-                    },
+                    dest_bag_guid,
+                    new_item_guid,
+                    extracted.item_entry,
+                    extracted.count,
+                    &meta,
                 );
                 (true, new_item_guid, extracted.count)
             });
+        drop(vault_guard);
+
         if let Some((created_new, target_guid, count_now)) = placement {
             let map_id = self.hub.shared().core.player_map_id_like_cpp();
             if created_new {
-                let coinage = self
-                    .inventory
-                    .resolved_player_money_like_cpp(self.hub.shared())
-                    .unwrap_or(0);
+                let contained_in = dest_bag_guid.unwrap_or(player_guid);
                 self.hub
                     .shared()
                     .core
@@ -734,20 +760,29 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                             target_guid,
                             extracted.item_entry,
                             player_guid,
+                            contained_in,
                             count_now,
                             &meta,
                         )],
                         map_id,
                     ));
-                self.hub
-                    .shared()
-                    .core
-                    .send_packet(&UpdateObject::player_money_update(
-                        player_guid,
-                        map_id,
-                        coinage,
-                        Some((dest_slot, target_guid)),
-                    ));
+                if let Some(bag_guid) = dest_bag_guid {
+                    self.publish_bag_slot_update_like_cpp(dest_bag, bag_guid, dest_slot);
+                } else {
+                    let coinage = self
+                        .inventory
+                        .resolved_player_money_like_cpp(self.hub.shared())
+                        .unwrap_or(0);
+                    self.hub
+                        .shared()
+                        .core
+                        .send_packet(&UpdateObject::player_money_update(
+                            player_guid,
+                            map_id,
+                            coinage,
+                            Some((dest_slot, target_guid)),
+                        ));
+                }
             } else {
                 self.hub
                     .shared()
@@ -767,8 +802,9 @@ impl GuildBankHandlerCxLikeCpp<'_> {
 
     /// Live COMMIT-fenced vault <-> vault transfer (swap, move, merge, split).
     ///
-    /// Pre-validates under a short read lock, persists both affected vault slots
-    /// + event log BEFORE mutating memory, and aborts cleanly if persistence fails.
+    /// Serialized per-guild, pre-validates under a short read lock, persists
+    /// both affected vault slots + event log BEFORE mutating memory, and aborts
+    /// cleanly if persistence fails.
     pub(crate) async fn handle_live_guild_bank_vault_transfer_like_cpp(
         &mut self,
         banker: ObjectGuid,
@@ -784,11 +820,14 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let now_unix = unix_now().max(0) as u64;
-        let split_guid =
-            ObjectGuid::create_item(actor_guid.realm_id(), next_split_item_db_guid_like_cpp());
+        let vault_lock = guild_bank_vault_lock_like_cpp(guild_id);
+        let vault_guard = vault_lock.lock_owned().await;
 
-        // 1. Read-only pre-validation & persistence plan (no memory mutation yet).
+        let now_unix = unix_now().max(0) as u64;
+        let Some(split_guid) = self.allocate_split_item_guid_like_cpp(actor_guid.realm_id()) else {
+            return;
+        };
+
         let plan = {
             let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() else {
                 return;
@@ -810,7 +849,6 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             }
         };
 
-        // 2. COMMIT fence BEFORE mutating canonical guild memory.
         let log_row = GuildBankEventLogPersistRowLikeCpp {
             log_guid: plan.log_guid,
             tab_id: src_tab,
@@ -848,7 +886,6 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         }
 
-        // 3. Apply canonical state mutation after DB commit succeeded.
         let applied = {
             let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() else {
                 return;
@@ -865,6 +902,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             )
             .is_ok()
         };
+        drop(vault_guard);
         if !applied {
             return;
         }

@@ -338,7 +338,7 @@ fn publish_required_combat_events_like_cpp(
                     registry.try_send_current_packet(registration, event.packet_bytes.clone())
                 }
                 CombatPacketConnectionLikeCpp::Realm => {
-                    registry.send_current_realm_packet(registration, event.packet_bytes.clone())
+                    registry.try_send_current_realm_packet(registration, event.packet_bytes.clone())
                 }
             };
             if let Err(error) = result {

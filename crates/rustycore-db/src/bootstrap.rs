@@ -15,11 +15,16 @@
 //!   compatibility, pending migrations, optional cache status, and realm
 //!   endpoints without leaking credentials.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 mod doctor;
+mod sql_split;
 
 use self::doctor::diagnose_one_database;
 pub(crate) use self::doctor::run_doctor;
+use self::sql_split::{
+    escape_mysql_ident, select_archive_sql_members_for_database, split_bootstrap_sql,
+};
 
 use std::io::{BufReader, Read};
 use std::net::IpAddr;
@@ -69,6 +74,8 @@ pub(crate) struct PinnedBaselineArtifact {
     pub(crate) size_bytes: u64,
     pub(crate) sha256: String,
     pub(crate) databases: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) archive_members: BTreeMap<String, Vec<String>>,
     pub(crate) description: String,
 }
 
@@ -119,6 +126,50 @@ impl BaselineManifest {
                     "baseline artifact {:?} must declare a 64-character lowercase hex sha256",
                     artifact.id
                 );
+            }
+            for (db_name, members) in &artifact.archive_members {
+                if !artifact.databases.iter().any(|db| db == db_name) {
+                    bail!(
+                        "baseline artifact {:?} declares archive_members for undeclared database {:?}",
+                        artifact.id,
+                        db_name
+                    );
+                }
+                if members.is_empty() {
+                    bail!(
+                        "baseline artifact {:?} declares an empty archive_members list for {:?}",
+                        artifact.id,
+                        db_name
+                    );
+                }
+                for member in members {
+                    if member.trim().is_empty()
+                        || member.contains('/')
+                        || member.contains('\\')
+                        || member.contains("..")
+                    {
+                        bail!(
+                            "baseline artifact {:?} declares invalid archive member pattern {:?}",
+                            artifact.id,
+                            member
+                        );
+                    }
+                }
+            }
+            if Path::new(&artifact.filename)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("7z"))
+                && artifact.databases.len() > 1
+            {
+                for db_name in &artifact.databases {
+                    if !artifact.archive_members.contains_key(db_name) {
+                        bail!(
+                            "multi-database .7z baseline artifact {:?} must declare [artifacts.archive_members] for database {:?}",
+                            artifact.id,
+                            db_name
+                        );
+                    }
+                }
             }
         }
         Ok(())
@@ -350,55 +401,20 @@ async fn schema_exists(info: &DatabaseInfo) -> Result<bool, String> {
     Ok(count > 0)
 }
 
-fn split_bootstrap_sql(sql: &str) -> Vec<String> {
-    let mut statements = Vec::new();
-    let mut current = String::new();
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut escape = false;
-
-    for line in sql.lines() {
-        let trimmed = line.trim();
-        if !in_single && !in_double && (trimmed.is_empty() || trimmed.starts_with("--")) {
-            continue;
+fn collect_sql_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_sql_files_recursive(&path, out)?;
+        } else if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
+        {
+            out.push(path);
         }
-        for ch in line.chars() {
-            if escape {
-                current.push(ch);
-                escape = false;
-                continue;
-            }
-            if ch == '\\' && (in_single || in_double) {
-                current.push(ch);
-                escape = true;
-                continue;
-            }
-            match ch {
-                '\'' if !in_double => {
-                    in_single = !in_single;
-                    current.push(ch);
-                }
-                '"' if !in_single => {
-                    in_double = !in_double;
-                    current.push(ch);
-                }
-                ';' if !in_single && !in_double => {
-                    let stmt = current.trim();
-                    if !stmt.is_empty() {
-                        statements.push(stmt.to_owned());
-                    }
-                    current.clear();
-                }
-                other => current.push(other),
-            }
-        }
-        current.push('\n');
     }
-    let tail = current.trim();
-    if !tail.is_empty() {
-        statements.push(tail.to_owned());
-    }
-    statements
+    Ok(())
 }
 
 fn extract_7z_sql_files(archive: &Path, extract_dir: &Path) -> Result<Vec<PathBuf>> {
@@ -436,16 +452,7 @@ fn extract_7z_sql_files(archive: &Path, extract_dir: &Path) -> Result<Vec<PathBu
         );
     }
     let mut sql_files = Vec::new();
-    for entry in fs::read_dir(extract_dir)? {
-        let path = entry?.path();
-        if path.is_file()
-            && path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
-        {
-            sql_files.push(path);
-        }
-    }
+    collect_sql_files_recursive(extract_dir, &mut sql_files)?;
     sql_files.sort();
     Ok(sql_files)
 }
@@ -457,28 +464,32 @@ async fn apply_offline_bootstrap_sql(
 ) -> Result<()> {
     let sql = fs::read_to_string(sql_path)
         .with_context(|| format!("cannot read baseline SQL {}", sql_path.display()))?;
+    let escaped_db = escape_mysql_ident(&info.database)?;
     let server = MySqlPool::connect_with(connect_options_without_db(info)).await?;
+    let mut server_conn = server.acquire().await?;
     if replace_existing {
-        sqlx::query(&format!("DROP DATABASE IF EXISTS `{}`", info.database))
-            .execute(&server)
-            .await?;
+        let drop_ddl = format!("DROP DATABASE IF EXISTS {escaped_db}");
+        sqlx::raw_sql(&drop_ddl).execute(&mut *server_conn).await?;
     }
-    sqlx::query(&format!(
-        "CREATE DATABASE IF NOT EXISTS `{}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-        info.database
-    ))
-    .execute(&server)
-    .await?;
+    let create_ddl = format!(
+        "CREATE DATABASE IF NOT EXISTS {escaped_db} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+    );
+    sqlx::raw_sql(&create_ddl)
+        .execute(&mut *server_conn)
+        .await?;
+    drop(server_conn);
     server.close().await;
 
     let db_pool =
         MySqlPool::connect_with(connect_options_without_db(info).database(&info.database)).await?;
+    let mut conn = db_pool.acquire().await?;
     for stmt in split_bootstrap_sql(&sql) {
-        sqlx::query(&stmt)
-            .execute(&db_pool)
+        sqlx::raw_sql(&stmt)
+            .execute(&mut *conn)
             .await
             .with_context(|| format!("failed executing SQL from {}", sql_path.display()))?;
     }
+    drop(conn);
     db_pool.close().await;
     Ok(())
 }
@@ -788,13 +799,32 @@ pub(crate) async fn run_bootstrap(args: Vec<String>) -> Result<u8> {
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("7z"))
             {
-                let extract_dir =
-                    cache_dir.join(format!(".extract-{}-{}", artifact.id, std::process::id()));
-                let sql_files = extract_7z_sql_files(&path, &extract_dir)?;
+                let extract_dir = cache_dir.join(format!(
+                    ".extract-{}-{}-{}",
+                    artifact.id,
+                    kind.as_str(),
+                    std::process::id()
+                ));
+                let selected_sql_files = (|| -> Result<Vec<PathBuf>> {
+                    let all_sql = extract_7z_sql_files(&path, &extract_dir)?;
+                    select_archive_sql_members_for_database(artifact, kind, &all_sql)
+                })();
+                let sql_files = match selected_sql_files {
+                    Ok(files) => files,
+                    Err(err) => {
+                        let _ = fs::remove_dir_all(&extract_dir);
+                        return Err(err);
+                    }
+                };
                 let mut first = true;
                 for sql_file in sql_files {
-                    apply_offline_bootstrap_sql(&info, &sql_file, replace_existing && first)
-                        .await?;
+                    if let Err(err) =
+                        apply_offline_bootstrap_sql(&info, &sql_file, replace_existing && first)
+                            .await
+                    {
+                        let _ = fs::remove_dir_all(&extract_dir);
+                        return Err(err);
+                    }
                     first = false;
                     mutated = true;
                 }

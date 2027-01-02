@@ -263,14 +263,10 @@ pub(crate) fn spawn_canonical_map_update_loop(
         // a matching epoch from a different coordinator is still refused.
         let mut tick_epoch: u64 = 0;
         let coordinator_id = canonical_map_coordinator_id_like_cpp();
-        // Passes whose effects this producer could not account for. While any of
-        // them is unresolved, no phase is issued and no tick is admitted: an
-        // operation of unknown extent is not made safe by starting the next
-        // step over it, and neither respawns nor DelayedUpdate may run on that
-        // uncertainty.
-        let mut unresolved_phase_permits: Vec<
+        let mut unresolved_phase_permits: Vec<(
             std::sync::Arc<wow_world::session::mailbox::SessionPhasePermitLikeCpp>,
-        > = Vec::new();
+            Instant,
+        )> = Vec::new();
         // Retain the obligation, not a mutable copy of its phase. Only the
         // canonical Player operation can release this fail-stop boundary.
         let mut unresolved_native_death: Option<wow_map::PlayerHandle> = None;
@@ -332,10 +328,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 diff_ms = 1;
             }
 
-            // The barrier is re-read before anything else: a session that
-            // finally resolved its pass releases it, and nothing else does.
             world_session_pass::retain_unresolved_phase_permits_like_cpp(
                 &mut unresolved_phase_permits,
+                now,
             );
             if !unresolved_phase_permits.is_empty() {
                 tracing::error!(
@@ -343,6 +338,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                     unresolved = unresolved_phase_permits.len(),
                     "Canonical producer barrier held: admitted passes have not accounted for their effects"
                 );
+                if stop_after_tick {
+                    break;
+                }
                 continue;
             }
             if let Some(handle) = unresolved_native_death {
@@ -360,6 +358,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         ?handle,
                         "Canonical producer held by unresolved native Player death"
                     );
+                    if stop_after_tick {
+                        break;
+                    }
                     continue;
                 }
                 unresolved_native_death = None;
@@ -403,16 +404,18 @@ pub(crate) fn spawn_canonical_map_update_loop(
             )
             .await;
             if !world_pass_summary.quiescent_like_cpp() {
-                // A claimed world pass whose end is unknown may still be
-                // mutating. Admitting a map tick over it would overlap exactly
-                // what C++ serializes, and so would the next step, so the
-                // barrier is retained until those permits resolve.
                 tracing::error!(
                     tick_epoch,
                     unresolved_after_start = world_pass_summary.unresolved_after_start,
                     "Skipping the canonical map tick: a world-phase pass left live effects"
                 );
-                unresolved_phase_permits.extend(world_pass_summary.unresolved_permits);
+                record_unresolved_permits(
+                    &mut unresolved_phase_permits,
+                    world_pass_summary.unresolved_permits,
+                );
+                if stop_after_tick {
+                    break;
+                }
                 continue;
             }
             if world_pass_summary.stalled_ms > 0 || world_pass_summary.send_failed > 0 {
@@ -542,10 +545,16 @@ pub(crate) fn spawn_canonical_map_update_loop(
             }
 
             let Some(session_plan) = session_plan else {
+                if stop_after_tick {
+                    break;
+                }
                 continue;
             };
             if !session_pass_summary.quiescent_like_cpp() {
-                unresolved_phase_permits.extend(session_pass_summary.unresolved_permits.clone());
+                record_unresolved_permits(
+                    &mut unresolved_phase_permits,
+                    session_pass_summary.unresolved_permits,
+                );
                 tracing::error!(
                     tick_epoch,
                     unresolved_after_start = session_pass_summary.unresolved_after_start,
@@ -553,6 +562,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
                 if let Ok(mut manager) = map_manager.lock() {
                     manager.abandon_tick_like_cpp(session_plan.plan);
+                }
+                if stop_after_tick {
+                    break;
                 }
                 continue;
             }
@@ -564,6 +576,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
                 if let Ok(mut manager) = map_manager.lock() {
                     manager.abandon_tick_like_cpp(session_plan.plan);
+                }
+                if stop_after_tick {
+                    break;
                 }
                 continue;
             }
@@ -691,7 +706,10 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
             }
             if !recovery_summary.quiescent_like_cpp() {
-                unresolved_phase_permits.extend(recovery_summary.unresolved_permits.clone());
+                record_unresolved_permits(
+                    &mut unresolved_phase_permits,
+                    recovery_summary.unresolved_permits,
+                );
                 tracing::error!(
                     tick_epoch,
                     unresolved_after_start = recovery_summary.unresolved_after_start,
@@ -699,6 +717,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
                 if let Ok(mut manager) = map_manager.lock() {
                     manager.abandon_tick_like_cpp(prelude.into_plan());
+                }
+                if stop_after_tick {
+                    break;
                 }
                 continue;
             }
@@ -710,6 +731,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
                 if let Ok(mut manager) = map_manager.lock() {
                     manager.abandon_tick_like_cpp(prelude.into_plan());
+                }
+                if stop_after_tick {
+                    break;
                 }
                 continue;
             }
@@ -752,9 +776,15 @@ pub(crate) fn spawn_canonical_map_update_loop(
                             "Abandoning Map tick after required combat work failed"
                         );
                         unresolved_native_death = failure.native_handle;
-                        unresolved_phase_permits.extend(failure.unresolved_permit);
+                        record_unresolved_permits(
+                            &mut unresolved_phase_permits,
+                            failure.unresolved_permit,
+                        );
                         if let Ok(mut manager) = map_manager.lock() {
                             manager.abandon_tick_like_cpp(prelude.into_plan());
+                        }
+                        if stop_after_tick {
+                            break;
                         }
                         continue;
                     }
@@ -1343,6 +1373,17 @@ pub(crate) fn spawn_canonical_map_update_loop(
         drop(game_event_db_writer_tx);
         drain_game_event_db_writer_like_cpp(game_event_db_writer_handle).await;
     })
+}
+
+fn record_unresolved_permits(
+    dst: &mut Vec<(
+        Arc<wow_world::session::mailbox::SessionPhasePermitLikeCpp>,
+        Instant,
+    )>,
+    permits: impl IntoIterator<Item = Arc<wow_world::session::mailbox::SessionPhasePermitLikeCpp>>,
+) {
+    let now = Instant::now();
+    dst.extend(permits.into_iter().map(|permit| (permit, now)));
 }
 
 fn submit_respawn_db_mutations(

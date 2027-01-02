@@ -653,7 +653,8 @@ pub(crate) fn spawn_group_ready_check_tick_loop(
                     let event: &ReadyCheckEventLikeCpp = event;
                     let bytes = wow_world_social::encode_ready_check_event_bytes_like_cpp(event);
                     for r in &recipients {
-                        let _ = player_registry.send_current_packet(r.registration, bytes.clone());
+                        let _ =
+                            player_registry.try_send_current_packet(r.registration, bytes.clone());
                     }
                 }
             }

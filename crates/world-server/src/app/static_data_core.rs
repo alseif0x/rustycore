@@ -286,7 +286,8 @@ pub(super) async fn load_like_cpp(
         graveyard_report.duplicates.len()
     );
     let gossip_catalog_adapter = Arc::new(
-        wow_database::MariaDbGossipCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&db.world_db)),
+        wow_database::MariaDbGossipCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&db.world_db))
+            .with_hotfix_db(Arc::clone(&db.hotfix_db)),
     );
     let (gossip_store, gossip_load_report) =
         catalogs::gossip_startup::load_gossip_startup_catalog_like_cpp(

@@ -58,73 +58,49 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             world_runtime_state.stop_now_like_cpp(SHUTDOWN_EXIT_CODE_LIKE_CPP);
             info!("Shutdown signal received, stopping...");
         }
+        () = world_runtime_state.wait_until_stopped_like_cpp() => {
+            info!(
+                exit_code = world_runtime_state.get_exit_code_like_cpp(),
+                "World runtime stop requested, stopping..."
+            );
+        }
         result = &mut realm_handle => {
+            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
             match result {
-                Ok(Ok(())) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Realm listener stopped unexpectedly");
-                }
-                Ok(Err(e)) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("{e:#}");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Realm listener task failed: {e}");
-                }
+                Ok(Ok(())) => tracing::error!("Realm listener stopped unexpectedly"),
+                Ok(Err(e)) => tracing::error!("{e:#}"),
+                Err(e) => tracing::error!("Realm listener task failed: {e}"),
             }
         }
         result = &mut instance_handle => {
+            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
             match result {
-                Ok(Ok(())) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Instance listener stopped unexpectedly");
-                }
-                Ok(Err(e)) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("{e:#}");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Instance listener task failed: {e}");
-                }
+                Ok(Ok(())) => tracing::error!("Instance listener stopped unexpectedly"),
+                Ok(Err(e)) => tracing::error!("{e:#}"),
+                Err(e) => tracing::error!("Instance listener task failed: {e}"),
             }
         }
         result = &mut map_update_handle => {
             map_update_finished = true;
+            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
             match result {
-                Ok(()) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Map update task stopped unexpectedly");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Map update task failed: {e}");
-                }
+                Ok(()) => tracing::error!("Map update task stopped unexpectedly"),
+                Err(e) => tracing::error!("Map update task failed: {e}"),
             }
         }
         result = &mut ready_check_tick_handle => {
+            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
             match result {
-                Ok(()) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Ready-check tick task stopped unexpectedly");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Ready-check tick task failed: {e}");
-                }
+                Ok(()) => tracing::error!("Ready-check tick task stopped unexpectedly"),
+                Err(e) => tracing::error!("Ready-check tick task failed: {e}"),
             }
         }
         result = &mut respawn_db_writer_handle => {
             respawn_db_writer_finished = true;
             world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
             match result {
-                Ok(()) => {
-                    tracing::error!("Shared respawn DB writer stopped unexpectedly");
-                }
-                Err(e) => {
-                    tracing::error!("Shared respawn DB writer task failed: {e}");
-                }
+                Ok(()) => tracing::error!("Shared respawn DB writer stopped unexpectedly"),
+                Err(e) => tracing::error!("Shared respawn DB writer task failed: {e}"),
             }
         }
         result = item_guid_allocator_advisory_lock.wait_until_lost_like_cpp() => {
@@ -140,10 +116,7 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             }
         }
     }
-    // Close registration under the same mutex used by `try_register`. An
-    // in-flight authenticated connection is therefore either already in the
-    // KickAll snapshot or rejected, while C++ KickAll -> UpdateSessions ->
-    // StopNetwork ordering remains intact.
+    // Close registration under the `try_register` lock before KickAll -> UpdateSessions -> StopNetwork.
     active_session_registry.begin_shutdown_like_cpp();
     let kick_summary = kick_all_sessions_like_cpp(&active_session_registry);
     info!(
@@ -195,9 +168,6 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
         listeners = network_stop_summary.listeners,
         "Stopped world network listeners like C++ WorldSocketMgr::StopNetwork"
     );
-    // Any session that could not receive/ack the explicit commands now sees
-    // this cooperative stop at its next update boundary. Registration has
-    // already been closed, so the registry can only drain from this point.
     active_session_registry.request_session_stop_like_cpp();
     let sessions_drained = active_session_registry
         .wait_until_empty_like_cpp(WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP)
@@ -215,10 +185,10 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             cancelled,
             "World-session shutdown grace period expired; force-cancelling registered session futures"
         );
-        let forced_sessions_drained = active_session_registry
+        if !active_session_registry
             .wait_until_empty_like_cpp(WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP)
-            .await;
-        if !forced_sessions_drained {
+            .await
+        {
             tracing::error!(
                 remaining = active_session_registry.len_like_cpp(),
                 timeout_ms = WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP.as_millis(),
@@ -240,28 +210,18 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             "Battle-pet persistence workers did not drain before the shutdown deadline"
         );
     }
-    // Quiesce sessions before closing respawn persistence. Each enabled
-    // producer observes this flag on its next interval, performs one final
-    // tick to consume state such as `save_respawn_requested`, then returns.
     respawn_db_producer_stop.store(true, Ordering::Release);
-    let map_update_stopped = stop_respawn_db_producer_like_cpp(
+    if !stop_respawn_db_producer_like_cpp(
         "canonical-map-update",
         &mut map_update_handle,
         map_update_finished,
     )
-    .await;
-    if !map_update_stopped {
+    .await
+    {
         world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
     }
-    // Close the producer-visible mailbox explicitly after both producers have
-    // stopped. This makes existing backoff immediately due, rejects any late
-    // submission from an aborted blocking tick, and lets the writer drain the
-    // latest retained operation for every spawn key.
     respawn_db_writer_tx.close_like_cpp();
     drop(respawn_db_writer_tx);
-    // A bounded writer retry failure is explicit and makes shutdown non-zero
-    // instead of silently losing acknowledged persistence work. The writer
-    // has already been draining concurrently during the session flush.
     if !drain_respawn_db_writer_like_cpp(&mut respawn_db_writer_handle, respawn_db_writer_finished)
         .await
     {

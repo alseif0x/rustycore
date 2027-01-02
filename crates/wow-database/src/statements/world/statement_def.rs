@@ -76,20 +76,20 @@ impl StatementDef for WorldStatements {
                 "SELECT entry, item, maxcount, incrtime, ExtendedCost, type, BonusListIDs, PlayerConditionID, IgnoreFiltering FROM npc_vendor ORDER BY entry, slot ASC"
             }
             // Cols: 0=item, 1=maxcount, 2=ExtendedCost, 3=type, 4=slot,
-            //       5=BuyPrice, 6=SellPrice, 7=MaxDurability, 8=VendorStackCount,
-            //       9=IgnoreFiltering, 10=incrtime, 11=PlayerConditionID,
-            //       12=HasVendorConditions. Param 0 is root creature entry for
+            //       5=IgnoreFiltering, 6=incrtime, 7=PlayerConditionID,
+            //       8=HasVendorConditions. Param 0 is root creature entry for
             //       CONDITION_SOURCE_TYPE_NPC_VENDOR; param 1 is the expanded
-            //       npc_vendor entry being read.
+            //       npc_vendor entry being read. ItemSparse attributes
+            //       (BuyPrice, MaxDurability, VendorStackCount) come from
+            //       ItemStatsStore / HotfixDatabase rather than a cross-schema
+            //       join from WorldDatabase.
             Self::SEL_VENDOR_ITEMS => concat!(
                 "SELECT nv.item, nv.maxcount, nv.ExtendedCost, nv.type, nv.slot, ",
-                "isp.BuyPrice, isp.SellPrice, isp.MaxDurability, isp.VendorStackCount, ",
                 "nv.IgnoreFiltering, nv.incrtime, nv.PlayerConditionID, ",
                 "EXISTS(SELECT 1 FROM conditions c ",
                 "WHERE c.SourceTypeOrReferenceId = 23 AND c.SourceGroup = ? ",
                 "AND c.SourceEntry = nv.item AND c.SourceId = 0) ",
                 "FROM npc_vendor nv ",
-                "LEFT JOIN hotfixes.item_sparse isp ON nv.item = isp.ID ",
                 "WHERE nv.entry = ? ORDER BY nv.slot ASC"
             ),
             Self::UPD_CREATURE_MOVEMENT_TYPE => {
@@ -517,27 +517,9 @@ impl StatementDef for WorldStatements {
             Self::SEL_GOSSIP_MENU_ADDON => {
                 "SELECT MenuID, FriendshipFactionID FROM gossip_menu_addon"
             }
-            Self::SEL_BROADCAST_TEXT_LOCALE => {
-                "SELECT Text_lang FROM hotfixes.broadcast_text_locale WHERE ID = ? AND locale = ?"
-            }
             Self::SEL_CREATURE_TEMPLATE_LOCALE => {
                 "SELECT Name, NameAlt, Title, TitleAlt FROM creature_template_locale WHERE entry = ? AND locale = ?"
             }
-            Self::SEL_VENDOR_ITEM_PRICE => concat!(
-                "SELECT isp.BuyPrice, isp.SellPrice, isp.MaxDurability, isp.VendorStackCount ",
-                "FROM npc_vendor nv ",
-                "LEFT JOIN hotfixes.item_sparse isp ON nv.item = isp.ID ",
-                "WHERE nv.entry = ? AND nv.item = ? LIMIT 1",
-            ),
-            // C++ `DB2StorageBase::LoadFromDB` loads official rows
-            // (`VerifiedBuild > 0`) first and custom rows second, each in
-            // primary-key order, so the effective ItemSparse record is the
-            // last one loaded. `SellPrice` stays `INT UNSIGNED`; a `COALESCE`
-            // with a literal widens it to DECIMAL, which the u64 reader rejects.
-            Self::SEL_ITEM_SELL_PRICE => concat!(
-                "SELECT SellPrice FROM hotfixes.item_sparse WHERE ID = ? ",
-                "ORDER BY (VerifiedBuild > 0) ASC, VerifiedBuild DESC LIMIT 1",
-            ),
             Self::SEL_ITEM_TEMPLATE_ADDON_MONEY_LOOT => concat!(
                 "SELECT MinMoneyLoot, MaxMoneyLoot ",
                 "FROM item_template_addon WHERE Id = ? LIMIT 1",

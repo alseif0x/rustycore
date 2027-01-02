@@ -11,6 +11,9 @@
 //! records; the World session only builds the borrowed inventory + hub context
 //! (#1263 F5).
 
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
 use tracing::{debug, info, warn};
 use wow_constants::auction::AuctionMailTypeLikeCpp;
 use wow_constants::mail::{
@@ -34,7 +37,9 @@ use wow_packet::packets::misc::{
     AuctionRemoveItem, AuctionReplicateItems, AuctionSellItem, AuctionableTokenSell,
     AuctionableTokenSellAtMarketPrice, CommerceTokenGetLog, CommerceTokenGetLogResponse,
 };
+use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
+use wow_world_lifecycle::ExclusivePlayerMoneyPersistenceLikeCpp;
 
 use crate::state::InventoryState;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -60,6 +65,77 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
 
     pub(super) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
         self.hub.shared().core.packet_publication_access_like_cpp()
+    }
+
+    pub(super) async fn begin_exclusive_auction_money_persistence_like_cpp(
+        &mut self,
+        player_guid: ObjectGuid,
+    ) -> Result<
+        Option<(
+            Arc<DurableLootMoneyPersistenceTrackerLikeCpp>,
+            ExclusivePlayerMoneyPersistenceLikeCpp,
+        )>,
+        (),
+    > {
+        let Some(tracker) =
+            wow_world_core::session::directory::player_money_persistence_tracker_from_core_like_cpp(
+                self.hub.shared().core,
+                player_guid,
+            )
+        else {
+            return Ok(None);
+        };
+        let save_fence = tracker.close_admission_for_save_like_cpp();
+        tracker.wait_until_idle_like_cpp().await;
+        for completion in tracker.pending_completions_like_cpp() {
+            if completion
+                .applied
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                continue;
+            }
+            let applied = self
+                .hub
+                .core
+                .with_owned_player_mut_like_cpp(|player| {
+                    let old_money = player.money();
+                    let new_money = old_money
+                        .checked_add(completion.durable_applied_amount)
+                        .filter(|money| *money <= MAX_MONEY_AMOUNT)
+                        .unwrap_or(old_money);
+                    player.set_money(new_money);
+                })
+                .is_some();
+            if !applied {
+                self.hub.core.kick(
+                    "canonical Player money owner is unavailable during durable reconciliation",
+                );
+                return Err(());
+            }
+        }
+        if tracker.is_indeterminate_like_cpp() {
+            self.hub
+                .core
+                .kick("loot-money COMMIT outcome is unknown; skipping absolute money mutation");
+            return Err(());
+        }
+        let mutation_lock = tracker.lock_money_mutation_like_cpp().await;
+        Ok(Some((
+            tracker,
+            ExclusivePlayerMoneyPersistenceLikeCpp::new(save_fence, mutation_lock),
+        )))
+    }
+
+    pub(super) fn quarantine_indeterminate_auction_money_like_cpp(
+        &mut self,
+        tracker: Option<&Arc<DurableLootMoneyPersistenceTrackerLikeCpp>>,
+        reason: &str,
+    ) {
+        if let Some(tracker) = tracker {
+            tracker.mark_indeterminate_like_cpp();
+        }
+        self.hub.core.kick(reason);
     }
 
     /// CMSG_AUCTION_HELLO_REQUEST — open the auctioneer window.

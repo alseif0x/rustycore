@@ -16,7 +16,7 @@ use wow_persistence::{
 
 use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::result::collect_rows_like_cpp;
-use crate::{PreparedStatement, WorldDatabase, WorldStatements};
+use crate::{HotfixDatabase, HotfixStatements, PreparedStatement, WorldDatabase, WorldStatements};
 
 fn map_menu_row_like_cpp(row: &[NativeFieldLikeCpp]) -> Result<GossipMenuPersistenceRowLikeCpp> {
     Ok(GossipMenuPersistenceRowLikeCpp {
@@ -129,21 +129,30 @@ fn broadcast_text_locale_statement_like_cpp(
     broadcast_text_id: u32,
     locale: &str,
 ) -> PreparedStatement {
-    let mut statement = u32_statement_like_cpp(
-        WorldStatements::SEL_BROADCAST_TEXT_LOCALE,
-        broadcast_text_id,
-    );
+    let mut statement =
+        PreparedStatement::for_statement(HotfixStatements::SEL_BROADCAST_TEXT_LOCALE_BY_ID);
+    statement.set_u32(0, broadcast_text_id);
     statement.set_string(1, locale);
     statement
 }
 
 pub struct MariaDbGossipCatalogPersistenceAdapterLikeCpp {
     world_db: Arc<WorldDatabase>,
+    hotfix_db: Option<Arc<HotfixDatabase>>,
 }
 
 impl MariaDbGossipCatalogPersistenceAdapterLikeCpp {
     pub fn new(world_db: Arc<WorldDatabase>) -> Self {
-        Self { world_db }
+        Self {
+            world_db,
+            hotfix_db: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_hotfix_db(mut self, hotfix_db: Arc<HotfixDatabase>) -> Self {
+        self.hotfix_db = Some(hotfix_db);
+        self
     }
 }
 
@@ -409,8 +418,10 @@ impl GossipCatalogPersistencePortLikeCpp for MariaDbGossipCatalogPersistenceAdap
         request: GossipBroadcastTextLocaleRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, GossipCatalogReadOutcomeLikeCpp<String>> {
         Box::pin(async move {
-            let result = match self
-                .world_db
+            let Some(hotfix_db) = &self.hotfix_db else {
+                return GossipCatalogReadOutcomeLikeCpp::Missing;
+            };
+            let result = match hotfix_db
                 .query(&broadcast_text_locale_statement_like_cpp(
                     request.broadcast_text_id,
                     &request.locale,
@@ -473,7 +484,12 @@ mod tests {
         let locale = broadcast_text_locale_statement_like_cpp(44, "esES");
         assert_eq!(
             locale.sql(),
-            WorldStatements::SEL_BROADCAST_TEXT_LOCALE.sql()
+            HotfixStatements::SEL_BROADCAST_TEXT_LOCALE_BY_ID.sql()
+        );
+        assert!(
+            !locale.sql().to_ascii_lowercase().contains("hotfixes."),
+            "{}",
+            locale.sql()
         );
         assert_eq!(
             locale.params(),

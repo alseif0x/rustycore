@@ -52,6 +52,9 @@ pub enum HotfixStatements {
     SEL_DIFFICULTY,
     /// C++ `HOTFIX_SEL_ITEM_SPARSE` projected to `(ID, SellPrice)` for catalog overlay.
     SEL_ITEM_SPARSE_SELL_PRICE,
+    /// Effective `SellPrice` for one item from `item_sparse` (official then custom build order).
+    /// Args: item ID (u32).
+    SEL_ITEM_SELL_PRICE,
     /// C++ `HOTFIX_SEL_SKILL_LINE` projected to represented acquisition fields.
     SEL_SKILL_LINE,
     /// C++ `HOTFIX_SEL_SKILL_LINE_ABILITY`.
@@ -78,6 +81,9 @@ pub enum HotfixStatements {
     SEL_BROADCAST_TEXT,
     /// C++ `HOTFIX_SEL_BROADCAST_TEXT_LOCALE`.
     SEL_BROADCAST_TEXT_LOCALE,
+    /// Effective localized `Text_lang` for one `broadcast_text_locale` record by ID and locale.
+    /// Args: ID (u32), locale (String).
+    SEL_BROADCAST_TEXT_LOCALE_BY_ID,
     /// C++ `HOTFIX_SEL_SPELL_INTERRUPTS`.
     SEL_SPELL_INTERRUPTS,
     /// C++ `HOTFIX_SEL_SPELL_NAME`.
@@ -394,6 +400,15 @@ impl StatementDef for HotfixStatements {
             Self::SEL_ITEM_SPARSE_SELL_PRICE => {
                 "SELECT ID, SellPrice FROM item_sparse WHERE (`VerifiedBuild` > 0) = ?"
             }
+            // C++ `DB2StorageBase::LoadFromDB` loads official rows
+            // (`VerifiedBuild > 0`) first and custom rows second, each in
+            // primary-key order, so the effective ItemSparse record is the
+            // last one loaded. `SellPrice` stays `INT UNSIGNED`; a `COALESCE`
+            // with a literal widens it to DECIMAL, which the u64 reader rejects.
+            Self::SEL_ITEM_SELL_PRICE => concat!(
+                "SELECT SellPrice FROM item_sparse WHERE ID = ? ",
+                "ORDER BY (VerifiedBuild > 0) ASC, VerifiedBuild DESC LIMIT 1",
+            ),
             Self::SEL_SKILL_LINE => concat!(
                 "SELECT ID, CategoryID, ParentSkillLineID, ParentTierIndex FROM skill_line ",
                 "WHERE (`VerifiedBuild` > 0) = ?"
@@ -444,6 +459,10 @@ impl StatementDef for HotfixStatements {
             Self::SEL_BROADCAST_TEXT_LOCALE => concat!(
                 "SELECT ID, Text_lang, Text1_lang FROM broadcast_text_locale ",
                 "WHERE VerifiedBuild > 0 AND locale = ?"
+            ),
+            Self::SEL_BROADCAST_TEXT_LOCALE_BY_ID => concat!(
+                "SELECT Text_lang FROM broadcast_text_locale WHERE ID = ? AND locale = ? ",
+                "ORDER BY (VerifiedBuild > 0) ASC, VerifiedBuild DESC LIMIT 1",
             ),
             Self::SEL_SPELL_INTERRUPTS => concat!(
                 "SELECT ID, DifficultyID, InterruptFlags, AuraInterruptFlags1, AuraInterruptFlags2, ",

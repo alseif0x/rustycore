@@ -216,3 +216,134 @@ fn rank_management_motd_notes_emblem_and_event_log_cap_work() {
     assert_eq!(g.event_log.len(), GUILD_EVENTLOG_MAX_RECORDS);
     assert_eq!(g.event_log.front().unwrap().timestamp, 1020);
 }
+
+#[test]
+fn concurrent_accept_invite_vs_disband_never_strands_player_guild() {
+    use std::sync::Barrier;
+
+    let reg = GuildRegistry::new();
+    for round in 0..120i64 {
+        let gm = seed(10_000 + round * 2, &format!("Leader{round}"));
+        let invitee = seed(10_001 + round * 2, &format!("Invitee{round}"));
+        let guild_name = format!("RaceGuild{round}");
+        let guild = reg
+            .create_guild(&guild_name, gm.clone(), 1_700_000_000)
+            .expect("create guild");
+        reg.invite_member(gm.guid, invitee.guid, &invitee.name, true, 1_700_000_001)
+            .expect("invite member");
+
+        let barrier = Barrier::new(2);
+        std::thread::scope(|s| {
+            let reg_ref = &reg;
+            let barrier_ref = &barrier;
+            let gm_guid = gm.guid;
+            let inv_seed = invitee.clone();
+            let t_disband = s.spawn(move || {
+                barrier_ref.wait();
+                reg_ref.disband_guild(gm_guid)
+            });
+            let t_accept = s.spawn(move || {
+                barrier_ref.wait();
+                reg_ref.accept_invite(inv_seed)
+            });
+            let disband_res = t_disband.join().expect("disband thread");
+            let accept_res = t_accept.join().expect("accept thread");
+            assert!(disband_res.is_ok(), "leader disband must succeed");
+            // Either accept won before disband (and disband then removed invitee)
+            // or disband won first (and accept returned Err). In BOTH outcomes,
+            // neither GM nor invitee may remain stranded in `player_guild`.
+            let _ = accept_res;
+        });
+
+        assert!(reg.get_by_id(guild.id).is_none());
+        assert_eq!(reg.guild_id_for_player(&gm.guid), None);
+        assert_eq!(
+            reg.guild_id_for_player(&invitee.guid),
+            None,
+            "invitee must never be permanently locked to disbanded guild on round {round}"
+        );
+        assert_eq!(reg.pending_invite_for(&invitee.guid), None);
+
+        // Invitee must immediately be able to found a fresh guild after the race.
+        let fresh = reg
+            .create_guild(
+                &format!("FreshGuild{round}"),
+                invitee.clone(),
+                1_700_000_002,
+            )
+            .expect("invitee not stranded");
+        reg.disband_guild(invitee.guid).expect("cleanup fresh");
+        assert!(reg.get_by_id(fresh.id).is_none());
+    }
+    assert_eq!(reg.guild_count(), 0);
+}
+
+#[test]
+fn concurrent_create_guild_same_name_never_orphans_guild() {
+    use std::sync::Barrier;
+
+    let reg = GuildRegistry::new();
+    let barrier = Barrier::new(4);
+    let mut successes = 0usize;
+
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for idx in 0..4i64 {
+            let reg_ref = &reg;
+            let barrier_ref = &barrier;
+            handles.push(s.spawn(move || {
+                let leader = seed(50_000 + idx, &format!("Founder{idx}"));
+                barrier_ref.wait();
+                reg_ref.create_guild("Single Winner", leader, 1_700_000_000)
+            }));
+        }
+        for handle in handles {
+            if handle.join().expect("create thread").is_ok() {
+                successes += 1;
+            }
+        }
+    });
+
+    assert_eq!(
+        successes, 1,
+        "exactly one concurrent creator may win the name"
+    );
+    assert_eq!(reg.guild_count(), 1, "no orphan guilds may remain");
+    let winner = reg.get_by_name("single winner").expect("winning guild");
+    assert_eq!(
+        reg.guild_id_for_player(&winner.leader_guid),
+        Some(winner.id)
+    );
+}
+
+#[test]
+fn hydrated_guild_bank_item_guids_advance_allocator_past_max() {
+    let reg = GuildRegistry::new();
+    let mut guild = Guild::new_with_default_ranks(7, "VaultKeepers".into(), seed(700, "GM"), 100);
+    let mut tab = GuildBankTabLikeCpp {
+        tab_id: 0,
+        ..GuildBankTabLikeCpp::default()
+    };
+    tab.slots.insert(
+        0,
+        GuildBankSlotItemLikeCpp {
+            item_guid: ObjectGuid::create_item(1, 0x4000_0123),
+            item_entry: 36_913,
+            count: 20,
+            max_stack: 20,
+        },
+    );
+    guild.hydrate_bank_state_like_cpp(vec![tab], VecDeque::new());
+    reg.insert_loaded_guild(guild);
+
+    let fallback_guid = reg.allocate_bank_item_guid_like_cpp(1);
+    assert!(
+        fallback_guid.counter() > 0x4000_0123,
+        "fallback allocator must advance past hydrated bank item GUID"
+    );
+
+    let seeded = Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 900_000));
+    reg.set_item_guid_generator_like_cpp(seeded);
+    let seeded_guid = reg.allocate_bank_item_guid_like_cpp(1);
+    assert_eq!(seeded_guid.counter(), 900_000);
+}

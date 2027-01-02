@@ -118,6 +118,10 @@ pub struct AuctionExpireOutcomeLikeCpp {
 struct AuctionHouseStateLikeCpp {
     houses: BTreeMap<u32, BTreeMap<u32, AuctionPostingLikeCpp>>,
     in_flight: HashSet<u32>,
+    /// Auctions whose DB transaction returned `CommitOutcomeUnknown`; kept
+    /// permanently excluded from subsequent mutations and expiry until restart
+    /// or reconciliation so double-settlement is impossible.
+    quarantined: HashSet<u32>,
     replication_counter: u32,
 }
 
@@ -165,6 +169,7 @@ impl AuctionHouseMgrLikeCpp {
             state: Mutex::new(AuctionHouseStateLikeCpp {
                 houses,
                 in_flight: HashSet::new(),
+                quarantined: HashSet::new(),
                 replication_counter: 1,
             }),
             persistence,
@@ -200,6 +205,21 @@ impl AuctionHouseMgrLikeCpp {
         }
     }
 
+    pub(self) fn quarantine_auction_like_cpp(&self, auction_id: u32) {
+        if let Ok(mut guard) = self.state.lock() {
+            guard.quarantined.insert(auction_id);
+        }
+    }
+
+    /// Returns whether `auction_id` is permanently quarantined following an
+    /// ambiguous persistence outcome (`CommitOutcomeUnknown`).
+    #[must_use]
+    pub fn is_auction_quarantined_like_cpp(&self, auction_id: u32) -> bool {
+        self.state
+            .lock()
+            .map_or(true, |guard| guard.quarantined.contains(&auction_id))
+    }
+
     fn try_acquire_in_flight(
         &self,
         auction_id: u32,
@@ -208,6 +228,9 @@ impl AuctionHouseMgrLikeCpp {
             .state
             .lock()
             .map_err(|_| AuctionResultLikeCpp::DatabaseError)?;
+        if guard.quarantined.contains(&auction_id) {
+            return Err(AuctionResultLikeCpp::DatabaseError);
+        }
         if !guard.in_flight.insert(auction_id) {
             return Err(AuctionResultLikeCpp::AuctionHouseBusy);
         }
@@ -309,11 +332,45 @@ impl AuctionHouseMgrLikeCpp {
         deposit: u64,
         runtime_minutes: u32,
     ) -> Result<(u32, u64), AuctionResultLikeCpp> {
+        self.sell_item_checked_like_cpp(
+            house_id,
+            owner,
+            owner_account_id,
+            owner_money_before,
+            item,
+            min_bid,
+            buyout_or_unit_price,
+            deposit,
+            runtime_minutes,
+        )
+        .await
+        .map_err(|(err, _)| err)
+    }
+
+    /// Like [`Self::sell_item_like_cpp`], also reporting whether an error came
+    /// from an ambiguous `CommitOutcomeUnknown` so the caller can quarantine
+    /// the player's exclusive money persistence tracker.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn sell_item_checked_like_cpp(
+        &self,
+        house_id: u32,
+        owner: ObjectGuid,
+        owner_account_id: u32,
+        owner_money_before: u64,
+        item: Item,
+        min_bid: u64,
+        buyout_or_unit_price: u64,
+        deposit: u64,
+        runtime_minutes: u32,
+    ) -> Result<(u32, u64), (AuctionResultLikeCpp, bool)> {
         if owner_money_before < deposit {
-            return Err(AuctionResultLikeCpp::NotEnoughMoney);
+            return Err((AuctionResultLikeCpp::NotEnoughMoney, false));
         }
         let owner_money_after = owner_money_before - deposit;
-        let auction_id = self.allocate_auction_id().await?;
+        let auction_id = self
+            .allocate_auction_id()
+            .await
+            .map_err(|err| (err, false))?;
         let now = GameTime::now().as_secs() as i64;
         let end_time = now.saturating_add(i64::from(runtime_minutes) * 60);
 
@@ -333,9 +390,12 @@ impl AuctionHouseMgrLikeCpp {
             };
             match port.persist_auction_sell_like_cpp(req).await {
                 AuctionPersistenceOutcomeLikeCpp::Committed => {}
-                AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. }
-                | AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
-                    return Err(AuctionResultLikeCpp::DatabaseError);
+                AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                    return Err((AuctionResultLikeCpp::DatabaseError, false));
+                }
+                AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                    self.quarantine_auction_like_cpp(auction_id);
+                    return Err((AuctionResultLikeCpp::DatabaseError, true));
                 }
             }
         }
@@ -360,7 +420,7 @@ impl AuctionHouseMgrLikeCpp {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AuctionResultLikeCpp::DatabaseError)?;
+            .map_err(|_| (AuctionResultLikeCpp::DatabaseError, false))?;
         guard
             .houses
             .entry(house_id)
@@ -538,8 +598,11 @@ impl AuctionHouseMgrLikeCpp {
                 };
                 match port.persist_auction_buyout_like_cpp(req).await {
                     AuctionPersistenceOutcomeLikeCpp::Committed => {}
-                    AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. }
-                    | AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                    AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                        return Err(AuctionResultLikeCpp::DatabaseError);
+                    }
+                    AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                        self.quarantine_auction_like_cpp(auction_id);
                         return Err(AuctionResultLikeCpp::DatabaseError);
                     }
                 }
@@ -606,8 +669,11 @@ impl AuctionHouseMgrLikeCpp {
                 };
                 match port.persist_auction_bid_like_cpp(req).await {
                     AuctionPersistenceOutcomeLikeCpp::Committed => {}
-                    AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. }
-                    | AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                    AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                        return Err(AuctionResultLikeCpp::DatabaseError);
+                    }
+                    AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                        self.quarantine_auction_like_cpp(auction_id);
                         return Err(AuctionResultLikeCpp::DatabaseError);
                     }
                 }
@@ -749,8 +815,11 @@ impl AuctionHouseMgrLikeCpp {
             };
             match port.persist_auction_cancel_like_cpp(req).await {
                 AuctionPersistenceOutcomeLikeCpp::Committed => {}
-                AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. }
-                | AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                    return Err(AuctionResultLikeCpp::DatabaseError);
+                }
+                AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                    self.quarantine_auction_like_cpp(auction_id);
                     return Err(AuctionResultLikeCpp::DatabaseError);
                 }
             }

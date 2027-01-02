@@ -587,6 +587,7 @@ impl GuildRegistry {
             ));
         }
         guild.ensure_tabs_initialized();
+        self.advance_fallback_item_guid_like_cpp(item.item_guid);
         let entry_id = item.item_entry;
         let stack_count = item.count.min(u32::from(u16::MAX)) as u16;
         let Some(tab) = guild.bank_tabs.get_mut(usize::from(tab_id)) else {

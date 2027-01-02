@@ -40,6 +40,7 @@ use wow_world_core::catalogs::item::ItemCatalogsLikeCpp;
 use wow_world_core::session::directory::{
     deliver_online_mail_from_core_like_cpp, send_online_packet_from_core_like_cpp,
 };
+use wow_world_lifecycle::PlayerMoneyCommitCancellationFenceLikeCpp;
 
 use super::auction::AuctionHandlerCxLikeCpp;
 #[cfg(test)]
@@ -167,6 +168,12 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         let Some(sale_item) = packet.items.first().copied() else {
             return;
         };
+        let Ok(money_guard) = self
+            .begin_exclusive_auction_money_persistence_like_cpp(owner_guid)
+            .await
+        else {
+            return;
+        };
 
         // Validate item on canonical Player before persistence.
         let validated = self.hub.shared().core.with_owned_player_like_cpp(|player| {
@@ -241,8 +248,11 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         };
 
         let owner_account_id = self.hub.shared().core.account_id;
+        let mut cancel_fence = money_guard.as_ref().map(|(tracker, _)| {
+            PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(tracker))
+        });
         match mgr
-            .sell_item_like_cpp(
+            .sell_item_checked_like_cpp(
                 house_id,
                 owner_guid,
                 owner_account_id,
@@ -256,6 +266,9 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
             .await
         {
             Ok((auction_id, owner_money_after)) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
                 let removed = self
                     .hub
                     .core
@@ -265,6 +278,7 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                         taken.map(|t| (sale_item.guid, t.bag, t.slot))
                     })
                     .flatten();
+                drop(money_guard);
                 self.publish_money_and_removed_item_like_cpp(removed, Some(owner_money_after));
                 self.send_auction_command_result_like_cpp(
                     auction_id,
@@ -273,7 +287,17 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                     0,
                 );
             }
-            Err(err_code) => {
+            Err((err_code, commit_outcome_unknown)) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
+                if commit_outcome_unknown {
+                    self.quarantine_indeterminate_auction_money_like_cpp(
+                        money_guard.as_ref().map(|(tracker, _)| tracker),
+                        "auction sell COMMIT outcome is unknown; relog required before another money mutation",
+                    );
+                }
+                drop(money_guard);
                 self.send_auction_command_result_like_cpp(
                     0,
                     AuctionCommandLikeCpp::SellItem,
@@ -302,6 +326,12 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         let Some(bidder_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
+        let Ok(money_guard) = self
+            .begin_exclusive_auction_money_persistence_like_cpp(bidder_guid)
+            .await
+        else {
+            return;
+        };
         let Some(bidder_money) = self
             .hub
             .shared()
@@ -311,11 +341,16 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
             return;
         };
         let bidder_account_id = self.hub.shared().core.account_id;
+        let auction_id = packet.auction_id as u32;
+        let already_quarantined = mgr.is_auction_quarantined_like_cpp(auction_id);
+        let mut cancel_fence = money_guard.as_ref().map(|(tracker, _)| {
+            PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(tracker))
+        });
 
         match mgr
             .place_bid_like_cpp(
                 house_id,
-                packet.auction_id as u32,
+                auction_id,
                 bidder_guid,
                 bidder_account_id,
                 bidder_money,
@@ -324,9 +359,13 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
             .await
         {
             Ok(outcome) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
                 self.hub.core.with_owned_player_mut_like_cpp(|player| {
                     player.set_money(outcome.bidder_money_after);
                 });
+                drop(money_guard);
                 self.publish_money_and_removed_item_like_cpp(
                     None,
                     Some(outcome.bidder_money_after),
@@ -340,8 +379,18 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                 );
             }
             Err(err_code) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
+                if !already_quarantined && mgr.is_auction_quarantined_like_cpp(auction_id) {
+                    self.quarantine_indeterminate_auction_money_like_cpp(
+                        money_guard.as_ref().map(|(tracker, _)| tracker),
+                        "auction bid/buyout COMMIT outcome is unknown; relog required before another money mutation",
+                    );
+                }
+                drop(money_guard);
                 self.send_auction_command_result_like_cpp(
-                    packet.auction_id as u32,
+                    auction_id,
                     AuctionCommandLikeCpp::PlaceBid,
                     err_code,
                     0,
@@ -359,6 +408,12 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         let Some(owner_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
+        let Ok(money_guard) = self
+            .begin_exclusive_auction_money_persistence_like_cpp(owner_guid)
+            .await
+        else {
+            return;
+        };
         let Some(owner_money) = self
             .hub
             .shared()
@@ -367,16 +422,27 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         else {
             return;
         };
+        let auction_id = packet.auction_id as u32;
+        let already_quarantined = mgr.is_auction_quarantined_like_cpp(auction_id);
+        let mut cancel_fence = money_guard.as_ref().map(|(tracker, _)| {
+            PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(tracker))
+        });
 
         match mgr
-            .cancel_auction_like_cpp(house_id, packet.auction_id as u32, owner_guid, owner_money)
+            .cancel_auction_like_cpp(house_id, auction_id, owner_guid, owner_money)
             .await
         {
             Ok(outcome) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
                 if let Some(money_after) = outcome.owner_money_after {
                     self.hub.core.with_owned_player_mut_like_cpp(|player| {
                         player.set_money(money_after);
                     });
+                }
+                drop(money_guard);
+                if let Some(money_after) = outcome.owner_money_after {
                     self.publish_money_and_removed_item_like_cpp(None, Some(money_after));
                 }
                 self.deliver_settlement_like_cpp(outcome.mails, Vec::new());
@@ -388,6 +454,16 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                 );
             }
             Err(err_code) => {
+                if let Some(fence) = cancel_fence.as_mut() {
+                    fence.disarm_like_cpp();
+                }
+                if !already_quarantined && mgr.is_auction_quarantined_like_cpp(auction_id) {
+                    self.quarantine_indeterminate_auction_money_like_cpp(
+                        money_guard.as_ref().map(|(tracker, _)| tracker),
+                        "auction cancel COMMIT outcome is unknown; relog required before another money mutation",
+                    );
+                }
+                drop(money_guard);
                 self.send_auction_command_result_like_cpp(
                     0,
                     AuctionCommandLikeCpp::Cancel,

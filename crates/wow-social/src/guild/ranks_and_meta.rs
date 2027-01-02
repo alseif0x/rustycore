@@ -401,6 +401,7 @@ impl GuildRegistry {
                 trimmed_new,
             ));
         }
+        let _transition = self.lock_transition();
         let old_key = old_name.trim().to_ascii_lowercase();
         let new_key = trimmed_new.to_ascii_lowercase();
         let Some(guild_id) = self.name_index.get(&old_key).map(|e| *e.value()) else {

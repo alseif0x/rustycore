@@ -137,7 +137,12 @@ pub(crate) fn database_pool_size_like_cpp(name: &str) -> u32 {
     let worker_threads =
         database_thread_count_like_cpp(&format!("{name}Database.WorkerThreads"), 1);
     let synch_threads = database_thread_count_like_cpp(&format!("{name}Database.SynchThreads"), 1);
-    worker_threads + synch_threads
+    let configured = worker_threads + synch_threads;
+    if name == "Character" {
+        configured.saturating_add(2).max(4)
+    } else {
+        configured
+    }
 }
 
 pub(crate) fn database_thread_count_like_cpp(key: &str, default: u32) -> u32 {

@@ -408,21 +408,21 @@ impl PlayerRegistry {
         })
     }
 
-    /// Send packet bytes on the normal socket for the selected incarnation.
+    /// Queue packet bytes on the normal socket for the selected incarnation without
+    /// blocking Tokio worker threads when a client's outbound queue is full.
     pub fn send_current_packet(
         &self,
         registration: PlayerRegistration,
         packet: Vec<u8>,
     ) -> Result<(), PlayerDirectorySendError> {
-        let entry = self
-            .entries
-            .get(&registration.guid)
-            .filter(|entry| entry.generation == registration.generation)
-            .ok_or(PlayerDirectorySendError::StaleRegistration)?;
-        let tx = entry.send_tx.clone();
-        drop(entry);
-        tx.send(packet)
-            .map_err(|_| PlayerDirectorySendError::Disconnected)
+        let result = self.try_send_current_packet(registration, packet);
+        if result == Err(PlayerDirectorySendError::Full) {
+            tracing::debug!(
+                guid = %registration.guid,
+                "Dropped outbound instance packet because recipient socket channel is full"
+            );
+        }
+        result
     }
 
     /// Queue packet bytes on the realm socket only for the current incarnation (non-blocking).
@@ -444,21 +444,21 @@ impl PlayerRegistry {
         })
     }
 
-    /// Send packet bytes on the realm socket for the selected incarnation.
+    /// Queue packet bytes on the realm socket for the selected incarnation without
+    /// blocking Tokio worker threads when a client's outbound queue is full.
     pub fn send_current_realm_packet(
         &self,
         registration: PlayerRegistration,
         packet: Vec<u8>,
     ) -> Result<(), PlayerDirectorySendError> {
-        let entry = self
-            .entries
-            .get(&registration.guid)
-            .filter(|entry| entry.generation == registration.generation)
-            .ok_or(PlayerDirectorySendError::StaleRegistration)?;
-        let tx = entry.realm_send_tx.clone();
-        drop(entry);
-        tx.send(packet)
-            .map_err(|_| PlayerDirectorySendError::Disconnected)
+        let result = self.try_send_current_realm_packet(registration, packet);
+        if result == Err(PlayerDirectorySendError::Full) {
+            tracing::debug!(
+                guid = %registration.guid,
+                "Dropped outbound realm packet because recipient socket channel is full"
+            );
+        }
+        result
     }
 
     /// Wait for command-queue capacity for the selected incarnation.
@@ -491,7 +491,9 @@ impl PlayerRegistry {
             .map_err(|_| PlayerDirectorySendError::Full)?
     }
 
-    /// Blocking timeout variant used by synchronous publication adapters.
+    /// Blocking timeout variant restricted to tests/fixtures so production async
+    /// worker threads can never park on a bounded channel.
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn send_current_command_blocking_timeout(
         &self,
         registration: PlayerRegistration,
@@ -705,5 +707,84 @@ impl PlayerRegistry {
                 })
             })
             .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bounded_registration(
+        send_tx: flume::Sender<Vec<u8>>,
+        realm_send_tx: flume::Sender<Vec<u8>>,
+    ) -> PlayerSessionRegistrationLikeCpp {
+        let (command_tx, _command_rx) = flume::bounded(1);
+        PlayerSessionRegistrationLikeCpp {
+            identity: PlayerDirectoryIdentityLikeCpp::new(
+                "StalledClient".to_string(),
+                1,
+                0,
+                1,
+                1,
+                0,
+                2,
+            ),
+            placement: PlayerDirectoryPlacementLikeCpp {
+                map_id: 0,
+                instance_id: 0,
+                position: Position::ZERO,
+                is_in_world: true,
+                level: 1,
+                is_alive: true,
+            },
+            active_loot_rolls: Vec::new(),
+            send_tx,
+            realm_send_tx,
+            command_tx,
+            session_phase_tx: detached_session_phase_rail_like_cpp(),
+            durable_creature_runtime_commands_like_cpp: Default::default(),
+            client_visible_guids_like_cpp: Default::default(),
+            client_visible_transports_like_cpp: Default::default(),
+            advanced_combat_logging_enabled_like_cpp: Default::default(),
+            visibility_refresh_pending_like_cpp: Default::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn send_current_packet_and_realm_packet_never_block_when_bounded_channel_is_full() {
+        let registry = PlayerRegistry::new();
+        let guid = ObjectGuid::create_player(1, 90_001);
+        let (instance_tx, instance_rx) = flume::bounded(1);
+        let (realm_tx, realm_rx) = flume::bounded(1);
+        let reg = registry.register_or_replace(
+            guid,
+            bounded_registration(instance_tx, realm_tx),
+            Default::default(),
+        );
+
+        assert_eq!(registry.send_current_packet(reg, vec![1]), Ok(()));
+        assert_eq!(
+            registry.send_current_packet(reg, vec![2]),
+            Err(PlayerDirectorySendError::Full)
+        );
+        assert_eq!(instance_rx.try_recv().unwrap(), vec![1]);
+
+        assert_eq!(registry.send_current_realm_packet(reg, vec![3]), Ok(()));
+        assert_eq!(
+            registry.send_current_realm_packet(reg, vec![4]),
+            Err(PlayerDirectorySendError::Full)
+        );
+        assert_eq!(realm_rx.try_recv().unwrap(), vec![3]);
+
+        drop(instance_rx);
+        drop(realm_rx);
+        assert_eq!(
+            registry.send_current_packet(reg, vec![5]),
+            Err(PlayerDirectorySendError::Disconnected)
+        );
+        assert_eq!(
+            registry.send_current_realm_packet(reg, vec![6]),
+            Err(PlayerDirectorySendError::Disconnected)
+        );
     }
 }

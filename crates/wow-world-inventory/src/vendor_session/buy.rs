@@ -287,7 +287,7 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         }
         return;
     }
-    let extended_cost_item_costs = vendor_buy_extended_cost_item_costs(
+    let extended_cost_item_costs = match vendor_buy_extended_cost_item_costs(
         host.hub_ref()
             .catalogs
             .item_extended_cost_store()
@@ -295,8 +295,14 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         vendor_item.extended_cost,
         vendor_item.buy_count,
         quantity,
-    );
-    let extended_cost_currency_costs = vendor_buy_extended_cost_currency_costs(
+    ) {
+        Ok(costs) => costs,
+        Err(result) => {
+            host.core().send_equip_error(result, None, None, 0, 0);
+            return;
+        }
+    };
+    let extended_cost_currency_costs = match vendor_buy_extended_cost_currency_costs(
         host.hub_ref()
             .catalogs
             .item_extended_cost_store()
@@ -304,7 +310,13 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         vendor_item.extended_cost,
         vendor_item.buy_count,
         quantity,
-    );
+    ) {
+        Ok(costs) => costs,
+        Err(result) => {
+            host.core().send_equip_error(result, None, None, 0, 0);
+            return;
+        }
+    };
     if let Some(result) = vendor_buy_direct_store_block_result(store_bag, store_slot, quantity) {
         host.core().send_equip_error(result, None, None, 0, 0);
         return;

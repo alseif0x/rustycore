@@ -17,11 +17,13 @@ mod ranks_and_meta;
 pub mod types;
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::fmt;
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use dashmap::DashMap;
-use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
+use wow_core::{ObjectGuid, ObjectGuidGenerator};
 
 pub use bank::*;
 pub use bank_ops::BankToBankPlanLikeCpp;
@@ -331,9 +333,11 @@ fn member_from_seed(seed: GuildMemberSeed, rank_id: GuildRankId) -> GuildMember 
 }
 
 /// Process-wide atomic guild registry (`GuildMgr` equivalent).
-#[derive(Debug, Default)]
 pub struct GuildRegistry {
     next_guild_id: AtomicU64,
+    next_fallback_item_guid: AtomicI64,
+    item_guid_generator: OnceLock<Arc<ObjectGuidGenerator>>,
+    transition_lock: Mutex<()>,
     guilds: DashMap<GuildId, Guild>,
     player_guild: DashMap<ObjectGuid, GuildId>,
     name_index: DashMap<String, GuildId>,
@@ -341,17 +345,82 @@ pub struct GuildRegistry {
     guild_petitions: DashMap<ObjectGuid, GuildPetition>,
 }
 
+impl Default for GuildRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Debug for GuildRegistry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GuildRegistry")
+            .field("next_guild_id", &self.next_guild_id)
+            .field("next_fallback_item_guid", &self.next_fallback_item_guid)
+            .field(
+                "has_item_guid_generator",
+                &self.item_guid_generator.get().is_some(),
+            )
+            .field("guilds", &self.guilds)
+            .field("player_guild", &self.player_guild)
+            .field("name_index", &self.name_index)
+            .field("guild_invites", &self.guild_invites)
+            .field("guild_petitions", &self.guild_petitions)
+            .finish()
+    }
+}
+
 impl GuildRegistry {
     #[must_use]
     pub fn new() -> Self {
         Self {
             next_guild_id: AtomicU64::new(1),
+            next_fallback_item_guid: AtomicI64::new(1),
+            item_guid_generator: OnceLock::new(),
+            transition_lock: Mutex::new(()),
             guilds: DashMap::new(),
             player_guild: DashMap::new(),
             name_index: DashMap::new(),
             guild_invites: DashMap::new(),
             guild_petitions: DashMap::new(),
         }
+    }
+
+    pub(super) fn lock_transition(&self) -> MutexGuard<'_, ()> {
+        self.transition_lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Install the process-wide DB-seeded `HighGuid::Item` GUID generator
+    /// (`ObjectMgr::GetGenerator<HighGuid::Item>`) for guild bank split items.
+    pub fn set_item_guid_generator_like_cpp(&self, generator: Arc<ObjectGuidGenerator>) {
+        assert_eq!(
+            generator.high_guid(),
+            HighGuid::Item,
+            "guild bank item GUID allocator must use HighGuid::Item"
+        );
+        let _ = self.item_guid_generator.set(generator);
+    }
+
+    pub(super) fn advance_fallback_item_guid_like_cpp(&self, item_guid: ObjectGuid) {
+        let next = item_guid.counter().saturating_add(1).max(1);
+        self.next_fallback_item_guid
+            .fetch_max(next, Ordering::AcqRel);
+    }
+
+    /// Allocate a fresh item `ObjectGuid` for guild bank stack splits using the
+    /// DB-seeded `ObjectGuidGenerator` when installed, or the hydrated high-water
+    /// fallback counter otherwise.
+    #[must_use]
+    pub fn allocate_bank_item_guid_like_cpp(&self, realm_id: u16) -> ObjectGuid {
+        let counter = if let Some(generator) = self.item_guid_generator.get() {
+            generator.generate()
+        } else {
+            self.next_fallback_item_guid
+                .fetch_add(1, Ordering::AcqRel)
+                .max(1)
+        };
+        ObjectGuid::create_item(realm_id, counter)
     }
 
     #[must_use]
@@ -388,8 +457,14 @@ impl GuildRegistry {
 
     /// Insert a guild loaded from MariaDB at startup, advancing `next_guild_id`.
     pub fn insert_loaded_guild(&self, guild: Guild) {
+        let _transition = self.lock_transition();
         let next_needed = guild.id.saturating_add(1);
         self.next_guild_id.fetch_max(next_needed, Ordering::AcqRel);
+        for tab in &guild.bank_tabs {
+            for item in tab.slots.values() {
+                self.advance_fallback_item_guid_like_cpp(item.item_guid);
+            }
+        }
         let key = guild.name.to_ascii_lowercase();
         self.name_index.insert(key, guild.id);
         for member_guid in guild.members.keys() {
@@ -432,6 +507,7 @@ impl GuildRegistry {
                 trimmed,
             ));
         }
+        let _transition = self.lock_transition();
         if self.player_guild.contains_key(&leader.guid) {
             return Err(GuildOpError::new(
                 GuildCommandType::CreateGuild,
@@ -467,6 +543,7 @@ impl GuildRegistry {
         target_same_faction: bool,
         now_unix: u64,
     ) -> Result<PendingGuildInvite, GuildOpError> {
+        let _transition = self.lock_transition();
         let Some(guild_id) = self.guild_id_for_player(&inviter_guid) else {
             return Err(GuildOpError::new(
                 GuildCommandType::InvitePlayer,
@@ -539,6 +616,7 @@ impl GuildRegistry {
         &self,
         member_seed: GuildMemberSeed,
     ) -> Result<(GuildId, GuildMember, Vec<ObjectGuid>), GuildOpError> {
+        let _transition = self.lock_transition();
         let target_guid = member_seed.guid;
         if self.player_guild.contains_key(&target_guid) {
             self.guild_invites.remove(&target_guid);
@@ -581,10 +659,21 @@ impl GuildRegistry {
 
     /// Decline or clear a pending guild invitation (`HandleGuildDeclineInvitation`).
     pub fn decline_invite(&self, target_guid: &ObjectGuid) -> Option<PendingGuildInvite> {
+        let _transition = self.lock_transition();
         self.guild_invites.remove(target_guid).map(|(_, inv)| inv)
     }
 
+    #[allow(dead_code)]
     fn remove_guild_internal(&self, guild_id: GuildId) -> (String, Vec<ObjectGuid>) {
+        let transition = self.lock_transition();
+        self.remove_guild_internal_unlocked(&transition, guild_id)
+    }
+
+    pub(super) fn remove_guild_internal_unlocked(
+        &self,
+        _transition: &MutexGuard<'_, ()>,
+        guild_id: GuildId,
+    ) -> (String, Vec<ObjectGuid>) {
         let Some((_, guild)) = self.guilds.remove(&guild_id) else {
             return (String::new(), Vec::new());
         };

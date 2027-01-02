@@ -514,23 +514,63 @@ pub(self) fn store_mail_item_with_plan_like_cpp(
     (stored, merged)
 }
 
-pub(self) fn plan_first_destination_like_cpp(
+pub(self) fn plan_mail_take_item_persistence_like_cpp(
     player: &Player,
     plan: &TradeStorePlanLikeCpp,
-) -> (u64, u8) {
+) -> (Option<(u64, u8, u32)>, Vec<(u64, u32)>) {
+    let mut store_destination = None;
+    let mut merge_updates = Vec::new();
     for action in &plan.actions {
-        if let TradeStoreActionLikeCpp::Store { bag, slot, .. } = *action {
-            let bag_guid = if bag == INVENTORY_SLOT_BAG_0 {
-                0
-            } else {
-                player
-                    .inventory_runtime_like_cpp()
-                    .inventory_items()
-                    .get(&bag)
-                    .map_or(0, |rec| rec.guid.counter() as u64)
-            };
-            return (bag_guid, slot);
+        match *action {
+            TradeStoreActionLikeCpp::Merge {
+                target_guid,
+                new_count,
+                ..
+            } => {
+                merge_updates.push((target_guid.counter() as u64, new_count));
+            }
+            TradeStoreActionLikeCpp::Store { bag, slot, count } => {
+                let bag_guid = if bag == INVENTORY_SLOT_BAG_0 {
+                    0
+                } else {
+                    player
+                        .inventory_runtime_like_cpp()
+                        .inventory_items()
+                        .get(&bag)
+                        .map(|rec| rec.guid.counter() as u64)
+                        .or_else(|| {
+                            player
+                                .inventory()
+                                .bags
+                                .get(usize::from(bag))
+                                .and_then(Option::as_ref)
+                                .map(|bag_state| bag_state.bag_guid.counter() as u64)
+                        })
+                        .unwrap_or(0)
+                };
+                store_destination = Some((bag_guid, slot, count));
+            }
         }
     }
-    (0, 0)
+    (store_destination, merge_updates)
+}
+
+pub(self) fn apply_pending_durable_loot_money_completion_like_cpp(
+    player: &mut Player,
+    completion: &wow_world_core::loot_persistence::DurableLootMoneyCompletionLikeCpp,
+) -> bool {
+    if completion
+        .applied
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return false;
+    }
+    let old_money = player.money();
+    let new_money = old_money
+        .checked_add(completion.durable_applied_amount)
+        .filter(|money| *money <= MAX_MONEY_AMOUNT)
+        .unwrap_or(old_money);
+    player.set_money(new_money);
+    true
 }

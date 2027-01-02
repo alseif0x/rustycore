@@ -15,6 +15,7 @@ impl GuildRegistry {
         player_guid: ObjectGuid,
         now_unix: u64,
     ) -> Result<GuildLeaveOutcome, GuildOpError> {
+        let transition = self.lock_transition();
         let Some(guild_id) = self.guild_id_for_player(&player_guid) else {
             return Err(GuildOpError::new(
                 GuildCommandType::LeaveGuild,
@@ -67,7 +68,8 @@ impl GuildRegistry {
         };
 
         if should_disband {
-            let (guild_name, former_members) = self.remove_guild_internal(guild_id);
+            let (guild_name, former_members) =
+                self.remove_guild_internal_unlocked(&transition, guild_id);
             return Ok(GuildLeaveOutcome::Disbanded {
                 guild_id,
                 guild_name,
@@ -84,6 +86,7 @@ impl GuildRegistry {
         target_guid: ObjectGuid,
         now_unix: u64,
     ) -> Result<(GuildId, String, String, Vec<ObjectGuid>), GuildOpError> {
+        let _transition = self.lock_transition();
         let Some(guild_id) = self.guild_id_for_player(&actor_guid) else {
             return Err(GuildOpError::new(
                 GuildCommandType::RemovePlayer,
@@ -516,6 +519,7 @@ impl GuildRegistry {
         &self,
         actor_guid: ObjectGuid,
     ) -> Result<(GuildId, String, Vec<ObjectGuid>), GuildOpError> {
+        let transition = self.lock_transition();
         let Some(guild_id) = self.guild_id_for_player(&actor_guid) else {
             return Err(GuildOpError::new(
                 GuildCommandType::LeaveGuild,
@@ -534,7 +538,7 @@ impl GuildRegistry {
                 "",
             ));
         }
-        let (name, members) = self.remove_guild_internal(guild_id);
+        let (name, members) = self.remove_guild_internal_unlocked(&transition, guild_id);
         Ok((guild_id, name, members))
     }
 

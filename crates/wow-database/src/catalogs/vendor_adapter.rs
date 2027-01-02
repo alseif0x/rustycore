@@ -10,7 +10,7 @@ use wow_persistence::{
 
 use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::result::collect_rows_like_cpp;
-use crate::{PreparedStatement, WorldDatabase, WorldStatements};
+use crate::{HotfixDatabase, HotfixStatements, PreparedStatement, WorldDatabase, WorldStatements};
 
 fn vendor_rows_statement_like_cpp(root_entry: u32, vendor_entry: u32) -> PreparedStatement {
     let mut statement = PreparedStatement::for_statement(WorldStatements::SEL_VENDOR_ITEMS);
@@ -25,15 +25,13 @@ fn map_vendor_item_row_like_cpp(row: &[NativeFieldLikeCpp]) -> Result<VendorCata
         max_count: row.get_like_cpp(1, "npc_vendor.maxcount")?,
         extended_cost: row.get_like_cpp(2, "npc_vendor.ExtendedCost")?,
         item_type: row.get_like_cpp(3, "npc_vendor.type")?,
-        buy_price: row.get_like_cpp(5, "item_sparse.BuyPrice")?,
-        max_durability: row.get_like_cpp(7, "item_sparse.MaxDurability")?,
-        buy_count: row
-            .get_nullable_like_cpp(8, "item_sparse.VendorStackCount")?
-            .unwrap_or(1),
-        do_not_filter: row.get_like_cpp::<u8>(9, "npc_vendor.IgnoreFiltering")? != 0,
-        incr_time: row.get_like_cpp(10, "npc_vendor.incrtime")?,
-        player_condition_id: row.get_like_cpp(11, "npc_vendor.PlayerConditionID")?,
-        has_vendor_conditions: row.get_bool_like_cpp(12, "npc_vendor.HasVendorConditions")?,
+        buy_price: 0,
+        max_durability: 0,
+        buy_count: 1,
+        do_not_filter: row.get_like_cpp::<u8>(5, "npc_vendor.IgnoreFiltering")? != 0,
+        incr_time: row.get_like_cpp(6, "npc_vendor.incrtime")?,
+        player_condition_id: row.get_like_cpp(7, "npc_vendor.PlayerConditionID")?,
+        has_vendor_conditions: row.get_bool_like_cpp(8, "npc_vendor.HasVendorConditions")?,
     })
 }
 
@@ -47,11 +45,21 @@ fn map_single_u64_like_cpp(row: &[NativeFieldLikeCpp], field: &str) -> Result<u6
 
 pub struct MariaDbVendorCatalogPersistenceAdapterLikeCpp {
     world_db: Arc<WorldDatabase>,
+    hotfix_db: Option<Arc<HotfixDatabase>>,
 }
 
 impl MariaDbVendorCatalogPersistenceAdapterLikeCpp {
     pub fn new(world_db: Arc<WorldDatabase>) -> Self {
-        Self { world_db }
+        Self {
+            world_db,
+            hotfix_db: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_hotfix_db(mut self, hotfix_db: Arc<HotfixDatabase>) -> Self {
+        self.hotfix_db = Some(hotfix_db);
+        self
     }
 }
 
@@ -118,15 +126,18 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
         item_entry: u32,
     ) -> PersistenceFutureLikeCpp<'_, VendorCatalogOutcomeLikeCpp<u64>> {
         Box::pin(async move {
-            let mut statement = self.world_db.prepare(WorldStatements::SEL_ITEM_SELL_PRICE);
+            let Some(hotfix_db) = &self.hotfix_db else {
+                return VendorCatalogOutcomeLikeCpp::Missing;
+            };
+            let mut statement = hotfix_db.prepare(HotfixStatements::SEL_ITEM_SELL_PRICE);
             statement.set_u32(0, item_entry);
-            match self.world_db.query(&statement).await {
+            match hotfix_db.query(&statement).await {
                 Ok(result) if result.is_empty() => VendorCatalogOutcomeLikeCpp::Missing,
-                Ok(result) => {
-                    decode_single_column_outcome_like_cpp(result.native_row_like_cpp().and_then(
-                        |row| map_single_u64_like_cpp(&row, "hotfixes.item_sparse.SellPrice"),
-                    ))
-                }
+                Ok(result) => decode_single_column_outcome_like_cpp(
+                    result
+                        .native_row_like_cpp()
+                        .and_then(|row| map_single_u64_like_cpp(&row, "item_sparse.SellPrice")),
+                ),
                 Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -142,18 +153,25 @@ mod tests {
 
     /// #1429: the effective ItemSparse record is the last row C++
     /// `DB2StorageBase::LoadFromDB` loads (official, then custom), and the
-    /// unsigned price must reach the u64 reader without a DECIMAL widening.
+    /// unsigned price must reach the u64 reader without a DECIMAL widening or
+    /// a hardcoded `hotfixes.` cross-schema prefix.
     #[test]
     fn item_sell_price_reads_effective_hotfix_row_as_unsigned_like_cpp() {
-        let sql = WorldStatements::SEL_ITEM_SELL_PRICE.sql();
+        let sql = HotfixStatements::SEL_ITEM_SELL_PRICE.sql();
         assert!(!sql.contains("COALESCE"), "{sql}");
-        assert!(sql.starts_with("SELECT SellPrice FROM hotfixes.item_sparse WHERE ID = ?"));
+        assert!(!sql.to_ascii_lowercase().contains("hotfixes."), "{sql}");
+        assert!(sql.starts_with("SELECT SellPrice FROM item_sparse WHERE ID = ?"));
         assert!(
             sql.ends_with("ORDER BY (VerifiedBuild > 0) ASC, VerifiedBuild DESC LIMIT 1"),
             "{sql}"
         );
         let vendor_sql = WorldStatements::SEL_VENDOR_ITEMS.sql();
         assert!(!vendor_sql.contains("COALESCE"), "{vendor_sql}");
+        assert!(
+            !vendor_sql.to_ascii_lowercase().contains("hotfixes."),
+            "{vendor_sql}"
+        );
+        assert!(!vendor_sql.contains("item_sparse"), "{vendor_sql}");
     }
 
     #[test]
@@ -170,18 +188,14 @@ mod tests {
     fn vendor_row_mapper_handles_negative_reference_null_item_sparse_and_fails_closed() {
         use NativeFieldLikeCpp as Native;
 
-        // Missing item_sparse row (e.g., negative vendor template reference) yields NULLs
-        // which keep BuyPrice=0, MaxDurability=0, VendorStackCount=1.
+        // Negative vendor template reference yields BuyPrice=0, MaxDurability=0, VendorStackCount=1
+        // (ItemSparse fields are resolved from ItemStatsStore / HotfixDatabase).
         let reference_row = map_vendor_item_row_like_cpp(&[
             Native::Int32(-34040),
             Native::UInt32(0),
             Native::UInt32(0),
             Native::UInt8(1),
             Native::Int16(0),
-            Native::Null,
-            Native::Null,
-            Native::Null,
-            Native::Null,
             Native::UInt8(0),
             Native::UInt32(0),
             Native::UInt32(0),
@@ -194,26 +208,27 @@ mod tests {
         assert_eq!(reference_row.buy_count, 1);
         assert!(!reference_row.has_vendor_conditions);
 
-        // Present item_sparse row with INT UNSIGNED fields and EXISTS=1.
+        // Present npc_vendor row with EXISTS=1; item pricing/durability/stack defaults defer to ItemStatsStore.
         let item_row = map_vendor_item_row_like_cpp(&[
             Native::Int32(2589),
             Native::UInt32(5),
             Native::UInt32(10),
             Native::UInt8(1),
             Native::Int16(2),
-            Native::UInt32(1250),
-            Native::UInt32(312),
-            Native::UInt32(45),
-            Native::UInt32(5),
             Native::UInt8(1),
             Native::UInt32(3600),
             Native::UInt32(77),
             Native::Int64(1),
         ])
         .unwrap();
-        assert_eq!(item_row.buy_price, 1250);
-        assert_eq!(item_row.max_durability, 45);
-        assert_eq!(item_row.buy_count, 5);
+        assert_eq!(item_row.item_id, 2589);
+        assert_eq!(item_row.max_count, 5);
+        assert_eq!(item_row.extended_cost, 10);
+        assert_eq!(item_row.buy_price, 0);
+        assert_eq!(item_row.max_durability, 0);
+        assert_eq!(item_row.buy_count, 1);
+        assert_eq!(item_row.incr_time, 3600);
+        assert_eq!(item_row.player_condition_id, 77);
         assert!(item_row.do_not_filter);
         assert!(item_row.has_vendor_conditions);
 
@@ -222,13 +237,9 @@ mod tests {
             map_vendor_item_row_like_cpp(&[
                 Native::Int32(2589),
                 Native::UInt32(0),
-                Native::UInt32(0),
+                Native::Unsupported("NEWDECIMAL".into()),
                 Native::UInt8(1),
                 Native::Int16(0),
-                Native::Unsupported("NEWDECIMAL".into()),
-                Native::Null,
-                Native::Null,
-                Native::Null,
                 Native::UInt8(0),
                 Native::UInt32(0),
                 Native::UInt32(0),
@@ -245,17 +256,17 @@ mod tests {
         assert_eq!(
             decode_single_column_outcome_like_cpp(map_single_u64_like_cpp(
                 &[Native::UInt32(250)],
-                "hotfixes.item_sparse.SellPrice",
+                "item_sparse.SellPrice",
             )),
             VendorCatalogOutcomeLikeCpp::Loaded(250)
         );
         assert!(matches!(
             decode_single_column_outcome_like_cpp(map_single_u64_like_cpp(
                 &[Native::Unsupported("NEWDECIMAL".into())],
-                "hotfixes.item_sparse.SellPrice",
+                "item_sparse.SellPrice",
             )),
             VendorCatalogOutcomeLikeCpp::Failed { reason }
-                if reason.contains("hotfixes.item_sparse.SellPrice")
+                if reason.contains("item_sparse.SellPrice")
         ));
     }
 }

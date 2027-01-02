@@ -5,6 +5,8 @@
 
 //! Take-money, take-item, and create-text-item mail handlers (`MailHandler.cpp`).
 
+use wow_world_lifecycle::PlayerMoneyCommitCancellationFenceLikeCpp;
+
 use super::*;
 use crate::player_handlers::PlayerHandlerCxLikeCpp;
 
@@ -29,6 +31,12 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             return;
         };
         let now = GameTime::now().as_secs() as i64;
+
+        let Some((money_tracker, money_persistence)) =
+            self.begin_exclusive_mail_money_persistence_like_cpp().await
+        else {
+            return;
+        };
 
         let Some((player_money, mail)) = self
             .hub
@@ -76,11 +84,34 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 cod: mail.cod,
                 checked: new_checked as u8,
             };
+            let mut cancel_fence =
+                PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(&money_tracker));
             match port.persist_take_money_like_cpp(persist_req).await {
-                MailPersistenceOutcomeLikeCpp::Committed => {}
-                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason }
-                | MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                MailPersistenceOutcomeLikeCpp::Committed => {
+                    cancel_fence.disarm_like_cpp();
+                }
+                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason } => {
+                    cancel_fence.disarm_like_cpp();
+                    drop(money_persistence);
                     tracing::warn!("persist_take_money failed: {reason}");
+                    self.send_mail_result_like_cpp(
+                        req.mail_id,
+                        mail_response_type::MAIL_MONEY_TAKEN,
+                        mail_response_result::MAIL_ERR_INTERNAL_ERROR,
+                        0,
+                        0,
+                        0,
+                    );
+                    return;
+                }
+                MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                    cancel_fence.disarm_like_cpp();
+                    self.quarantine_indeterminate_mail_money_like_cpp(
+                        &money_tracker,
+                        "mail take-money COMMIT outcome is unknown; relog required before another money mutation",
+                    );
+                    drop(money_persistence);
+                    tracing::warn!("persist_take_money commit outcome unknown: {reason}");
                     self.send_mail_result_like_cpp(
                         req.mail_id,
                         mail_response_type::MAIL_MONEY_TAKEN,
@@ -102,6 +133,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 m.state = mail_state::MAIL_STATE_CHANGED;
             }
         });
+        drop(money_persistence);
 
         self.publish_inventory_and_money_changes_like_cpp(&[], &[], &[], Some(money_after));
 
@@ -137,11 +169,33 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
         let now = GameTime::now().as_secs() as i64;
         let realm_id = self.hub.shared().core.realm_id();
 
+        let is_cod = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .mail_by_id_like_cpp(req.mail_id)
+                    .is_some_and(|mail| mail.cod > 0)
+            })
+            .unwrap_or(false);
+        let money_guard = if is_cod {
+            let Some(guard) = self.begin_exclusive_mail_money_persistence_like_cpp().await else {
+                return;
+            };
+            Some(guard)
+        } else {
+            None
+        };
+
         let planned = self.hub.shared().core.with_owned_player_like_cpp(|player| {
             let Some(mail) = player.mail_by_id_like_cpp(req.mail_id) else {
                 return Err((mail_response_result::MAIL_ERR_INTERNAL_ERROR, 0));
             };
-            if mail.state == mail_state::MAIL_STATE_DELETED || mail.deliver_time as i64 > now {
+            if mail.state == mail_state::MAIL_STATE_DELETED
+                || mail.deliver_time as i64 > now
+                || (!is_cod && mail.cod > 0)
+            {
                 return Err((mail_response_result::MAIL_ERR_INTERNAL_ERROR, 0));
             }
             if !mail.items.iter().any(|it| it.item_guid == req.attach_id) {
@@ -165,20 +219,23 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                     .map_err(|(inv_err, _)| {
                         (mail_response_result::MAIL_ERR_EQUIP_ERROR, inv_err as i32)
                     })?;
-            let (dest_bag_guid, dest_slot) = plan_first_destination_like_cpp(player, &store_plan);
+            let (store_destination, merge_updates) =
+                plan_mail_take_item_persistence_like_cpp(player, &store_plan);
             Ok((
                 player_money,
                 mail.clone(),
                 item,
                 store_plan,
-                dest_bag_guid,
-                dest_slot,
+                store_destination,
+                merge_updates,
             ))
         });
 
-        let (player_money, mail, item, store_plan, dest_bag_guid, dest_slot) = match planned {
+        let (player_money, mail, item, store_plan, store_destination, merge_updates) = match planned
+        {
             Some(Ok(tuple)) => tuple,
             Some(Err((err_code, bag_err))) => {
+                drop(money_guard);
                 self.send_mail_result_like_cpp(
                     req.mail_id,
                     mail_response_type::MAIL_ITEM_TAKEN,
@@ -239,8 +296,8 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 mail_id: req.mail_id,
                 receiver_guid: player_guid.counter() as u64,
                 item_guid: req.attach_id,
-                dest_bag_guid,
-                dest_slot,
+                store_destination,
+                merge_updates,
                 has_items_after,
                 expire_time: mail.expire_time as i64,
                 deliver_time: mail.deliver_time as i64,
@@ -249,11 +306,43 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 cod_payment_mail: cod_payment.clone(),
                 receiver_money_after,
             };
+            let mut cancel_fence = money_guard.as_ref().map(|(tracker, _)| {
+                PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(tracker))
+            });
             match port.persist_take_item_like_cpp(persist_req).await {
-                MailPersistenceOutcomeLikeCpp::Committed => {}
-                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason }
-                | MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                MailPersistenceOutcomeLikeCpp::Committed => {
+                    if let Some(fence) = cancel_fence.as_mut() {
+                        fence.disarm_like_cpp();
+                    }
+                }
+                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason } => {
+                    if let Some(fence) = cancel_fence.as_mut() {
+                        fence.disarm_like_cpp();
+                    }
+                    drop(money_guard);
                     tracing::warn!("persist_take_item failed: {reason}");
+                    self.send_mail_result_like_cpp(
+                        req.mail_id,
+                        mail_response_type::MAIL_ITEM_TAKEN,
+                        mail_response_result::MAIL_ERR_INTERNAL_ERROR,
+                        0,
+                        req.attach_id,
+                        0,
+                    );
+                    return;
+                }
+                MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                    if let Some(fence) = cancel_fence.as_mut() {
+                        fence.disarm_like_cpp();
+                    }
+                    if let Some((tracker, _)) = money_guard.as_ref() {
+                        self.quarantine_indeterminate_mail_money_like_cpp(
+                            tracker,
+                            "mail take-item COD COMMIT outcome is unknown; relog required before another money mutation",
+                        );
+                    }
+                    drop(money_guard);
+                    tracing::warn!("persist_take_item commit outcome unknown: {reason}");
                     self.send_mail_result_like_cpp(
                         req.mail_id,
                         mail_response_type::MAIL_ITEM_TAKEN,
@@ -293,6 +382,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             stored_items = stored;
             merged_items = merged;
         });
+        drop(money_guard);
 
         self.publish_inventory_and_money_changes_like_cpp(
             &[],
@@ -496,5 +586,199 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             0,
             0,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+    use wow_entities::INVENTORY_SLOT_ITEM_START;
+    use wow_world_core::loot_persistence::DurableLootMoneyCompletionLikeCpp;
+
+    fn make_item(guid_low: i64, entry: u32, owner: ObjectGuid, count: u32) -> Item {
+        let mut item = Item::new(0);
+        item.initialize_created_state(ItemCreateInfo {
+            guid: ObjectGuid::create_item(1, guid_low),
+            item_id: entry,
+            context: ItemContext::None,
+            owner: Some(owner),
+            max_durability: 0,
+            expiration: 0,
+            spell_charges: [0; 5],
+        });
+        item.set_count(count);
+        item
+    }
+
+    fn test_catalogs() -> (
+        impl Fn(u32) -> Option<ItemStorageTemplate>,
+        impl Fn(u32) -> Option<ItemLimitCategoryTemplate>,
+    ) {
+        let template_fn = |entry: u32| -> Option<ItemStorageTemplate> {
+            match entry {
+                2589 => Some(ItemStorageTemplate::regular_item(2589, 20)),
+                1000 => Some(ItemStorageTemplate::regular_item(1000, 1)),
+                _ => None,
+            }
+        };
+        let limit_fn = |_: u32| -> Option<ItemLimitCategoryTemplate> { None };
+        (template_fn, limit_fn)
+    }
+
+    #[test]
+    fn mail_take_item_full_stack_merge_updates_target_stack_without_overwriting_head_slot_0() {
+        let player_guid = ObjectGuid::create_player(1, 42);
+        let mut player = Player::new(Some(1), false);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
+        player.set_inventory_slot_count(16);
+
+        // Equip a helmet in Head slot 0 and place a partial stack of Linen Cloth in backpack slot 23.
+        let head_guid = ObjectGuid::create_item(1, 1001);
+        assert!(player.trade_store_item_like_cpp(
+            make_item(1001, 1000, player_guid, 1),
+            1001,
+            None,
+            INVENTORY_SLOT_BAG_0,
+            0,
+        ));
+        let existing_stack_guid = ObjectGuid::create_item(1, 5000);
+        assert!(player.trade_store_item_like_cpp(
+            make_item(5000, 2589, player_guid, 5),
+            5000,
+            None,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+        ));
+
+        let mail_item_guid = ObjectGuid::create_item(1, 7601);
+        let mail_item = make_item(7601, 2589, player_guid, 4);
+        let (template_fn, limit_fn) = test_catalogs();
+        let catalogs = TradeStoreCatalogsLikeCpp {
+            template: &template_fn,
+            limit_category: &limit_fn,
+        };
+        let plan =
+            plan_trade_receive_like_cpp(&player, &[], std::slice::from_ref(&mail_item), &catalogs)
+                .unwrap()
+                .pop()
+                .unwrap();
+
+        assert!(plan.fully_merged());
+        let (store_destination, merge_updates) =
+            plan_mail_take_item_persistence_like_cpp(&player, &plan);
+        // Full-stack merge must NEVER target (0, 0) / Head equipment slot 0.
+        assert_eq!(store_destination, None);
+        assert_eq!(merge_updates, vec![(5000, 9)]);
+
+        let (stored, merged) =
+            store_mail_item_with_plan_like_cpp(&mut player, mail_item, None, &plan);
+        assert!(stored.is_empty());
+        assert_eq!(merged, vec![(existing_stack_guid, 9)]);
+        assert_eq!(
+            player
+                .trade_item_at_like_cpp(INVENTORY_SLOT_BAG_0, 0)
+                .map(|it| it.object().guid()),
+            Some(head_guid),
+            "equipped Head slot 0 must remain intact after full-stack merge"
+        );
+        assert_eq!(
+            player
+                .trade_item_at_like_cpp(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+                .map(Item::count),
+            Some(9)
+        );
+        assert!(
+            !player
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .contains_key(&mail_item_guid)
+        );
+    }
+
+    #[test]
+    fn mail_take_item_partial_merge_updates_existing_stack_and_stores_remainder_safely() {
+        let player_guid = ObjectGuid::create_player(1, 43);
+        let mut player = Player::new(Some(1), false);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
+        player.set_inventory_slot_count(16);
+
+        let head_guid = ObjectGuid::create_item(1, 2001);
+        assert!(player.trade_store_item_like_cpp(
+            make_item(2001, 1000, player_guid, 1),
+            2001,
+            None,
+            INVENTORY_SLOT_BAG_0,
+            0,
+        ));
+        assert!(player.trade_store_item_like_cpp(
+            make_item(5001, 2589, player_guid, 18),
+            5001,
+            None,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+        ));
+
+        let mail_item = make_item(7602, 2589, player_guid, 5);
+        let (template_fn, limit_fn) = test_catalogs();
+        let catalogs = TradeStoreCatalogsLikeCpp {
+            template: &template_fn,
+            limit_category: &limit_fn,
+        };
+        let plan =
+            plan_trade_receive_like_cpp(&player, &[], std::slice::from_ref(&mail_item), &catalogs)
+                .unwrap()
+                .pop()
+                .unwrap();
+
+        let (store_destination, merge_updates) =
+            plan_mail_take_item_persistence_like_cpp(&player, &plan);
+        assert_eq!(merge_updates, vec![(5001, 20)]);
+        assert_eq!(
+            store_destination,
+            Some((0, INVENTORY_SLOT_ITEM_START + 1, 3))
+        );
+
+        let (stored, merged) =
+            store_mail_item_with_plan_like_cpp(&mut player, mail_item, None, &plan);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].count(), 3);
+        assert_eq!(
+            player
+                .trade_item_at_like_cpp(INVENTORY_SLOT_BAG_0, 0)
+                .map(|it| it.object().guid()),
+            Some(head_guid)
+        );
+    }
+
+    #[test]
+    fn mail_money_reconciliation_applies_pending_loot_completion_once() {
+        let mut player = Player::new(Some(1), false);
+        player.set_money(1_000);
+        let completion = DurableLootMoneyCompletionLikeCpp {
+            durable_money_before: 1_000,
+            durable_money_after: 1_250,
+            durable_applied_amount: 250,
+            applied: Arc::new(AtomicBool::new(false)),
+        };
+        assert!(apply_pending_durable_loot_money_completion_like_cpp(
+            &mut player,
+            &completion
+        ));
+        assert_eq!(player.money(), 1_250);
+        assert!(!apply_pending_durable_loot_money_completion_like_cpp(
+            &mut player,
+            &completion
+        ));
+        assert_eq!(player.money(), 1_250);
     }
 }
