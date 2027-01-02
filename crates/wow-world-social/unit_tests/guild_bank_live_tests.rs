@@ -283,6 +283,8 @@ fn make_bank_host(
     player.unit_mut().set_health(100);
     player.unit_mut().set_faction(35);
     player.set_money(money);
+    player.set_inventory_slot_count(16);
+    player.set_guild_id_like_cpp(guild_id);
     player.unit_mut().world_mut().set_map(0, 0).unwrap();
     player.unit_mut().world_mut().relocate(Position::ZERO);
     player.unit_mut().world_mut().object_mut().add_to_world();
