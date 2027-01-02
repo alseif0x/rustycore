@@ -32,6 +32,7 @@ ROOT_MARKDOWN = {"AGENTS.md", "CLAUDE.md", "CLAUDE_PLAN_AUTONOMO.md", "CONTRIBUT
 ESTABLISHED_MARKDOWN_PREFIXES = (".agents/", ".claude/", ".github/", "docs/")
 WORKSPACE_SOURCES = ("crates/",)
 MIGRATION_INPUT_PREFIXES = ("database/migrations/", "sql/updates/")
+BOOTSTRAP_MANIFEST_FILES = {"database/baseline-manifest.toml"}
 SQL_CHECKER = "tools/modules/check_sql_compositor.py"
 CAPTURE_FLOWS = Path("crates/capture-diff/flows")
 AUDITED_FLOWS = {"loot-single-item-claim", "creature-spell-casting"}
@@ -80,7 +81,7 @@ def capture_contract(name):
 def workspace_input(path):
     if path.startswith("crates/wow-world/_attic/") and path.endswith(".md"):
         return False
-    return path.startswith(WORKSPACE_SOURCES + MIGRATION_INPUT_PREFIXES)
+    return path.startswith(WORKSPACE_SOURCES + MIGRATION_INPUT_PREFIXES) or path in BOOTSTRAP_MANIFEST_FILES
 
 
 def resolve_affected_packages(files):
@@ -97,9 +98,12 @@ def resolve_affected_packages(files):
                      for k, p in packages.items()), key=lambda item: -len(item[0].parts))
     selected = set()
     database_owner = next((k for k, p in packages.items() if p["name"] == "wow-database"), None)
+    bootstrap_owner = next((k for k, p in packages.items() if p["name"] == "rustycore-db"), None)
     for path in inputs:
         if path.startswith(MIGRATION_INPUT_PREFIXES):
             owner = database_owner
+        elif path in BOOTSTRAP_MANIFEST_FILES:
+            owner = bootstrap_owner
         else:
             owner = next((key for directory, key in owners if Path(path).is_relative_to(directory)), None)
         if owner is None:
@@ -256,7 +260,7 @@ def build_plan(files, base, head):
                                                    "--jobs", os.environ.get("CARGO_BUILD_JOBS", "2")]))
     for path in files:
         standalone_doc = established_markdown(path)
-        if (path in GLOBAL_BUILD | MODULE_INPUTS | REPO_CONFIG_FILES or standalone_doc
+        if (path in GLOBAL_BUILD | MODULE_INPUTS | REPO_CONFIG_FILES | BOOTSTRAP_MANIFEST_FILES or standalone_doc
                 or path in workflows
                 or path.startswith(WORKSPACE_SOURCES + MIGRATION_INPUT_PREFIXES + REPO_CONFIG_PREFIXES
                                    + (".cargo/", "proto/", "tools/architecture/",

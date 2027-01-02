@@ -442,6 +442,18 @@ class FullValidationTests(unittest.TestCase):
         self.assertIn("Affected test targets: cargo test --locked --all-targets -p wow-database", plan)
         self.assertNotIn("Coverage required", plan)
 
+    def test_baseline_manifest_maps_to_rustycore_db(self):
+        self.package("rustycore-db", "", "pub fn ok() -> bool { true }\n")
+        self.run_cmd("cargo", "generate-lockfile", "--offline")
+        self.run_cmd("cargo", "fmt", "--all")
+        self.commit()
+        base = self.run_cmd("git", "rev-parse", "HEAD").strip()
+        self.write("database/baseline-manifest.toml", "schema_version = 1\n")
+        self.commit()
+        plan = self.run_cmd(RUNNER, "--base", base, "--part", "build", "--plan")
+        self.assertIn("Affected test targets: cargo test --locked --all-targets -p rustycore-db", plan)
+        self.assertNotIn("Coverage required", plan)
+
 
 if __name__ == "__main__":
     unittest.main()
