@@ -446,6 +446,9 @@ impl CalendarAddEventInviteInfo {
     }
 }
 
+/// C++ `CALENDAR_MAX_INVITES` cap (`CalendarMgr.h:136`, `CalendarPackets.h:82`).
+pub const CALENDAR_MAX_INVITES_LIKE_CPP: usize = 100;
+
 /// C++ `WorldPackets::Calendar::CalendarAddEvent`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalendarAddEvent {
@@ -470,12 +473,20 @@ impl ClientPacket for CalendarAddEvent {
         let time_packed = pkt.read_uint32()?;
         let flags = pkt.read_uint32()?;
         let invite_count = pkt.read_uint32()? as usize;
+        if invite_count > CALENDAR_MAX_INVITES_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: invite_count,
+                max: CALENDAR_MAX_INVITES_LIKE_CPP,
+            });
+        }
         let title_len = pkt.read_bits(8)? as usize;
         let description_len = pkt.read_bits(11)? as usize;
-        let mut invites = Vec::with_capacity(invite_count);
-        for _ in 0..invite_count {
-            invites.push(CalendarAddEventInviteInfo::read(pkt)?);
-        }
+        let invites = pkt.read_vec_bounded(
+            invite_count,
+            CALENDAR_MAX_INVITES_LIKE_CPP,
+            5,
+            CalendarAddEventInviteInfo::read,
+        )?;
         let title = pkt.read_string(title_len)?;
         let description = pkt.read_string(description_len)?;
         let max_size = pkt.read_uint32()?;

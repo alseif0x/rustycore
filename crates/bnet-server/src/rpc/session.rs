@@ -13,11 +13,17 @@ use std::collections::HashMap;
 use std::fmt;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use wow_proto::bgs::protocol::Header;
 use wow_proto::{RESPONSE_SERVICE_ID, service_hash};
 
 use crate::state::{AccountInfo, AppState};
+
+/// Maximum BNet RPC frame payload size allowed before allocation (1 MiB).
+pub const MAX_RPC_PAYLOAD_SIZE: usize = 1_048_576;
+/// Pre-authentication read timeout for BNet RPC frames.
+pub const RPC_PRE_AUTH_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Service handler error that should be returned as a BNet RPC status code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,36 +105,15 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RpcSession<S> {
     /// Main session loop — read and dispatch messages.
     pub async fn run(&mut self) -> Result<()> {
         loop {
-            // Read 2-byte header length (big-endian)
-            let header_len = self
-                .stream
-                .read_u16()
-                .await
-                .context("Failed to read header length")? as usize;
-
-            if header_len == 0 || header_len > 65535 {
-                bail!("Invalid header length: {header_len}");
-            }
-
-            // Read header bytes
-            let mut header_buf = vec![0u8; header_len];
-            self.stream
-                .read_exact(&mut header_buf)
-                .await
-                .context("Failed to read header")?;
-
-            let header = Header::decode(header_buf.as_slice())
-                .context("Failed to decode protobuf header")?;
-
-            // Read payload
-            let payload_size = header.size.unwrap_or(0) as usize;
-            let mut payload = vec![0u8; payload_size];
-            if payload_size > 0 {
-                self.stream
-                    .read_exact(&mut payload)
-                    .await
-                    .context("Failed to read payload")?;
-            }
+            let read_timeout = if self.authed {
+                None
+            } else {
+                Some(RPC_PRE_AUTH_READ_TIMEOUT)
+            };
+            let (header_buf, header, payload) =
+                read_rpc_frame(&mut self.stream, read_timeout).await?;
+            let header_len = header_buf.len();
+            let payload_size = payload.len();
 
             // Log every incoming message with hex
             let header_hex = header_buf
@@ -322,5 +307,130 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RpcSession<S> {
     /// Get the client address.
     pub fn addr(&self) -> SocketAddr {
         self.addr
+    }
+}
+
+async fn read_rpc_frame<S>(
+    stream: &mut S,
+    read_timeout: Option<Duration>,
+) -> Result<(Vec<u8>, Header, Vec<u8>)>
+where
+    S: AsyncRead + Unpin,
+{
+    match read_timeout {
+        Some(timeout) => tokio::time::timeout(timeout, read_rpc_frame_inner(stream))
+            .await
+            .context("Timed out waiting for pre-auth RPC frame")?,
+        None => read_rpc_frame_inner(stream).await,
+    }
+}
+
+async fn read_rpc_frame_inner<S>(stream: &mut S) -> Result<(Vec<u8>, Header, Vec<u8>)>
+where
+    S: AsyncRead + Unpin,
+{
+    // Read 2-byte header length (big-endian)
+    let header_len = usize::from(
+        stream
+            .read_u16()
+            .await
+            .context("Failed to read header length")?,
+    );
+    if header_len == 0 {
+        bail!("Invalid header length: {header_len}");
+    }
+
+    // Read header bytes
+    let mut header_buf = vec![0u8; header_len];
+    stream
+        .read_exact(&mut header_buf)
+        .await
+        .context("Failed to read header")?;
+
+    let header =
+        Header::decode(header_buf.as_slice()).context("Failed to decode protobuf header")?;
+
+    // Enforce payload size cap BEFORE allocating
+    let payload_size = header.size.unwrap_or(0) as usize;
+    if payload_size > MAX_RPC_PAYLOAD_SIZE {
+        bail!(
+            "RPC payload size {payload_size} exceeds maximum allowed ({MAX_RPC_PAYLOAD_SIZE} bytes)"
+        );
+    }
+
+    let mut payload = vec![0u8; payload_size];
+    if payload_size > 0 {
+        stream
+            .read_exact(&mut payload)
+            .await
+            .context("Failed to read payload")?;
+    }
+
+    Ok((header_buf, header, payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_RPC_PAYLOAD_SIZE, read_rpc_frame};
+    use prost::Message;
+    use std::time::Duration;
+    use wow_proto::bgs::protocol::Header;
+
+    fn encode_frame(header: &Header, payload: &[u8]) -> Vec<u8> {
+        let header_bytes = header.encode_to_vec();
+        let header_len = header_bytes.len() as u16;
+        let mut frame = Vec::with_capacity(2 + header_bytes.len() + payload.len());
+        frame.extend_from_slice(&header_len.to_be_bytes());
+        frame.extend_from_slice(&header_bytes);
+        frame.extend_from_slice(payload);
+        frame
+    }
+
+    #[tokio::test]
+    async fn read_rpc_frame_rejects_oversized_payload_before_allocating() {
+        for oversized in [MAX_RPC_PAYLOAD_SIZE as u32 + 1, u32::MAX] {
+            let header = Header {
+                service_id: 0,
+                token: 1,
+                size: Some(oversized),
+                ..Default::default()
+            };
+            let frame = encode_frame(&header, &[]);
+            let mut cursor = frame.as_slice();
+            let err = read_rpc_frame(&mut cursor, Some(Duration::from_secs(5)))
+                .await
+                .expect_err("oversized RPC header.size must be rejected");
+            assert!(err.to_string().contains("exceeds maximum allowed"));
+        }
+    }
+
+    #[tokio::test]
+    async fn read_rpc_frame_times_out_when_pre_auth_peer_stalls() {
+        let (mut server, _client) = tokio::io::duplex(64);
+        let err = read_rpc_frame(&mut server, Some(Duration::from_millis(20)))
+            .await
+            .expect_err("stalled pre-auth stream must time out");
+        assert!(err.to_string().contains("Timed out"));
+    }
+
+    #[tokio::test]
+    async fn read_rpc_frame_accepts_valid_frame_within_limit() {
+        let payload = b"hello-rpc";
+        let header = Header {
+            service_id: 0,
+            service_hash: Some(0x1234_5678),
+            method_id: Some(1),
+            token: 7,
+            size: Some(payload.len() as u32),
+            ..Default::default()
+        };
+        let frame = encode_frame(&header, payload);
+        let mut cursor = frame.as_slice();
+        let (_raw_hdr, decoded, decoded_payload) =
+            read_rpc_frame(&mut cursor, Some(Duration::from_secs(5)))
+                .await
+                .expect("valid RPC frame");
+        assert_eq!(decoded.token, 7);
+        assert_eq!(decoded_payload, payload);
     }
 }

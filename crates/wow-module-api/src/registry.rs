@@ -17,7 +17,7 @@ use crate::creature::{CreatureAddedToWorldSnapshot, CreatureDiedSnapshot, Creatu
 use crate::decision::ChatDecision;
 use crate::effect::{
     EffectBatch, HookOutcome, ModuleEffectError, NotificationEffect, PlayerLoginEffects,
-    ScopedEffects, validated,
+    ScopedEffects, finish_dispatch, validated,
 };
 use crate::encounter::{EncounterHost, EncounterId};
 use crate::hook::{PlayerLoginModule, PlayerLoginSnapshot};
@@ -1055,13 +1055,12 @@ impl ModuleRegistry {
     }
 
     /// Visit, in `ModuleId` order, every enabled module offering one
-    /// notification family, then validate the batch as a whole.
+    /// notification family, validating each module's queued effects
+    /// independently.
     ///
-    /// Each callback runs under its own `catch_unwind`. `AssertUnwindSafe` is
-    /// sound here because nothing a panicking callback could leave half-done
-    /// is observed again: the effects it queued are truncated away, and the
-    /// module is disabled so its own state is never read again. The other
-    /// modules and the owner only see the batch.
+    /// Each callback runs under its own `catch_unwind` against a per-module
+    /// scratch batch. `AssertUnwindSafe` is sound because a panicking module's
+    /// scratch batch is dropped and the module is disabled for the process.
     fn dispatch_notifications<M: ?Sized>(
         &self,
         family: impl Fn(&ModuleHooks) -> Option<&Arc<M>>,
@@ -1120,8 +1119,7 @@ impl ModuleRegistry {
     }
 
     /// The one dispatch loop every family shares: `ModuleId` order, one
-    /// `catch_unwind` per callback, then whole-batch validation. With
-    /// `timings`, each callback's duration is recorded under its module.
+    /// `catch_unwind` and per-module scratch validation per callback.
     fn dispatch_family<M: ?Sized, E: crate::effect::ValidatedEffect>(
         &self,
         family: impl Fn(&ModuleHooks) -> Option<&Arc<M>>,
@@ -1130,11 +1128,9 @@ impl ModuleRegistry {
     ) -> HookOutcome<E> {
         let mut batch = EffectBatch::default();
         let mut disabled = Vec::new();
+        let mut rejected = Vec::new();
         if !self.has_modules.load(Ordering::Acquire) {
-            return HookOutcome {
-                effects: validated(batch),
-                disabled,
-            };
+            return finish_dispatch(batch, disabled, rejected);
         }
         let table = self.snapshot();
         for (id, entry) in table.iter() {
@@ -1144,24 +1140,25 @@ impl ModuleRegistry {
             let Some(module) = family(&entry.hooks) else {
                 continue;
             };
-            let mark = batch.len();
+            let mut module_batch = EffectBatch::default();
             let started = timings.is_some().then(Instant::now);
             let completed = catch_unwind(AssertUnwindSafe(|| {
                 let _scope = CallbackScope::enter();
-                call(module, &mut batch, id.clone());
+                call(module, &mut module_batch, id.clone());
             }));
             if let (Some(timings), Some(started)) = (timings.as_deref_mut(), started) {
                 timings.push((id.clone(), started.elapsed()));
             }
             if completed.is_err() {
-                batch.truncate(mark);
                 entry.disabled.store(true, Ordering::Release);
                 disabled.push(id.clone());
+                continue;
+            }
+            match validated(module_batch) {
+                Ok(valid) => batch.extend(valid),
+                Err(error) => rejected.push(error),
             }
         }
-        HookOutcome {
-            effects: validated(batch),
-            disabled,
-        }
+        finish_dispatch(batch, disabled, rejected)
     }
 }

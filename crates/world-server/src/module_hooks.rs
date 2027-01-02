@@ -575,7 +575,14 @@ impl WorldModuleHooksLikeCpp {
         }
         let mut warnings = Vec::new();
         let effects = match outcome.effects {
-            Ok(effects) => effects,
+            Ok(effects) => {
+                for error in &outcome.rejected {
+                    warnings.push(ApplyWarningLikeCpp::BatchRejected {
+                        error: error.to_string(),
+                    });
+                }
+                effects
+            }
             Err(error) => {
                 warnings.push(ApplyWarningLikeCpp::BatchRejected {
                     error: error.to_string(),

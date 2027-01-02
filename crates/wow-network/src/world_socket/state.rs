@@ -39,6 +39,9 @@ pub(super) const DEFAULT_MAX_OVERSPEED_PINGS_LIKE_CPP: u32 = 2;
 
 pub(super) const OVERSPEED_PING_WINDOW_LIKE_CPP: Duration = Duration::from_secs(27);
 
+/// Maximum wall-clock time allowed for each pre-authentication handshake I/O phase.
+pub const PRE_AUTH_TIMEOUT: Duration = Duration::from_secs(15);
+
 pub(super) const REALM_CONNECTION_ID_LIKE_CPP: u32 = 0;
 
 pub(super) const INSTANCE_CONNECTION_ID_LIKE_CPP: u32 = 1;
@@ -303,6 +306,9 @@ pub enum WorldSocketError {
 
     #[error("unknown opcode: 0x{0:04X}")]
     UnknownOpcode(u16),
+
+    #[error("pre-authentication handshake timed out")]
+    PreAuthTimeout,
 
     #[error("connection closed")]
     Closed,
@@ -851,12 +857,21 @@ pub fn sign_enable_encryption(encrypt_key: &[u8; 16], enabled: bool) -> [u8; 64]
     )
 }
 
-/// Convert a hex string to bytes.
-pub(super) fn hex_to_bytes(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0))
-        .collect()
+/// Convert an even-length ASCII hex string to bytes without panicking.
+///
+/// Returns `None` if `hex` has odd length, contains non-ASCII characters,
+/// or contains invalid hexadecimal digits.
+pub(super) fn hex_to_bytes(hex: &str) -> Option<Vec<u8>> {
+    if !hex.is_ascii() || !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    let bytes = hex.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let s = std::str::from_utf8(pair).ok()?;
+        out.push(u8::from_str_radix(s, 16).ok()?);
+    }
+    Some(out)
 }
 
 pub(super) fn account_ip_lock_rejects_like_cpp(

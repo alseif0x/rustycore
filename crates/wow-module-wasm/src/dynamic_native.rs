@@ -15,34 +15,36 @@
 //! # Safe hot-reload lifetime
 //! On Linux, `dlopen` caches libraries by path/inode. To guarantee hot-reload
 //! loads fresh machine code when an operator replaces a `.so` file in place,
-//! each load stages a private copy in `std::env::temp_dir()` and owns the
-//! `dlopen` handle inside an `Arc`-shared [`DynamicLibraryHandle`]. `dlclose`
-//! and staged-file removal execute in `Drop` only after every in-flight
-//! callback on the previous generation has completed.
+//! each load stages a private copy in a `0700` staging directory (derived from
+//! `RUSTYCORE_MODULE_STAGING_DIR` or `<module_parent>/.rustycore-staging`,
+//! never world-writable `/tmp`) using `O_CREAT | O_EXCL | O_NOFOLLOW` and owns
+//! the `dlopen` handle inside an `Arc`-shared [`DynamicLibraryHandle`].
+//! `dlclose` and staged-file removal execute in `Drop` only after every
+//! in-flight callback on the previous generation has completed.
 
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use thiserror::Error;
 use tracing::warn;
 use wow_module_api::{
-    ChatDecision, ChatMessageSnapshot, ChatModule, ExecutorKind, ModuleDescriptor, ModuleHooks,
-    ModuleId, ModuleRegistrationError, ModuleRegistry, ModuleRuntimeHost, PlayerLoginModule,
-    PlayerLoginSnapshot, ScopedEffects, StateKey, StateScope, StateValue, XpGainSnapshot,
-    XpPolicyContribution, XpPolicyModule,
+    ChatDecision, ChatMessageSnapshot, ChatModule, ExecutorKind, MAX_SYSTEM_MESSAGE_BYTES,
+    ModuleDescriptor, ModuleHooks, ModuleId, ModuleRegistrationError, ModuleRegistry,
+    ModuleRuntimeHost, PlayerLoginModule, PlayerLoginSnapshot, ScopedEffects, StateKey, StateScope,
+    StateValue, XpGainSnapshot, XpPolicyContribution, XpPolicyModule,
 };
 
 use crate::WasmExecutionLimits;
-use crate::abi::{WasmCapabilities, decode_xp_contribution, encode_chat_kind, encode_xp_source};
+use crate::abi::{
+    WasmCapabilities, decode_xp_contribution, encode_chat_kind, encode_xp_source,
+    validate_guest_self_message,
+};
 
 /// Supported Dynamic Native C-ABI version (`include/rustycore_native_abi.h`).
 pub const DYNAMIC_NATIVE_ABI_VERSION: i32 = 1;
-
-static STAGED_LIB_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Errors returned while loading or validating a Dynamic Native `.so` module.
 #[derive(Debug, Error)]
@@ -125,22 +127,29 @@ unsafe extern "C" fn host_emit_self_message_cb(
     ptr: *const c_char,
     len: i32,
 ) -> i32 {
-    if host_ctx.is_null() {
-        return -1;
-    }
-    // SAFETY: `host_ctx` points to the stack-pinned `NativeCallContext` created by this adapter.
-    let ctx = unsafe { &mut *host_ctx.cast::<NativeCallContext>() };
-    if !ctx.consume_action() {
-        return -2;
-    }
-    let Some(bytes) = (unsafe { read_c_bytes(ptr, len, ctx.limits.max_message_bytes) }) else {
-        return -1;
-    };
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return -3;
-    };
-    ctx.pending_messages.push(text.to_owned());
-    0
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if host_ctx.is_null() {
+            return -1;
+        }
+        // SAFETY: `host_ctx` points to the stack-pinned `NativeCallContext` created by this adapter.
+        let ctx = unsafe { &mut *host_ctx.cast::<NativeCallContext>() };
+        if !ctx.consume_action() {
+            return -2;
+        }
+        let max_bytes = ctx.limits.max_message_bytes.min(MAX_SYSTEM_MESSAGE_BYTES);
+        let Some(bytes) = (unsafe { read_c_bytes(ptr, len, max_bytes) }) else {
+            return -1;
+        };
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return -3;
+        };
+        if let Err(code) = validate_guest_self_message(text, max_bytes) {
+            return code;
+        }
+        ctx.pending_messages.push(text.to_owned());
+        0
+    }))
+    .unwrap_or(-6)
 }
 
 unsafe extern "C" fn host_state_get_u64_cb(
@@ -148,25 +157,28 @@ unsafe extern "C" fn host_state_get_u64_cb(
     key_ptr: *const c_char,
     key_len: i32,
 ) -> i64 {
-    if host_ctx.is_null() {
-        return -1;
-    }
-    // SAFETY: `host_ctx` points to the active `NativeCallContext`.
-    let ctx = unsafe { &*host_ctx.cast::<NativeCallContext>() };
-    let Some(bytes) = (unsafe { read_c_bytes(key_ptr, key_len, 64) }) else {
-        return -1;
-    };
-    let Ok(key_str) = std::str::from_utf8(bytes) else {
-        return -1;
-    };
-    let Ok(key) = StateKey::new(key_str) else {
-        return -1;
-    };
-    let scope = StateScope::Character(ctx.character_guid);
-    match ctx.runtime.get_state(&ctx.module_id, &scope, &key) {
-        Ok(Some(StateValue::U64(v))) => v as i64,
-        _ => -1,
-    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if host_ctx.is_null() {
+            return -1;
+        }
+        // SAFETY: `host_ctx` points to the active `NativeCallContext`.
+        let ctx = unsafe { &*host_ctx.cast::<NativeCallContext>() };
+        let Some(bytes) = (unsafe { read_c_bytes(key_ptr, key_len, 64) }) else {
+            return -1;
+        };
+        let Ok(key_str) = std::str::from_utf8(bytes) else {
+            return -1;
+        };
+        let Ok(key) = StateKey::new(key_str) else {
+            return -1;
+        };
+        let scope = StateScope::Character(ctx.character_guid);
+        match ctx.runtime.get_state(&ctx.module_id, &scope, &key) {
+            Ok(Some(StateValue::U64(v))) => v as i64,
+            _ => -1,
+        }
+    }))
+    .unwrap_or(-1)
 }
 
 unsafe extern "C" fn host_state_set_u64_cb(
@@ -175,34 +187,37 @@ unsafe extern "C" fn host_state_set_u64_cb(
     key_len: i32,
     value: i64,
 ) -> i32 {
-    if host_ctx.is_null() {
-        return -1;
-    }
-    if value < 0 {
-        return -4;
-    }
-    // SAFETY: `host_ctx` points to the active `NativeCallContext`.
-    let ctx = unsafe { &mut *host_ctx.cast::<NativeCallContext>() };
-    if !ctx.consume_action() {
-        return -2;
-    }
-    let Some(bytes) = (unsafe { read_c_bytes(key_ptr, key_len, 64) }) else {
-        return -1;
-    };
-    let Ok(key_str) = std::str::from_utf8(bytes) else {
-        return -1;
-    };
-    let Ok(key) = StateKey::new(key_str) else {
-        return -1;
-    };
-    let scope = StateScope::Character(ctx.character_guid);
-    match ctx
-        .runtime
-        .set_state(&ctx.module_id, scope, key, StateValue::U64(value as u64))
-    {
-        Ok(()) => 0,
-        Err(_) => -5,
-    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if host_ctx.is_null() {
+            return -1;
+        }
+        if value < 0 {
+            return -4;
+        }
+        // SAFETY: `host_ctx` points to the active `NativeCallContext`.
+        let ctx = unsafe { &mut *host_ctx.cast::<NativeCallContext>() };
+        if !ctx.consume_action() {
+            return -2;
+        }
+        let Some(bytes) = (unsafe { read_c_bytes(key_ptr, key_len, 64) }) else {
+            return -1;
+        };
+        let Ok(key_str) = std::str::from_utf8(bytes) else {
+            return -1;
+        };
+        let Ok(key) = StateKey::new(key_str) else {
+            return -1;
+        };
+        let scope = StateScope::Character(ctx.character_guid);
+        match ctx
+            .runtime
+            .set_state(&ctx.module_id, scope, key, StateValue::U64(value as u64))
+        {
+            Ok(()) => 0,
+            Err(_) => -5,
+        }
+    }))
+    .unwrap_or(-6)
 }
 
 #[cfg(unix)]
@@ -221,18 +236,8 @@ unsafe impl Sync for DynamicLibraryHandle {}
 
 #[cfg(unix)]
 impl DynamicLibraryHandle {
-    fn open_staged(source_path: &Path) -> Result<Self, DynamicNativeError> {
-        let bytes = std::fs::read(source_path).map_err(|source| DynamicNativeError::StageIo {
-            path: source_path.to_path_buf(),
-            source,
-        })?;
-        let seq = STAGED_LIB_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let pid = std::process::id();
-        let staged_path = std::env::temp_dir().join(format!("rustycore-dynmod-{pid}-{seq}.so"));
-        std::fs::write(&staged_path, &bytes).map_err(|source| DynamicNativeError::StageIo {
-            path: staged_path.clone(),
-            source,
-        })?;
+    fn open_staged_bytes(source_path: &Path, bytes: &[u8]) -> Result<Self, DynamicNativeError> {
+        let staged_path = crate::native_staging::stage_shared_object(source_path, bytes)?;
 
         let c_path = CString::new(staged_path.as_os_str().as_encoded_bytes()).map_err(|_| {
             let _ = std::fs::remove_file(&staged_path);
@@ -433,7 +438,8 @@ pub struct DynamicNativeLoadedModule {
 }
 
 impl DynamicNativeLoadedModule {
-    /// Load, ABI-probe, and verify a dynamic native C-ABI v1 shared object (`.so`).
+    /// Load, ABI-probe, and verify a dynamic native C-ABI v1 shared object (`.so`)
+    /// from disk by reading it once and staging those exact bytes.
     #[cfg(unix)]
     pub fn load_from_path(
         descriptor: ModuleDescriptor,
@@ -441,7 +447,25 @@ impl DynamicNativeLoadedModule {
         runtime: Arc<ModuleRuntimeHost>,
         limits: WasmExecutionLimits,
     ) -> Result<Self, DynamicNativeError> {
-        let library = DynamicLibraryHandle::open_staged(path)?;
+        let bytes = std::fs::read(path).map_err(|source| DynamicNativeError::StageIo {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Self::load_from_bytes(descriptor, path, &bytes, runtime, limits)
+    }
+
+    /// Load, ABI-probe, and verify a dynamic native C-ABI v1 shared object from
+    /// already-read bytes, eliminating double-read TOCTOU races between
+    /// fingerprinting and `dlopen` staging.
+    #[cfg(unix)]
+    pub fn load_from_bytes(
+        descriptor: ModuleDescriptor,
+        source_path: &Path,
+        bytes: &[u8],
+        runtime: Arc<ModuleRuntimeHost>,
+        limits: WasmExecutionLimits,
+    ) -> Result<Self, DynamicNativeError> {
+        let library = DynamicLibraryHandle::open_staged_bytes(source_path, bytes)?;
 
         let abi_ptr = library.symbol("rustycore_native_abi_version")?;
         // SAFETY: symbol matches the C-ABI v1 `int32_t (*)(void)` contract.
@@ -504,6 +528,17 @@ impl DynamicNativeLoadedModule {
     pub fn load_from_path(
         _descriptor: ModuleDescriptor,
         _path: &Path,
+        _runtime: Arc<ModuleRuntimeHost>,
+        _limits: WasmExecutionLimits,
+    ) -> Result<Self, DynamicNativeError> {
+        Err(DynamicNativeError::UnsupportedPlatform)
+    }
+
+    #[cfg(not(unix))]
+    pub fn load_from_bytes(
+        _descriptor: ModuleDescriptor,
+        _source_path: &Path,
+        _bytes: &[u8],
         _runtime: Arc<ModuleRuntimeHost>,
         _limits: WasmExecutionLimits,
     ) -> Result<Self, DynamicNativeError> {

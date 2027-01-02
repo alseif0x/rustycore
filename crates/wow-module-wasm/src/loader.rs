@@ -293,9 +293,10 @@ fn load_and_register_specs(
                     source,
                 }
             })?;
-        let loaded = DynamicNativeLoadedModule::load_from_path(
+        let loaded = DynamicNativeLoadedModule::load_from_bytes(
             descriptor,
             &spec.path,
+            &bytes,
             Arc::clone(&runtime),
             parsed.limits,
         )

@@ -172,15 +172,26 @@ async fn main() -> Result<()> {
     let rest_drain = rest::RestDrain::new();
     let rest_state = Arc::clone(&state);
     let rest_drain_for_accept = rest_drain.clone();
+    let rest_conn_limit = Arc::new(tokio::sync::Semaphore::new(
+        rest::MAX_CONCURRENT_REST_CONNECTIONS,
+    ));
     let mut rest_handle = tokio::spawn(async move {
         loop {
             match rest_listener.accept().await {
                 Ok((stream, addr)) => {
+                    let Ok(permit) = Arc::clone(&rest_conn_limit).try_acquire_owned() else {
+                        tracing::warn!(
+                            "REST: connection limit reached ({}), dropping {addr}",
+                            rest::MAX_CONCURRENT_REST_CONNECTIONS
+                        );
+                        continue;
+                    };
                     tracing::debug!("REST: new connection from {addr}");
                     let acceptor = rest_tls_acceptor.clone();
                     let state = Arc::clone(&rest_state);
                     let drain = rest_drain_for_accept.clone();
                     tokio::spawn(async move {
+                        let _permit = permit;
                         match state
                             .remote_ip_is_banned_like_cpp(&addr.ip().to_string())
                             .await
@@ -197,10 +208,19 @@ async fn main() -> Result<()> {
                             }
                         }
 
-                        let tls_stream = match acceptor.accept(stream).await {
-                            Ok(s) => s,
-                            Err(e) => {
+                        let tls_stream = match tokio::time::timeout(
+                            rest::REST_TLS_HANDSHAKE_TIMEOUT,
+                            acceptor.accept(stream),
+                        )
+                        .await
+                        {
+                            Ok(Ok(s)) => s,
+                            Ok(Err(e)) => {
                                 tracing::debug!("REST TLS handshake failed from {addr}: {e}");
+                                return;
+                            }
+                            Err(_) => {
+                                tracing::debug!("REST TLS handshake timed out from {addr}");
                                 return;
                             }
                         };
@@ -212,6 +232,7 @@ async fn main() -> Result<()> {
                 }
                 Err(e) => {
                     tracing::error!("REST accept error: {e}");
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                 }
             }
         }
@@ -673,8 +694,13 @@ fn decrypt_pkcs8_private_key_pem_like_cpp(pem: &str, password: &str) -> Result<V
 
 /// Periodically clean up expired bans.
 fn start_ban_expiry_timer(state: Arc<AppState>, interval_secs: u64) {
+    let Some(duration) = ban_expiry_interval_duration(interval_secs) else {
+        tracing::warn!("BanExpiryCheckInterval is 0; ban expiry timer disabled");
+        return;
+    };
+
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(std::time::Duration::from_secs(interval_secs));
+        let mut interval = tokio::time::interval(duration);
         loop {
             interval.tick().await;
             let stmt = state.login_db.prepare(LoginStatements::DEL_EXPIRED_IP_BANS);
@@ -695,6 +721,14 @@ fn start_ban_expiry_timer(state: Arc<AppState>, interval_secs: u64) {
             }
         }
     });
+}
+
+fn ban_expiry_interval_duration(interval_secs: u64) -> Option<std::time::Duration> {
+    if interval_secs == 0 {
+        None
+    } else {
+        Some(std::time::Duration::from_secs(interval_secs))
+    }
 }
 
 /// Periodically ping LoginDatabase like TrinityCore's `KeepDatabaseAliveHandler`.

@@ -69,6 +69,9 @@ impl ServerPacket for MountResult {
     }
 }
 
+/// C++ `Array<int32, 2> SpellVisualKitIDs` cap (`MiscPackets.h:830`).
+pub const MAX_MOUNT_SPECIAL_VISUAL_KITS_LIKE_CPP: usize = 2;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MountSpecial {
     pub spell_visual_kit_ids: Vec<i32>,
@@ -81,11 +84,19 @@ impl ClientPacket for MountSpecial {
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         pkt.skip_opcode();
         let count = pkt.read_uint32()? as usize;
-        let sequence_variation = pkt.read_int32()?;
-        let mut spell_visual_kit_ids = Vec::with_capacity(count);
-        for _ in 0..count {
-            spell_visual_kit_ids.push(pkt.read_int32()?);
+        if count > MAX_MOUNT_SPECIAL_VISUAL_KITS_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: count,
+                max: MAX_MOUNT_SPECIAL_VISUAL_KITS_LIKE_CPP,
+            });
         }
+        let sequence_variation = pkt.read_int32()?;
+        let spell_visual_kit_ids = pkt.read_vec_bounded(
+            count,
+            MAX_MOUNT_SPECIAL_VISUAL_KITS_LIKE_CPP,
+            4,
+            WorldPacket::read_int32,
+        )?;
         Ok(Self {
             spell_visual_kit_ids,
             sequence_variation,

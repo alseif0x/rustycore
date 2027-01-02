@@ -472,3 +472,13 @@ fn prepare_join_realm_like_cpp_returns_server_addresses_and_name() {
     assert_eq!(json["families"][0]["addresses"][0]["ip"], "203.0.113.10");
     assert_eq!(json["families"][0]["addresses"][0]["port"], 8086);
 }
+
+#[test]
+fn realm_update_interval_guards_zero_duration_against_tokio_interval_panic() {
+    assert_eq!(realm_update_interval_duration(0), None);
+    assert_eq!(
+        realm_update_interval_duration(10),
+        Some(std::time::Duration::from_secs(10))
+    );
+    assert_eq!(parse_auth_seed_like_cpp("éééééééééééééééé"), [0; 16]);
+}

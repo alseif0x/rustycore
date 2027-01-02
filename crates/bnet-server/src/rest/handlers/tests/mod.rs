@@ -3,28 +3,48 @@
 //! Separated from handlers.rs under #687.
 
 use super::*;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 #[test]
-fn wrong_password_remote_ip_uses_forwarded_for_first_hop_like_cpp() {
-    let headers = HashMap::from([(
-        "x-forwarded-for".to_string(),
-        "198.51.100.7, 198.51.100.8".to_string(),
-    )]);
+fn bot_login_bypass_routes_are_not_routed_and_return_404() {
+    assert_eq!(resolve_rest_route("POST", "/login/srp/"), None);
+    assert_eq!(resolve_rest_route("POST", "/login/"), None);
+    assert_eq!(resolve_rest_route("GET", "/login/"), None);
+
+    let srp_resp = not_found_response("POST", "/login/srp/");
+    assert_eq!(srp_resp.status_code, 404);
+    assert_eq!(srp_resp.status_text, "Not Found");
+
+    let login_resp = not_found_response("POST", "/login/");
+    assert_eq!(login_resp.status_code, 404);
+    assert_eq!(login_resp.status_text, "Not Found");
 
     assert_eq!(
-        wrong_password_remote_ip_from_headers_like_cpp(&headers, "203.0.113.10"),
-        "198.51.100.7"
+        resolve_rest_route("GET", "/bnetserver/login/"),
+        Some(RestRoute::GetLoginForm)
+    );
+    assert_eq!(
+        resolve_rest_route("POST", "/bnetserver/login/"),
+        Some(RestRoute::PostLogin)
+    );
+    assert_eq!(
+        resolve_rest_route("POST", "/bnetserver/login/srp/"),
+        Some(RestRoute::PostLoginSrp)
     );
 }
 
 #[test]
-fn wrong_password_remote_ip_falls_back_to_external_address_like_cpp() {
-    let headers = HashMap::new();
+fn wrong_password_remote_ip_uses_peer_ip_and_ignores_forwarded_for() {
+    let peer_v4 = IpAddr::V4(Ipv4Addr::new(198, 51, 100, 42));
+    let peer_v6 = IpAddr::V6(Ipv6Addr::LOCALHOST);
+    let _spoofed_headers = HashMap::from([(
+        "x-forwarded-for".to_string(),
+        "203.0.113.99, 10.0.0.1".to_string(),
+    )]);
 
-    assert_eq!(
-        wrong_password_remote_ip_from_headers_like_cpp(&headers, "203.0.113.10"),
-        "203.0.113.10"
-    );
+    assert_eq!(wrong_password_remote_ip_like_cpp(peer_v4), "198.51.100.42");
+    assert_eq!(wrong_password_remote_ip_like_cpp(peer_v6), "::1");
+    assert_ne!(wrong_password_remote_ip_like_cpp(peer_v4), "203.0.113.99");
 }
 
 #[test]
@@ -43,23 +63,51 @@ fn login_form_headers_do_not_set_cookie_like_cpp() {
 }
 
 #[test]
-fn srp_challenge_headers_do_not_set_cookie_like_cpp() {
-    let headers = srp_challenge_headers_like_cpp();
+fn srp_challenge_headers_set_secure_httponly_samesite_cookie() {
+    let headers = srp_challenge_headers_with_cookie("ABCD1234");
 
     assert_eq!(
         headers,
-        vec![("Content-Type", "application/json;charset=utf-8".to_string())]
+        vec![
+            ("Content-Type", "application/json;charset=utf-8".to_string()),
+            (
+                "Set-Cookie",
+                "JSESSIONID=ABCD1234; Path=/bnetserver; HttpOnly; Secure; SameSite=Lax".to_string(),
+            ),
+        ]
     );
-    assert!(
-        !headers
-            .iter()
-            .any(|(name, _)| name.eq_ignore_ascii_case("Set-Cookie"))
+}
+
+#[test]
+fn extract_cookie_reads_srp_session_cookie_and_ignores_other_cookies() {
+    let headers = HashMap::from([(
+        "cookie".to_string(),
+        "foo=bar; JSESSIONID=DEADBEEF1234; theme=dark".to_string(),
+    )]);
+    assert_eq!(
+        extract_cookie(&headers, SRP_SESSION_COOKIE_NAME),
+        Some("DEADBEEF1234")
     );
+
+    let empty = HashMap::from([("cookie".to_string(), "JSESSIONID=   ".to_string())]);
+    assert_eq!(extract_cookie(&empty, SRP_SESSION_COOKIE_NAME), None);
 }
 
 #[test]
 fn hex_encode_uses_cpp_uppercase() {
     assert_eq!(hex_encode(&[0x00, 0x0a, 0xbc, 0xff]), "000ABCFF");
+}
+
+#[test]
+fn hex_decode_strict_rejects_malformed_and_decodes_valid_hex() {
+    assert_eq!(
+        hex_decode_strict("000aBCff"),
+        Some(vec![0x00, 0x0a, 0xbc, 0xff])
+    );
+    assert_eq!(hex_decode_strict("1AB"), Some(vec![0x01, 0xab]));
+    assert_eq!(hex_decode_strict(""), None);
+    assert_eq!(hex_decode_strict("ZZZZ"), None);
+    assert_eq!(hex_decode_strict("00éé"), None);
 }
 
 #[test]
@@ -72,6 +120,17 @@ fn make_login_ticket_uses_cpp_uppercase_hex() {
     assert_eq!(hex.len(), 40);
     assert!(hex.bytes().all(|byte| byte.is_ascii_hexdigit()));
     assert!(!hex.bytes().any(|byte| matches!(byte, b'a'..=b'f')));
+}
+
+#[test]
+fn redact_login_ticket_masks_secret_material() {
+    let ticket = "TC-0123456789ABCDEF0123456789ABCDEF01234567";
+    let redacted = redact_login_ticket(ticket);
+
+    assert!(redacted.starts_with("TC-0123***"));
+    assert!(redacted.contains("len=43"));
+    assert!(!redacted.contains("89ABCDEF"));
+    assert!(!redacted.contains(ticket));
 }
 
 #[test]
@@ -90,106 +149,6 @@ fn srp_challenge_missing_account_returns_done_like_cpp() {
     assert!(body["error_message"].is_null());
     assert!(body["login_ticket"].is_null());
     assert!(body["server_evidence_M2"].is_null());
-}
-
-#[test]
-fn bot_srp_challenge_rejects_malformed_or_missing_inputs_like_cpp() {
-    let mut connection_state = RestConnectionState::default();
-
-    let bad_json = post_bot_srp_challenge(&mut connection_state, Some(b"not-json"));
-    assert_eq!(bad_json.status_code, 400);
-    assert!(bad_json.body.is_empty());
-
-    let missing_password =
-        post_bot_srp_challenge(&mut connection_state, Some(br#"{"username":"user"}"#));
-    assert_eq!(missing_password.status_code, 400);
-    assert!(missing_password.body.is_empty());
-}
-
-#[test]
-fn bot_srp_challenge_returns_cpp_shape_and_connection_state() {
-    let mut connection_state = RestConnectionState::default();
-
-    let response = post_bot_srp_challenge(
-        &mut connection_state,
-        Some(br#"{"username":"user@example.com","password":"secret"}"#),
-    );
-
-    assert_eq!(response.status_code, 200);
-    assert_eq!(
-        response.headers,
-        vec![("Content-Type", "application/json".to_string())]
-    );
-    let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
-    assert!(body.get("salt").and_then(|value| value.as_str()).is_some());
-    assert!(
-        body.get("public_B")
-            .and_then(|value| value.as_str())
-            .is_some()
-    );
-    assert!(connection_state.bot_srp.is_some());
-}
-
-#[test]
-fn bot_srp_fixed_32_and_broken_vectors_match_cpp_lengths() {
-    assert_eq!(bot_fixed_32_be_like_cpp(&BigUint::from(2u32)).len(), 32);
-    assert_eq!(
-        hex_encode_upper(&bot_fixed_32_be_like_cpp(&BigUint::from(2u32))),
-        "0000000000000000000000000000000000000000000000000000000000000002"
-    );
-
-    assert_eq!(
-        bot_broken_evidence_vector_like_cpp(&BigUint::from(0x1234u32)),
-        vec![0x12, 0x34]
-    );
-    assert_eq!(
-        bot_broken_evidence_vector_like_cpp(&BigUint::from(0x80u32)),
-        vec![0x00, 0x80]
-    );
-}
-
-#[test]
-fn bot_srp_evidence_verifies_matching_client_proof_like_cpp() {
-    let n = bot_srp_n_like_cpp();
-    let g = BigUint::from(2u32);
-    let k = bot_srp_k_like_cpp(&n, &g);
-    let x = BigUint::from(11u32);
-    let a = BigUint::from(17u32);
-    let b = BigUint::from(19u32);
-    let verifier = g.modpow(&x, &n);
-    let public_a = g.modpow(&a, &n);
-    let public_b = (g.modpow(&b, &n) + (&verifier * &k)) % &n;
-
-    let u = BigUint::from_bytes_be(&Sha256::digest(
-        [
-            bot_fixed_32_be_like_cpp(&public_a).as_slice(),
-            bot_fixed_32_be_like_cpp(&public_b).as_slice(),
-        ]
-        .concat(),
-    ));
-    let gx = g.modpow(&x, &n);
-    let base = (&public_b + &n - ((&k * &gx) % &n)) % &n;
-    let client_s = base.modpow(&(&a + (&u * &x)), &n);
-    let client_m1 = bot_srp_evidence_hash_like_cpp(&[&public_a, &public_b, &client_s]);
-
-    let bot_srp = BotSrpState {
-        username: "user@example.com".to_string(),
-        verifier,
-        b,
-        public_b,
-    };
-    let proof = verify_bot_srp_evidence_like_cpp(
-        &bot_srp,
-        &public_a.to_str_radix(16),
-        &client_m1.to_str_radix(16),
-    )
-    .expect("matching bot proof");
-
-    assert_eq!(proof.session_key.len(), 32);
-    assert!(
-        verify_bot_srp_evidence_like_cpp(&bot_srp, &public_a.to_str_radix(16), "deadbeef")
-            .is_none()
-    );
 }
 
 #[test]

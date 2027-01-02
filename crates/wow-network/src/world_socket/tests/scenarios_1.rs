@@ -349,14 +349,23 @@ async fn cancelled_after_marker_dequeued_still_consumes_marker_without_null_opco
 
 #[test]
 fn hex_conversion() {
-    let bytes = hex_to_bytes("DEADBEEF");
+    let bytes = hex_to_bytes("DEADBEEF").unwrap();
     assert_eq!(bytes, vec![0xDE, 0xAD, 0xBE, 0xEF]);
 }
 
 #[test]
 fn hex_empty() {
-    let bytes = hex_to_bytes("");
+    let bytes = hex_to_bytes("").unwrap();
     assert!(bytes.is_empty());
+}
+
+#[test]
+fn hex_odd_length_non_ascii_and_invalid_digits_return_none_without_panicking() {
+    assert_eq!(hex_to_bytes("A"), None);
+    assert_eq!(hex_to_bytes("ABC"), None);
+    assert_eq!(hex_to_bytes("éé"), None);
+    assert_eq!(hex_to_bytes("DEAD😀"), None);
+    assert_eq!(hex_to_bytes("ZZZZ"), None);
 }
 
 #[test]
@@ -519,7 +528,7 @@ fn sample_account_info(
 
 fn build_valid_auth_session(server_challenge: &[u8; 16], account: &AccountInfo) -> AuthSession {
     let local_challenge = [0x33u8; 16];
-    let key_data = hex_to_bytes(&account.session_key_hex);
+    let key_data = hex_to_bytes(&account.session_key_hex).unwrap();
     let digest_key_hash: [u8; 32] = {
         let mut hasher = Sha256::new();
         hasher.update(&key_data);

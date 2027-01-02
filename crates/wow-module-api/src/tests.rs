@@ -123,20 +123,80 @@ impl PlayerLoginModule for Invalid {
 }
 
 #[test]
-fn one_invalid_effect_discards_the_whole_batch() {
-    for bad in [String::new(), "x".repeat(256), "bad\u{7}bell".to_owned()] {
-        let mut registry = registry_with(&[("alpha.greeter", "good")]);
+fn invalid_effects_discard_only_the_offending_module_and_preserve_siblings() {
+    struct Mixed(String);
+    impl PlayerLoginModule for Mixed {
+        fn on_player_login(
+            &self,
+            _snapshot: &PlayerLoginSnapshot,
+            effects: &mut ScopedEffects<'_>,
+        ) {
+            // Queue one valid message followed by one invalid message: the
+            // offending module's own batch is still discarded atomically.
+            effects.send_system_message_self("partial from broken");
+            effects.send_system_message_self(self.0.clone());
+        }
+    }
+
+    for bad in [
+        String::new(),
+        "x".repeat(MAX_SYSTEM_MESSAGE_BYTES + 1),
+        "bad\u{7}bell".to_owned(),
+    ] {
+        // 1. Healthy sibling + invalid module: healthy sibling effects survive,
+        //    offending module's entire batch is discarded and reported in `rejected`.
+        let mut registry =
+            registry_with(&[("alpha.greeter", "good"), ("omega.greeter", "also ok")]);
         registry
             .register_player_login_module(
-                ModuleDescriptor::new("zulu.broken", version(), "Broken").expect("descriptor"),
-                Box::new(Invalid(PlayerLoginEffect::SendSystemMessageSelf {
-                    text: bad.clone(),
-                })),
+                ModuleDescriptor::new("mike.broken", version(), "Broken").expect("descriptor"),
+                Box::new(Mixed(bad.clone())),
             )
             .expect("registration");
-        let error = registry
-            .dispatch_player_login(&snapshot(false))
-            .expect_err("an invalid effect must reject the batch");
+
+        let outcome = registry.dispatch_player_login_outcome(&snapshot(false));
+        assert!(outcome.disabled.is_empty());
+        assert_eq!(
+            outcome.rejected.len(),
+            1,
+            "the offending module's validation error must be recorded"
+        );
+        assert!(
+            outcome.rejected[0].to_string().contains("mike.broken"),
+            "the error must name the offending module: {}",
+            outcome.rejected[0]
+        );
+        let effects = outcome
+            .effects
+            .expect("healthy sibling effects must not be dropped by a broken module");
+        let seen: Vec<_> = effects
+            .iter()
+            .map(|(module, effect)| match effect {
+                PlayerLoginEffect::SendSystemMessageSelf { text } => {
+                    (module.as_str(), text.as_str())
+                }
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            vec![("alpha.greeter", "good"), ("omega.greeter", "also ok")]
+        );
+
+        // 2. Single invalid module (no healthy effects): `effects` still returns
+        //    `Err` naming the offending module, and `rejected` records it too.
+        let mut solo = ModuleRegistry::new();
+        solo.register_player_login_module(
+            ModuleDescriptor::new("zulu.broken", version(), "Broken").expect("descriptor"),
+            Box::new(Invalid(PlayerLoginEffect::SendSystemMessageSelf {
+                text: bad,
+            })),
+        )
+        .expect("registration");
+        let solo_outcome = solo.dispatch_player_login_outcome(&snapshot(false));
+        assert_eq!(solo_outcome.rejected.len(), 1);
+        let error = solo_outcome
+            .effects
+            .expect_err("a solo invalid batch must return Err");
         assert!(
             error.to_string().contains("zulu.broken"),
             "the error must name the offending module: {error}"

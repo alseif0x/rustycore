@@ -6,10 +6,6 @@ pub(super) fn hex_encode(data: &[u8]) -> String {
     data.iter().map(|b| format!("{b:02X}")).collect()
 }
 
-pub(super) fn hex_encode_upper(data: &[u8]) -> String {
-    hex_encode(data)
-}
-
 pub(super) fn decode_base64_standard_like_cpp(input: &str) -> Option<Vec<u8>> {
     fn value(byte: u8) -> Option<u8> {
         match byte {
@@ -73,12 +69,33 @@ pub(super) fn decode_base64_standard_like_cpp(input: &str) -> Option<Vec<u8>> {
     }
 }
 
-pub(super) fn hex_decode(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .filter_map(|i| {
-            hex.get(i..i + 2)
-                .and_then(|s| u8::from_str_radix(s, 16).ok())
-        })
-        .collect()
+pub(super) fn hex_decode_strict(hex: &str) -> Option<Vec<u8>> {
+    if hex.is_empty() || !hex.is_ascii() {
+        return None;
+    }
+
+    let bytes = hex.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len().div_ceil(2));
+    let mut idx = 0usize;
+    if !bytes.len().is_multiple_of(2) {
+        let nibble = hex_nibble(bytes[0])?;
+        out.push(nibble);
+        idx = 1;
+    }
+    while idx < bytes.len() {
+        let hi = hex_nibble(bytes[idx])?;
+        let lo = hex_nibble(bytes[idx + 1])?;
+        out.push((hi << 4) | lo);
+        idx += 2;
+    }
+    Some(out)
+}
+
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
 }

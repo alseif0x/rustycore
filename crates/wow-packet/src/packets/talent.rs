@@ -29,10 +29,7 @@ pub struct LearnTalents {
 impl LearnTalents {
     pub fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = packet.read_bits(6)? as usize;
-        let mut talent_ids = Vec::with_capacity(count);
-        for _ in 0..count {
-            talent_ids.push(packet.read_uint16()?);
-        }
+        let talent_ids = packet.read_vec_bounded(count, 63, 2, WorldPacket::read_uint16)?;
         Ok(Self { talent_ids })
     }
 }

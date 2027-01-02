@@ -14,8 +14,9 @@
 package rustycore:module@0.1.0;
 
 interface host {
-    /// Queue a bounded self-directed system chat message (max 512 UTF-8 bytes).
-    /// Returns 0 on success, negative error code on budget/size/UTF-8 rejection.
+    /// Queue a bounded self-directed system chat message (1..=255 UTF-8 bytes;
+    /// control characters other than '\n' are rejected).
+    /// Returns 0 on success, negative error code on budget/size/UTF-8/content rejection.
     emit-self-message: func(message: string) -> s32;
 
     /// Read a u64 value from the module's host-managed character-scoped state.

@@ -514,11 +514,10 @@ impl ClientPacket for ChatRegisterAddonPrefixes {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = pkt.read_uint32()? as usize;
-        let mut prefixes = Vec::with_capacity(count);
-        for _ in 0..count {
-            let len = pkt.read_bits(5)? as usize;
-            prefixes.push(pkt.read_string(len)?);
-        }
+        let prefixes = pkt.read_vec_bounded(count, Self::MAX_PREFIXES, 1, |p| {
+            let len = p.read_bits(5)? as usize;
+            p.read_string(len)
+        })?;
         Ok(Self { prefixes })
     }
 }

@@ -15,7 +15,7 @@
 
 use flate2::{Compress, Compression, FlushCompress};
 
-use crate::world_packet::PacketError;
+use crate::world_packet::{MAX_PACKET_SIZE, PacketError};
 
 /// Packets larger than this are compressed.
 ///
@@ -186,7 +186,17 @@ pub fn decompress_packet(data: &[u8]) -> Result<Vec<u8>, PacketError> {
         ));
     }
 
-    let uncompressed_size = i32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+    let raw_uncompressed_size = i32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+    let Ok(uncompressed_size) = usize::try_from(raw_uncompressed_size) else {
+        return Err(PacketError::DecompressionError(format!(
+            "invalid uncompressed size: {raw_uncompressed_size}"
+        )));
+    };
+    if uncompressed_size == 0 || uncompressed_size > MAX_PACKET_SIZE {
+        return Err(PacketError::DecompressionError(format!(
+            "uncompressed size {uncompressed_size} out of bounds (1..={MAX_PACKET_SIZE})"
+        )));
+    }
     let expected_uncompressed_adler = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
     let expected_compressed_adler = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
 
@@ -200,12 +210,13 @@ pub fn decompress_packet(data: &[u8]) -> Result<Vec<u8>, PacketError> {
         )));
     }
 
-    // Decompress
+    // Decompress with a hard upper bound to prevent zip bombs.
     use flate2::read::DeflateDecoder;
     use std::io::Read;
 
-    let mut decoder = DeflateDecoder::new(compressed);
-    let mut decompressed = Vec::with_capacity(uncompressed_size);
+    let max_read = (uncompressed_size as u64).saturating_add(1);
+    let mut decoder = DeflateDecoder::new(compressed).take(max_read);
+    let mut decompressed = Vec::with_capacity(uncompressed_size.min(4096));
     decoder
         .read_to_end(&mut decompressed)
         .map_err(|e| PacketError::DecompressionError(e.to_string()))?;
@@ -303,6 +314,34 @@ mod tests {
     #[test]
     fn decompress_too_short_fails() {
         assert!(decompress_packet(&[0; 8]).is_err());
+    }
+
+    #[test]
+    fn decompress_rejects_negative_zero_and_oversized_lengths() {
+        for bad_size in [-1i32, i32::MIN, 0, (MAX_PACKET_SIZE as i32) + 1] {
+            let mut packet = Vec::with_capacity(16);
+            packet.extend_from_slice(&bad_size.to_le_bytes());
+            packet.extend_from_slice(&0u32.to_le_bytes());
+            packet.extend_from_slice(&0u32.to_le_bytes());
+            packet.extend_from_slice(&[0u8; 4]);
+            let err = decompress_packet(&packet).unwrap_err();
+            assert!(
+                matches!(err, PacketError::DecompressionError(_)),
+                "expected DecompressionError for size {bad_size}, got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn decompress_rejects_deflate_bomb_exceeding_declared_size() {
+        let opcode: [u8; 2] = [0x01, 0x00];
+        let payload = vec![0u8; 64 * 1024];
+        let mut compressed = compress_single_packet(&opcode, &payload);
+        // Lie about uncompressed size in the header (claim 32 bytes while stream inflates to 64 KiB + 2).
+        compressed[..4].copy_from_slice(&32i32.to_le_bytes());
+
+        let err = decompress_packet(&compressed).unwrap_err();
+        assert!(matches!(err, PacketError::DecompressionError(_)));
     }
 
     #[test]

@@ -48,10 +48,12 @@ impl ClientPacket for HotfixRequest {
         let client_build = packet.read_uint32()?;
         let data_build = packet.read_uint32()?;
         let count = packet.read_uint32()? as usize;
-        let mut hotfixes = Vec::with_capacity(count.min(8192));
-        for _ in 0..count {
-            hotfixes.push(packet.read_int32()?);
-        }
+        let hotfixes = packet.read_vec_bounded(
+            count,
+            crate::world_packet::MAX_PACKET_SIZE / 4,
+            4,
+            WorldPacket::read_int32,
+        )?;
         Ok(Self {
             client_build,
             data_build,

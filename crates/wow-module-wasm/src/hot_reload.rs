@@ -275,9 +275,10 @@ impl HotReloadController {
                 (ExecutorKind::Wasm, prepared)
             }
             DynamicArtifactKind::DynamicNative => {
-                let loaded = DynamicNativeLoadedModule::load_from_path(
+                let loaded = DynamicNativeLoadedModule::load_from_bytes(
                     descriptor,
                     &entry.path,
+                    &bytes,
                     Arc::clone(&runtime),
                     entry.limits,
                 )

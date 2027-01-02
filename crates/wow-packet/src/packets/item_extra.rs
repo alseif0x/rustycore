@@ -225,18 +225,11 @@ impl ClientPacket for LearnPreviewTalents {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = pkt.read_uint32()? as usize;
-        if count > 60 {
-            return Err(PacketError::InvalidArrayCapacity {
-                requested: count,
-                max: 60,
-            });
-        }
-        let mut talents = Vec::with_capacity(count);
-        for _ in 0..count {
-            let talent_id = pkt.read_uint32()?;
-            let rank = pkt.read_uint8()?;
-            talents.push(TalentInfoLikeCpp { talent_id, rank });
-        }
+        let talents = pkt.read_vec_bounded(count, 60, 5, |p| {
+            let talent_id = p.read_uint32()?;
+            let rank = p.read_uint8()?;
+            Ok(TalentInfoLikeCpp { talent_id, rank })
+        })?;
         Ok(Self { talents })
     }
 }
