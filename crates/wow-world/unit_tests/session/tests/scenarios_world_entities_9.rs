@@ -686,6 +686,7 @@ async fn spell_damage_no_threat_attributes_skip_engage_and_threat_like_cpp() {
         let mut spell_store = wow_data::SpellStore::new();
         let mut attributes = [0; 15];
         attributes[attribute_index] = attribute;
+        attributes[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
         spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
         session.set_spell_store(Arc::new(spell_store));
 
