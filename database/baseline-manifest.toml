@@ -21,3 +21,7 @@ size_bytes = 84836093
 sha256 = "147c053d35d06b73af1d91c3053d0f199a7f583c138b414f459fb4a362b8765e"
 databases = ["world", "hotfixes"]
 description = "Pinned TDB 343.24081 world and hotfixes SQL baseline archive"
+
+[artifacts.archive_members]
+world = ["TDB_full_world_343.24081_2024_08_17.sql"]
+hotfixes = ["TDB_full_hotfixes_343.24081_2024_08_17.sql"]

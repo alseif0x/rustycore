@@ -1,28 +1,5 @@
-// Copyright (c) 2026 alseif0x
-// RustyCore — WoW WotLK 3.4.3 server in Rust
-// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
-// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
-
-//! The session phase of one split canonical map tick (#787).
-//!
-//! C++ drives the sessions of a map's players from inside `Map::Update`
-//! (`Maps/Map.cpp:669-680`) because the map thread owns them. RustyCore keeps
-//! each session in its own task, so the canonical tick releases every
-//! synchronous guard at the split, asks each admitted session to run its map
-//! pass, and waits for the completion boundary before resuming the tick.
-//!
-//! The deadline here is not a licence to continue. Each request carries a
-//! permit whose single atomic transition decides between the session starting
-//! the pass and this coordinator revoking it. When the revocation wins, the
-//! pass provably never ran and the tick continues; when it loses, the session
-//! is mutating right now and the tick keeps waiting, because continuing would
-//! mean the next session of the same map, and then the phases that follow,
-//! overlapping live effects C++ never overlaps.
-//!
-//! The stated limit of that choice: an admitted operation that can wait
-//! indefinitely makes strict order, absence of overlap and bounded tick
-//! progress mutually exclusive. This runner keeps the first two and reports the
-//! third as a stall instead of pretending the pass ended.
+//! Session phase of one split canonical map tick (#787): mirrors C++ `Map::Update`
+//! (`Maps/Map.cpp:669-680`) serially per map while releasing all synchronous guards across delivery.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -40,42 +17,18 @@ use wow_world::session::mailbox::{
 /// What one tick's session phase actually achieved.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MapSessionPassSummaryLikeCpp {
-    /// Session passes the tick intended to drive, in producer admission order.
     pub(crate) participants: usize,
-    /// Requests the control channel accepted.
     pub(crate) requested: usize,
-    /// Passes that reached a completed boundary.
     pub(crate) completed: usize,
-    /// Packets those passes dispatched.
     pub(crate) dispatched: usize,
-    /// Sessions whose head was ineligible for the map phase, which C++ leaves
-    /// queued for `World::UpdateSessions`.
     pub(crate) stopped_at_ineligible_head: usize,
-    /// Sessions with no current control address: replaced, gone, or never
-    /// registered. Not a failure of this tick.
     pub(crate) unaddressable: usize,
-    /// Requests the bounded control channel refused.
     pub(crate) send_failed: usize,
-    /// Passes this coordinator revoked before the session could start them.
-    /// Nothing of those requests ran, so the tick may continue.
     pub(crate) revoked_before_start: usize,
-    /// Passes the session declined because the frozen admission no longer
-    /// described it. Also effect-free.
     pub(crate) refused_before_start: usize,
-    /// Passes that were claimed and whose end this tick could not observe. The
-    /// tick may not resume: mutations of this map may still be running.
     pub(crate) unresolved_after_start: usize,
-    /// At least one completed Player pass found the session unavailable, so
-    /// this tick's Creature/P3 tail must be abandoned after the pass barrier.
     pub(crate) blocks_tick_tail: bool,
-    /// How long the coordinator waited past its deadline for a claimed pass.
     pub(crate) stalled_ms: u64,
-    /// The permits of the passes whose effects were never accounted for.
-    ///
-    /// They are carried out of the pass because the producer may not resume,
-    /// may not drive any further session, and may not start another tick until
-    /// every one of them reaches a terminal state: an operation whose effects
-    /// are unknown is not made safe by moving on from it.
     pub(crate) unresolved_permits: Vec<Arc<SessionPhasePermitLikeCpp>>,
 }
 
@@ -381,10 +334,13 @@ where
                         break;
                     }
                     SessionPhaseRevokeLikeCpp::AlreadyRunning => {
-                        // Diagnostic only: the pass owns the session and is
-                        // mutating. Keep waiting for its real boundary, and say
-                        // so on every deadline: a wait that never ends must not
-                        // be visible only as one line at its start.
+                        let disconnected = response_rx.is_disconnected() && response_rx.is_empty();
+                        let expired = started.elapsed()
+                            >= super::world_session_pass::UNRESOLVED_PHASE_PERMIT_MAX_HOLD_LIKE_CPP;
+                        if disconnected || expired {
+                            retain_unresolved_permit(summary, map_key, tick_epoch, permit);
+                            break;
+                        }
                         waited_past_deadline = true;
                         warn!(
                             map_id = map_key.map_id,
@@ -392,7 +348,7 @@ where
                             tick_epoch,
                             waiting_ms =
                                 u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-                            "A map-phase pass is past its deadline and still running; the tick waits for its completion boundary"
+                            "A map-phase pass is past its deadline and still running; waiting for completion"
                         );
                     }
                 }

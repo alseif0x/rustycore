@@ -62,12 +62,7 @@ pub(super) fn generate_group_id_like_cpp() -> u64 {
 }
 
 pub(super) fn advance_next_group_db_store_id_after_load_like_cpp(storage_id: u32) {
-    let _ = NEXT_GROUP_DB_STORE_ID.compare_exchange(
-        storage_id,
-        storage_id.saturating_add(1),
-        Ordering::Relaxed,
-        Ordering::Relaxed,
-    );
+    NEXT_GROUP_DB_STORE_ID.fetch_max(storage_id.saturating_add(1), Ordering::AcqRel);
 }
 
 pub(super) fn represented_lfg_db_state_like_cpp(

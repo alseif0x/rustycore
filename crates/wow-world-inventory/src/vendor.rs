@@ -89,8 +89,11 @@ pub fn vendor_buy_packet_quantity_to_cpp_count(quantity: i32) -> u32 {
     u32::from((quantity as u8).max(1))
 }
 
-pub fn vendor_buy_currency_packet_quantity_to_cpp_count(quantity: i32) -> u32 {
-    (quantity as u32).max(1)
+pub fn vendor_buy_currency_packet_quantity_to_cpp_count(quantity: i32) -> Option<u32> {
+    if quantity <= 0 {
+        return None;
+    }
+    u32::try_from(quantity).ok()
 }
 
 pub fn vendor_list_reaches_cpp_item_limit(count: usize) -> bool {
@@ -120,11 +123,33 @@ pub fn vendor_buy_currency_quantity_block_result(
     max_count: u32,
     quantity: u32,
 ) -> Option<InventoryResult> {
-    if max_count == 0 || quantity % max_count != 0 {
+    if quantity == 0 || max_count == 0 || quantity % max_count != 0 {
         Some(InventoryResult::CantBuyQuantity)
     } else {
         None
     }
+}
+
+/// Rejects currency purchases whose requested quantity exceeds the signed
+/// 32-bit currency wire/storage range or a non-zero static `CurrencyTypes::MaxQty`.
+pub fn vendor_buy_currency_cap_block_result(
+    currency_store: Option<&CurrencyTypesStore>,
+    currency_id: u32,
+    quantity: u32,
+) -> Option<InventoryResult> {
+    if quantity == 0 || i32::try_from(quantity).is_err() {
+        return Some(InventoryResult::CantBuyQuantity);
+    }
+    if let Some(entry) = currency_store.and_then(|store| store.get(currency_id))
+        && entry.max_qty != 0
+        && !entry
+            .flags
+            .contains(wow_constants::CurrencyTypesFlags::DYNAMIC_MAXIMUM)
+        && quantity > entry.max_qty
+    {
+        return Some(InventoryResult::CantBuyQuantity);
+    }
+    None
 }
 
 pub fn vendor_buy_muid_to_cpp_slot(muid: i32) -> Option<u32> {
@@ -211,7 +236,7 @@ pub fn vendor_buy_extended_cost_block_result(
         return None;
     }
 
-    if quantity % buy_count.max(1) != 0 {
+    if quantity == 0 || quantity % buy_count.max(1) != 0 {
         return Some(VendorExtendedCostBlock::Equip(
             InventoryResult::CantBuyQuantity,
         ));
@@ -238,7 +263,11 @@ pub fn vendor_buy_extended_cost_block_result(
                 InventoryResult::VendorMissingTurnins,
             ));
         };
-        let amount = u32::from(item_count).wrapping_mul(stacks);
+        let Some(amount) = u32::from(item_count).checked_mul(stacks) else {
+            return Some(VendorExtendedCostBlock::Equip(
+                InventoryResult::CantBuyQuantity,
+            ));
+        };
         if !has_item_count(item_id, amount) {
             return Some(VendorExtendedCostBlock::Equip(
                 InventoryResult::VendorMissingTurnins,
@@ -256,11 +285,14 @@ pub fn vendor_buy_extended_cost_block_result(
             return Some(VendorExtendedCostBlock::Buy(BuyResult::CantFindItem));
         }
 
+        let Some(currency_amount) = extended_cost_entry.currency_count[i].checked_mul(stacks)
+        else {
+            return Some(VendorExtendedCostBlock::Equip(
+                InventoryResult::CantBuyQuantity,
+            ));
+        };
         if item_extended_cost_currency_requires_season_earned(extended_cost_entry.flags, i)
-            || !has_currency(
-                currency_id,
-                extended_cost_entry.currency_count[i].wrapping_mul(stacks),
-            )
+            || !has_currency(currency_id, currency_amount)
         {
             return Some(VendorExtendedCostBlock::Equip(
                 InventoryResult::VendorMissingTurnins,
@@ -298,28 +330,31 @@ pub fn vendor_buy_extended_cost_item_costs(
     extended_cost: u32,
     buy_count: u32,
     quantity: u32,
-) -> Vec<(u32, u32)> {
+) -> Result<Vec<(u32, u32)>, InventoryResult> {
     if extended_cost == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let Some(extended_cost_entry) = extended_cost_store.and_then(|store| store.get(extended_cost))
     else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let stacks = quantity / buy_count.max(1);
-    extended_cost_entry
+    let mut costs = Vec::new();
+    for (item_id, count) in extended_cost_entry
         .item_id
         .iter()
         .copied()
         .zip(extended_cost_entry.item_count.iter().copied())
-        .filter(|(item_id, _)| *item_id > 0)
-        .map(|(item_id, count)| {
-            (
-                u32::try_from(item_id).unwrap_or(0),
-                u32::from(count).wrapping_mul(stacks),
-            )
-        })
-        .collect()
+    {
+        if item_id <= 0 {
+            continue;
+        }
+        let amount = u32::from(count)
+            .checked_mul(stacks)
+            .ok_or(InventoryResult::CantBuyQuantity)?;
+        costs.push((u32::try_from(item_id).unwrap_or(0), amount));
+    }
+    Ok(costs)
 }
 
 pub fn vendor_buy_extended_cost_currency_costs(
@@ -327,23 +362,31 @@ pub fn vendor_buy_extended_cost_currency_costs(
     extended_cost: u32,
     buy_count: u32,
     quantity: u32,
-) -> Vec<(u32, u32)> {
+) -> Result<Vec<(u32, u32)>, InventoryResult> {
     if extended_cost == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let Some(extended_cost_entry) = extended_cost_store.and_then(|store| store.get(extended_cost))
     else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let stacks = quantity / buy_count.max(1);
-    extended_cost_entry
+    let mut costs = Vec::new();
+    for (currency_id, count) in extended_cost_entry
         .currency_id
         .iter()
         .copied()
         .zip(extended_cost_entry.currency_count.iter().copied())
-        .filter(|(currency_id, _)| *currency_id != 0)
-        .map(|(currency_id, count)| (u32::from(currency_id), count.wrapping_mul(stacks)))
-        .collect()
+    {
+        if currency_id == 0 {
+            continue;
+        }
+        let amount = count
+            .checked_mul(stacks)
+            .ok_or(InventoryResult::CantBuyQuantity)?;
+        costs.push((u32::from(currency_id), amount));
+    }
+    Ok(costs)
 }
 
 fn item_extended_cost_currency_requires_season_earned(

@@ -259,14 +259,10 @@ async fn shutdown_drains_kick_and_flush_after_the_phase_producer_disappears() {
 }
 
 #[tokio::test]
-async fn failed_unknown_and_timed_out_finalization_retain_the_world_reply_and_session() {
+async fn failed_unknown_and_timed_out_finalization_quarantine_only_that_account() {
     for outcome in [
-        Some(PersistenceOutcomeLikeCpp::Failed {
-            reason: "controlled rollback".into(),
-        }),
-        Some(PersistenceOutcomeLikeCpp::Unknown {
-            reason: "controlled lost reply".into(),
-        }),
+        Some(PersistenceOutcomeLikeCpp::Failed { reason: "r".into() }),
+        Some(PersistenceOutcomeLikeCpp::Unknown { reason: "u".into() }),
         None,
     ] {
         let (mut harness, _packets, _sent) = fixtures::session();
@@ -278,49 +274,45 @@ async fn failed_unknown_and_timed_out_finalization_retain_the_world_reply_and_se
             .session
             .run_requested_session_phase_like_cpp(request, &catalogs)
             .await
-            .expect("a disconnecting World pass retains finalization");
-        let registry = Arc::clone(&harness.registry);
-        let runtime = WorldRuntimeStateLikeCpp::new();
-        if outcome.is_none() {
-            registry.begin_shutdown_like_cpp();
-        }
+            .unwrap();
+        let reg = Arc::clone(&harness.registry);
+        let rt = WorldRuntimeStateLikeCpp::new();
+        let step_timeout = if outcome.is_none() {
+            reg.begin_shutdown_like_cpp();
+            Duration::from_millis(1)
+        } else {
+            Duration::from_secs(1)
+        };
         let mut finalizer = Box::pin(finalization::finalize_owned_world_session_like_cpp(
             harness.session,
             WorldSessionRunOutcomeLikeCpp::FinalizeWorldPass(pending),
             787,
             harness.registration,
-            &runtime,
+            &rt,
             catalogs.id_generators.item.as_ref(),
-            Duration::from_millis(1),
+            step_timeout,
         ));
         assert_pending(finalizer.as_mut()).await;
         assert!(entered.try_recv().is_ok());
         if let Some(outcome) = outcome {
             release.send(outcome).unwrap();
-            assert_pending(finalizer.as_mut()).await;
+            finalizer.await;
+            assert!(!rt.is_stopped_like_cpp() && !reg.is_shutting_down_like_cpp());
+            assert!(!reg.should_stop_sessions_like_cpp());
+            assert_eq!(rt.get_exit_code_like_cpp(), SHUTDOWN_EXIT_CODE_LIKE_CPP);
+            let ((c, _), (p, _)) = (flume::bounded(1), flume::bounded(1));
+            assert!(reg.try_register(787, c.clone(), p.clone()).is_none());
+            assert!(reg.try_register(788, c, p).is_some());
         } else {
-            assert!(
-                tokio::time::timeout(Duration::from_millis(10), finalizer.as_mut())
-                    .await
-                    .is_err()
-            );
+            finalizer.await;
+            assert_eq!(rt.get_exit_code_like_cpp(), ERROR_EXIT_CODE_LIKE_CPP);
         }
-        assert_eq!(runtime.get_exit_code_like_cpp(), ERROR_EXIT_CODE_LIKE_CPP);
-        assert!(registry.should_stop_sessions_like_cpp());
-        assert_eq!(registry.len_like_cpp(), 1);
-        assert_eq!(
-            permit.state_like_cpp(),
-            SessionPhasePermitStateLikeCpp::Running
-        );
-        assert_eq!(reply.try_recv(), Err(flume::TryRecvError::Empty));
-        assert!(!destroyed.load(Ordering::Acquire));
-        // Only test teardown cancels fail-stop retention; this is never success.
-        drop(finalizer);
+        assert!(reg.quarantined_accounts.lock().unwrap().contains(&787));
         assert!(destroyed.load(Ordering::Acquire));
         assert_eq!(reply.try_recv(), Err(flume::TryRecvError::Disconnected));
         assert_eq!(
             permit.state_like_cpp(),
-            SessionPhasePermitStateLikeCpp::Running
+            SessionPhasePermitStateLikeCpp::InterruptedAfterStart
         );
     }
 }

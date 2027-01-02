@@ -1,19 +1,5 @@
-// Copyright (c) 2026 alseif0x
-// RustyCore — WoW WotLK 3.4.3 server in Rust
-// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
-// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
-
-//! The world phase of one canonical step (#787).
-//!
-//! C++ `World::Update` runs `UpdateSessions(diff)` (`World.cpp:2704`) over
-//! every session in `World::m_sessions` — character screen included — and only
-//! afterwards `MapManager::Update(diff)` (`World.cpp:2748`). This module is the
-//! first half of that order: it drives every session that is consuming its
-//! phase rail with `WorldSessionFilter`, waits for each completion boundary,
-//! and lets the caller begin the map tick only once the world pass is done.
-//!
-//! The same permit rule as the map phase applies: the deadline may revoke a
-//! pass that has not started, and proves nothing about one that has.
+//! World phase of one canonical step (#787): mirrors C++ `World::UpdateSessions(diff)`
+//! (`World.cpp:2704`) before `MapManager::Update(diff)` (`World.cpp:2748`).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -33,12 +19,8 @@ pub(crate) struct WorldSessionPassSummaryLikeCpp {
     pub(crate) dispatched: usize,
     pub(crate) send_failed: usize,
     pub(crate) revoked_before_start: usize,
-    /// Passes claimed whose end this step could not observe. The step must not
-    /// continue into the map phase over them.
     pub(crate) unresolved_after_start: usize,
     pub(crate) stalled_ms: u64,
-    /// Permits of passes whose effects were never accounted for; the producer
-    /// holds its barrier until each completes or is proven unable to start.
     pub(crate) unresolved_permits: Vec<Arc<SessionPhasePermitLikeCpp>>,
 }
 
@@ -48,19 +30,43 @@ impl WorldSessionPassSummaryLikeCpp {
     }
 }
 
-/// Used between producer steps: interruption records uncertainty, not release.
+pub(super) const UNRESOLVED_PHASE_PERMIT_MAX_HOLD_LIKE_CPP: Duration = Duration::from_secs(15);
+
+/// Drop terminal, abandoned, or expired permits so a dead/wedged session cannot
+/// freeze the canonical world tick forever.
 pub(super) fn retain_unresolved_phase_permits_like_cpp(
-    permits: &mut Vec<Arc<SessionPhasePermitLikeCpp>>,
+    permits: &mut Vec<(Arc<SessionPhasePermitLikeCpp>, Instant)>,
+    now: Instant,
 ) {
     use wow_world::session::mailbox::SessionPhasePermitStateLikeCpp as State;
-    permits.retain(|permit| {
-        !matches!(
-            permit.state_like_cpp(),
+    permits.retain(|(permit, recorded_at)| {
+        let state = permit.state_like_cpp();
+        match state {
             State::Completed
-                | State::CompletedUnavailable
-                | State::RevokedBeforeStart
-                | State::RefusedBeforeStart
-        )
+            | State::CompletedUnavailable
+            | State::RevokedBeforeStart
+            | State::RefusedBeforeStart => false,
+            State::InterruptedAfterStart => {
+                error!(
+                    "Evicting terminal InterruptedAfterStart phase permit to recover world tick"
+                );
+                false
+            }
+            State::Pending | State::Running => {
+                let dead = Arc::strong_count(permit) <= 1;
+                let expired = now.saturating_duration_since(*recorded_at)
+                    >= UNRESOLVED_PHASE_PERMIT_MAX_HOLD_LIKE_CPP;
+                if dead || expired {
+                    error!(
+                        ?state,
+                        dead, expired, "Evicting stale phase permit to recover world tick"
+                    );
+                    false
+                } else {
+                    true
+                }
+            }
+        }
     });
 }
 
@@ -165,62 +171,61 @@ async fn await_one_world_pass_like_cpp(
                 }
                 break;
             }
-            Ok(Err(_)) | Err(_) => {
-                match permit.revoke_before_start_like_cpp() {
-                    SessionPhaseRevokeLikeCpp::Revoked => {
-                        summary.revoked_before_start =
-                            summary.revoked_before_start.saturating_add(1);
-                        break;
-                    }
-                    SessionPhaseRevokeLikeCpp::AlreadyResolved(state) => {
-                        use wow_world::session::mailbox::SessionPhasePermitStateLikeCpp as State;
-                        match state {
-                            State::Completed => {
-                                summary.completed = summary.completed.saturating_add(1);
-                            }
-                            State::CompletedUnavailable => {
-                                summary.completed = summary.completed.saturating_add(1);
-                            }
-                            State::RevokedBeforeStart | State::RefusedBeforeStart => {
-                                summary.revoked_before_start =
-                                    summary.revoked_before_start.saturating_add(1);
-                            }
-                            State::InterruptedAfterStart | State::Running | State::Pending => {
-                                summary.unresolved_after_start =
-                                    summary.unresolved_after_start.saturating_add(1);
-                                summary.unresolved_permits.push(Arc::clone(permit));
-                                error!(
-                                    tick_epoch,
-                                    ?state,
-                                    "A world-phase pass left no proof that its effects ended"
-                                );
-                            }
+            Ok(Err(_)) | Err(_) => match permit.revoke_before_start_like_cpp() {
+                SessionPhaseRevokeLikeCpp::Revoked => {
+                    summary.revoked_before_start = summary.revoked_before_start.saturating_add(1);
+                    break;
+                }
+                SessionPhaseRevokeLikeCpp::AlreadyResolved(state) => {
+                    use wow_world::session::mailbox::SessionPhasePermitStateLikeCpp as State;
+                    match state {
+                        State::Completed => {
+                            summary.completed = summary.completed.saturating_add(1);
                         }
-                        break;
-                    }
-                    SessionPhaseRevokeLikeCpp::AlreadyRunning => {
-                        if response_rx.is_disconnected() && response_rx.is_empty() {
-                            // The session task is gone while its pass was
-                            // claimed: nothing will ever report its end.
+                        State::CompletedUnavailable => {
+                            summary.completed = summary.completed.saturating_add(1);
+                        }
+                        State::RevokedBeforeStart | State::RefusedBeforeStart => {
+                            summary.revoked_before_start =
+                                summary.revoked_before_start.saturating_add(1);
+                        }
+                        State::InterruptedAfterStart | State::Running | State::Pending => {
                             summary.unresolved_after_start =
                                 summary.unresolved_after_start.saturating_add(1);
                             summary.unresolved_permits.push(Arc::clone(permit));
                             error!(
                                 tick_epoch,
-                                "A claimed world-phase pass ended without reporting"
+                                ?state,
+                                "A world-phase pass left no proof that its effects ended"
                             );
-                            break;
                         }
-                        waited_past_deadline = true;
-                        warn!(
-                            tick_epoch,
-                            waiting_ms =
-                                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-                            "A world-phase pass is past its deadline and still running; the step waits for its completion boundary"
-                        );
                     }
+                    break;
                 }
-            }
+                SessionPhaseRevokeLikeCpp::AlreadyRunning => {
+                    let disconnected = response_rx.is_disconnected() && response_rx.is_empty();
+                    let expired = started.elapsed() >= UNRESOLVED_PHASE_PERMIT_MAX_HOLD_LIKE_CPP;
+                    if disconnected || expired {
+                        summary.unresolved_after_start =
+                            summary.unresolved_after_start.saturating_add(1);
+                        summary.unresolved_permits.push(Arc::clone(permit));
+                        error!(
+                            tick_epoch,
+                            disconnected,
+                            expired,
+                            "A claimed world-phase pass failed to finish within safety deadline"
+                        );
+                        break;
+                    }
+                    waited_past_deadline = true;
+                    warn!(
+                        tick_epoch,
+                        waiting_ms =
+                            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                        "A world-phase pass is past its deadline and still running; waiting for completion"
+                    );
+                }
+            },
         }
     }
 

@@ -18,7 +18,10 @@ impl AuctionHouseMgrLikeCpp {
             let mut out = Vec::new();
             for (&house_id, auctions) in &guard.houses {
                 for (&auction_id, posting) in auctions {
-                    if posting.end_time <= now && !guard.in_flight.contains(&auction_id) {
+                    if posting.end_time <= now
+                        && !guard.in_flight.contains(&auction_id)
+                        && !guard.quarantined.contains(&auction_id)
+                    {
                         out.push((house_id, auction_id));
                     }
                 }
@@ -170,11 +173,15 @@ impl AuctionHouseMgrLikeCpp {
                     item_mail: item_mail_row,
                     sold_mail: sold_mail_row,
                 };
-                if !matches!(
-                    port.persist_auction_expire_like_cpp(req).await,
-                    AuctionPersistenceOutcomeLikeCpp::Committed
-                ) {
-                    continue;
+                match port.persist_auction_expire_like_cpp(req).await {
+                    AuctionPersistenceOutcomeLikeCpp::Committed => {}
+                    AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                        continue;
+                    }
+                    AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                        self.quarantine_auction_like_cpp(auction_id);
+                        continue;
+                    }
                 }
             }
 
@@ -262,6 +269,7 @@ impl AuctionHouseMgrLikeCpp {
             .get(&house_id)
             .map(|h| {
                 h.values()
+                    .filter(|p| !guard.quarantined.contains(&p.id))
                     .take(limit)
                     .map(|p| posting_to_auction_item(p, now, true))
                     .collect()
@@ -292,12 +300,17 @@ impl AuctionHouseMgrLikeCpp {
             .get(&house_id)
             .map(|h| {
                 h.values()
+                    .filter(|p| !guard.quarantined.contains(&p.id))
                     .take(50)
                     .map(|p| posting_to_auction_item(p, now, true))
                     .collect()
             })
             .unwrap_or_default();
-        let total_count = guard.houses.get(&house_id).map_or(0, |h| h.len() as u32);
+        let total_count = guard.houses.get(&house_id).map_or(0, |h| {
+            h.values()
+                .filter(|p| !guard.quarantined.contains(&p.id))
+                .count() as u32
+        });
         AuctionListItemsResult {
             total_count,
             desired_delay: 150,
@@ -499,5 +512,295 @@ pub(super) fn posting_to_auction_item(
             suffix_item_name_description_id: None,
         }),
         creator: (!data.creator.is_empty()).then_some(data.creator),
+    }
+}
+
+#[cfg(test)]
+mod quarantine_tests {
+    use super::*;
+    use std::sync::atomic::AtomicU8;
+    use wow_persistence::{LoadedAuctionRowLikeCpp, PersistenceFutureLikeCpp};
+
+    const OUTCOME_COMMIT: u8 = 0;
+    const OUTCOME_ROLLBACK: u8 = 1;
+    const OUTCOME_UNKNOWN: u8 = 2;
+
+    struct ScriptedAuctionPort {
+        next_auction: AtomicU32,
+        next_mail: AtomicU64,
+        mode: AtomicU8,
+        bid_calls: AtomicU32,
+        buyout_calls: AtomicU32,
+        cancel_calls: AtomicU32,
+        expire_calls: AtomicU32,
+    }
+
+    impl ScriptedAuctionPort {
+        fn new() -> Arc<Self> {
+            Arc::new(Self {
+                next_auction: AtomicU32::new(100),
+                next_mail: AtomicU64::new(500),
+                mode: AtomicU8::new(OUTCOME_COMMIT),
+                bid_calls: AtomicU32::new(0),
+                buyout_calls: AtomicU32::new(0),
+                cancel_calls: AtomicU32::new(0),
+                expire_calls: AtomicU32::new(0),
+            })
+        }
+
+        fn outcome(&self) -> AuctionPersistenceOutcomeLikeCpp {
+            match self.mode.load(Ordering::SeqCst) {
+                OUTCOME_ROLLBACK => AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                    reason: "injected rollback".into(),
+                },
+                OUTCOME_UNKNOWN => AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                    reason: "injected unknown commit".into(),
+                },
+                _ => AuctionPersistenceOutcomeLikeCpp::Committed,
+            }
+        }
+    }
+
+    impl AuctionHousePersistencePortLikeCpp for ScriptedAuctionPort {
+        fn next_auction_id_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<u32, String>> {
+            let id = self.next_auction.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move { Ok(id) })
+        }
+        fn next_mail_id_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<u64, String>> {
+            let id = self.next_mail.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move { Ok(id) })
+        }
+        fn load_auctions_like_cpp(
+            &self,
+        ) -> PersistenceFutureLikeCpp<'_, Result<Vec<LoadedAuctionRowLikeCpp>, String>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+        fn persist_auction_sell_like_cpp(
+            &self,
+            _: AuctionSellPersistenceRequestLikeCpp,
+        ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+            let outcome = self.outcome();
+            Box::pin(async move { outcome })
+        }
+        fn persist_auction_bid_like_cpp(
+            &self,
+            _: AuctionBidPersistenceRequestLikeCpp,
+        ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+            self.bid_calls.fetch_add(1, Ordering::SeqCst);
+            let outcome = self.outcome();
+            Box::pin(async move { outcome })
+        }
+        fn persist_auction_buyout_like_cpp(
+            &self,
+            _: AuctionBuyoutPersistenceRequestLikeCpp,
+        ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+            self.buyout_calls.fetch_add(1, Ordering::SeqCst);
+            let outcome = self.outcome();
+            Box::pin(async move { outcome })
+        }
+        fn persist_auction_cancel_like_cpp(
+            &self,
+            _: AuctionCancelPersistenceRequestLikeCpp,
+        ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+            self.cancel_calls.fetch_add(1, Ordering::SeqCst);
+            let outcome = self.outcome();
+            Box::pin(async move { outcome })
+        }
+        fn persist_auction_expire_like_cpp(
+            &self,
+            _: AuctionExpirePersistenceRequestLikeCpp,
+        ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+            self.expire_calls.fetch_add(1, Ordering::SeqCst);
+            let outcome = self.outcome();
+            Box::pin(async move { outcome })
+        }
+    }
+
+    fn make_item(low: i64, owner: ObjectGuid) -> Item {
+        let mut item = Item::new(0);
+        item.initialize_created_state(ItemCreateInfo {
+            guid: ObjectGuid::create_item(1, low),
+            item_id: 2589,
+            context: ItemContext::None,
+            owner: Some(owner),
+            max_durability: 0,
+            expiration: 0,
+            spell_charges: [0; 5],
+        });
+        item.set_count(1);
+        item
+    }
+
+    #[tokio::test]
+    async fn commit_outcome_unknown_quarantines_auction_against_buyout_bid_cancel_and_expiry() {
+        let port = ScriptedAuctionPort::new();
+        let mgr = AuctionHouseMgrLikeCpp::new(Some(
+            port.clone() as Arc<dyn AuctionHousePersistencePortLikeCpp>
+        ));
+        let seller = ObjectGuid::create_player(1, 10);
+        let buyer = ObjectGuid::create_player(1, 20);
+        let (auction_id, _) = mgr
+            .sell_item_like_cpp(
+                AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
+                seller,
+                1,
+                10_000,
+                make_item(9001, seller),
+                500,
+                2_000,
+                100,
+                12 * 60,
+            )
+            .await
+            .unwrap();
+
+        // Buyout hits CommitOutcomeUnknown -> auction is permanently quarantined.
+        port.mode.store(OUTCOME_UNKNOWN, Ordering::SeqCst);
+        let err = mgr
+            .place_bid_like_cpp(
+                AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
+                auction_id,
+                buyer,
+                2,
+                10_000,
+                2_000,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err, AuctionResultLikeCpp::DatabaseError);
+        assert!(mgr.is_auction_quarantined_like_cpp(auction_id));
+        assert_eq!(port.buyout_calls.load(Ordering::SeqCst), 1);
+
+        // Even after DB recovers, subsequent buyout, bid, cancel, and expiry are rejected without DB calls.
+        port.mode.store(OUTCOME_COMMIT, Ordering::SeqCst);
+        assert_eq!(
+            mgr.place_bid_like_cpp(
+                AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
+                auction_id,
+                buyer,
+                2,
+                10_000,
+                2_000,
+            )
+            .await
+            .unwrap_err(),
+            AuctionResultLikeCpp::DatabaseError
+        );
+        assert_eq!(
+            mgr.place_bid_like_cpp(
+                AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
+                auction_id,
+                buyer,
+                2,
+                10_000,
+                500,
+            )
+            .await
+            .unwrap_err(),
+            AuctionResultLikeCpp::DatabaseError
+        );
+        assert_eq!(
+            mgr.cancel_auction_like_cpp(
+                AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
+                auction_id,
+                seller,
+                10_000,
+            )
+            .await
+            .unwrap_err(),
+            AuctionResultLikeCpp::DatabaseError
+        );
+        let expired = mgr.expire_due_auctions_like_cpp(i64::MAX).await;
+        assert!(expired.is_empty());
+        assert_eq!(port.buyout_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(port.bid_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(port.cancel_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(port.expire_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn commit_outcome_unknown_on_bid_cancel_expiry_quarantines_while_rollback_allows_retry() {
+        let port = ScriptedAuctionPort::new();
+        let mgr = AuctionHouseMgrLikeCpp::new(Some(
+            port.clone() as Arc<dyn AuctionHousePersistencePortLikeCpp>
+        ));
+        let seller = ObjectGuid::create_player(1, 30);
+        let buyer = ObjectGuid::create_player(1, 40);
+        let (a_bid, _) = mgr
+            .sell_item_like_cpp(
+                2,
+                seller,
+                1,
+                10_000,
+                make_item(9101, seller),
+                500,
+                2_000,
+                100,
+                1,
+            )
+            .await
+            .unwrap();
+        let (a_cancel, _) = mgr
+            .sell_item_like_cpp(
+                2,
+                seller,
+                1,
+                10_000,
+                make_item(9102, seller),
+                500,
+                2_000,
+                100,
+                1,
+            )
+            .await
+            .unwrap();
+        let (a_expire, _) = mgr
+            .sell_item_like_cpp(
+                2,
+                seller,
+                1,
+                10_000,
+                make_item(9103, seller),
+                500,
+                2_000,
+                100,
+                1,
+            )
+            .await
+            .unwrap();
+
+        // Definite rollback on bid must NOT quarantine.
+        port.mode.store(OUTCOME_ROLLBACK, Ordering::SeqCst);
+        assert_eq!(
+            mgr.place_bid_like_cpp(2, a_bid, buyer, 2, 10_000, 500)
+                .await
+                .unwrap_err(),
+            AuctionResultLikeCpp::DatabaseError
+        );
+        assert!(!mgr.is_auction_quarantined_like_cpp(a_bid));
+
+        // CommitOutcomeUnknown on bid, cancel, and expire must each quarantine.
+        port.mode.store(OUTCOME_UNKNOWN, Ordering::SeqCst);
+        assert!(
+            mgr.place_bid_like_cpp(2, a_bid, buyer, 2, 10_000, 500)
+                .await
+                .is_err()
+        );
+        assert!(mgr.is_auction_quarantined_like_cpp(a_bid));
+        assert!(
+            mgr.cancel_auction_like_cpp(2, a_cancel, seller, 10_000)
+                .await
+                .is_err()
+        );
+        assert!(mgr.is_auction_quarantined_like_cpp(a_cancel));
+        let expired = mgr.expire_due_auctions_like_cpp(i64::MAX).await;
+        assert!(expired.is_empty());
+        assert!(mgr.is_auction_quarantined_like_cpp(a_expire));
+        assert_eq!(port.expire_calls.load(Ordering::SeqCst), 1);
+
+        // Next expiry pass skips all 3 quarantined auctions completely.
+        port.mode.store(OUTCOME_COMMIT, Ordering::SeqCst);
+        assert!(mgr.expire_due_auctions_like_cpp(i64::MAX).await.is_empty());
+        assert_eq!(port.expire_calls.load(Ordering::SeqCst), 1);
     }
 }

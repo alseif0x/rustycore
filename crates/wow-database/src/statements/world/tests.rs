@@ -675,3 +675,23 @@ fn areatrigger_template_loader_statements_match_cpp_sql_exactly() {
     assert_eq!(orbit_sql.matches('?').count(), 0);
     assert_eq!(templates_sql.matches('?').count(), 0);
 }
+
+#[test]
+fn world_statements_never_hardcode_hotfixes_schema_prefix() {
+    let source = include_str!("statement_def.rs");
+    for (line_idx, line) in source.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        assert!(
+            !code.to_ascii_lowercase().contains("hotfixes."),
+            "WorldStatements::sql() must not hardcode cross-schema `hotfixes.` prefix (statement_def.rs:{}): {}",
+            line_idx + 1,
+            line.trim()
+        );
+    }
+
+    let vendor_sql = WorldStatements::SEL_VENDOR_ITEMS.sql();
+    assert!(!vendor_sql.to_ascii_lowercase().contains("hotfixes."));
+    assert!(!vendor_sql.contains("item_sparse"));
+    assert!(vendor_sql.contains("FROM npc_vendor nv"));
+    assert_eq!(vendor_sql.matches('?').count(), 2);
+}

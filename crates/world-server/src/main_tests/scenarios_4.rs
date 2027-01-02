@@ -527,7 +527,7 @@ fn database_pool_size_uses_cpp_worker_and_synch_thread_keys() {
 
     wow_config::load_config_from_str("").expect("config should load");
     assert_eq!(database_pool_size_like_cpp("Login"), 2);
-    assert_eq!(database_pool_size_like_cpp("Character"), 2);
+    assert_eq!(database_pool_size_like_cpp("Character"), 4);
 
     wow_config::load_config_from_str(
         r#"
@@ -542,7 +542,7 @@ WorldDatabase.SynchThreads = 33
     .expect("config should load");
 
     assert_eq!(database_pool_size_like_cpp("Login"), 8);
-    assert_eq!(database_pool_size_like_cpp("Character"), 3);
+    assert_eq!(database_pool_size_like_cpp("Character"), 5);
     assert_eq!(database_pool_size_like_cpp("World"), 2);
 }
 /// The sessionless tap index must answer what the session answered.

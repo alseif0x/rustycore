@@ -181,16 +181,40 @@ pub(crate) fn mail_take_item_statements_like_cpp(
     statements.push(stmt(CharStatements::DEL_MAIL_ITEM, |s| {
         s.set_u64(0, req.item_guid);
     }));
-    statements.push(stmt(CharStatements::UPD_ITEM_OWNER, |s| {
-        s.set_u64(0, req.receiver_guid);
-        s.set_u64(1, req.item_guid);
-    }));
-    statements.push(stmt(CharStatements::REP_CHAR_INVENTORY_ITEM, |s| {
-        s.set_u64(0, req.receiver_guid);
-        s.set_u64(1, req.dest_bag_guid);
-        s.set_u8(2, req.dest_slot);
-        s.set_u64(3, req.item_guid);
-    }));
+    for &(target_item_guid, new_count) in &req.merge_updates {
+        statements.push(stmt(CharStatements::UPD_ITEM_INSTANCE_COUNT, |s| {
+            s.set_u32(0, new_count);
+            s.set_u64(1, target_item_guid);
+        }));
+    }
+    if let Some((dest_bag_guid, dest_slot, count_after)) = req.store_destination {
+        if !req.merge_updates.is_empty() {
+            statements.push(stmt(CharStatements::UPD_ITEM_INSTANCE_COUNT, |s| {
+                s.set_u32(0, count_after);
+                s.set_u64(1, req.item_guid);
+            }));
+        }
+        statements.push(stmt(CharStatements::UPD_ITEM_OWNER, |s| {
+            s.set_u64(0, req.receiver_guid);
+            s.set_u64(1, req.item_guid);
+        }));
+        statements.push(stmt(CharStatements::REP_CHAR_INVENTORY_ITEM, |s| {
+            s.set_u64(0, req.receiver_guid);
+            s.set_u64(1, dest_bag_guid);
+            s.set_u8(2, dest_slot);
+            s.set_u64(3, req.item_guid);
+        }));
+    } else {
+        statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE, |s| {
+            s.set_u64(0, req.item_guid);
+        }));
+        statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE_GEMS, |s| {
+            s.set_u64(0, req.item_guid);
+        }));
+        statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE_TRANSMOG, |s| {
+            s.set_u64(0, req.item_guid);
+        }));
+    }
     if let Some(cod_mail) = &req.cod_payment_mail {
         push_ins_mail(&mut statements, cod_mail);
     }
@@ -807,5 +831,122 @@ mod tests {
                 .sql()
                 .contains("DELETE FROM mail WHERE id = ?")
         );
+    }
+
+    #[test]
+    fn mail_take_item_statements_handle_direct_store_full_merge_and_partial_merge() {
+        use crate::SqlParam;
+
+        // 1. Direct store into an empty inventory slot (no merge).
+        let direct = mail_take_item_statements_like_cpp(&MailTakeItemPersistenceRequestLikeCpp {
+            mail_id: 1,
+            receiver_guid: 20,
+            item_guid: 9001,
+            store_destination: Some((0, 24, 3)),
+            merge_updates: Vec::new(),
+            has_items_after: false,
+            expire_time: 2000,
+            deliver_time: 1000,
+            money_after: 0,
+            checked: 0x11,
+            cod_payment_mail: None,
+            receiver_money_after: None,
+        });
+        assert_eq!(direct.len(), 4);
+        assert!(direct[0].sql().contains("DELETE FROM mail_items"));
+        assert!(
+            direct[1]
+                .sql()
+                .contains("UPDATE item_instance SET owner_guid")
+        );
+        assert!(direct[2].sql().contains("REPLACE INTO character_inventory"));
+        assert!(direct[3].sql().contains("UPDATE mail SET"));
+
+        // 2. Full-stack merge into existing inventory stacks -> update stack count + delete item_instance.
+        let full_merge =
+            mail_take_item_statements_like_cpp(&MailTakeItemPersistenceRequestLikeCpp {
+                mail_id: 2,
+                receiver_guid: 20,
+                item_guid: 9002,
+                store_destination: None,
+                merge_updates: vec![(8001, 20)],
+                has_items_after: false,
+                expire_time: 2000,
+                deliver_time: 1000,
+                money_after: 0,
+                checked: 0x11,
+                cod_payment_mail: None,
+                receiver_money_after: None,
+            });
+        assert_eq!(full_merge.len(), 6);
+        assert!(full_merge[0].sql().contains("DELETE FROM mail_items"));
+        assert!(
+            full_merge[1]
+                .sql()
+                .contains("UPDATE item_instance SET count = ? WHERE guid = ?")
+        );
+        assert_eq!(
+            full_merge[1].params(),
+            [SqlParam::U32(20), SqlParam::U64(8001)]
+        );
+        assert!(
+            full_merge[2]
+                .sql()
+                .contains("DELETE FROM item_instance WHERE guid = ?")
+        );
+        assert!(
+            full_merge[3]
+                .sql()
+                .contains("DELETE FROM item_instance_gems")
+        );
+        assert!(
+            full_merge[4]
+                .sql()
+                .contains("DELETE FROM item_instance_transmog")
+        );
+        assert!(full_merge[5].sql().contains("UPDATE mail SET"));
+        assert!(
+            !full_merge
+                .iter()
+                .any(|s| s.sql().contains("character_inventory") || s.sql().contains("owner_guid"))
+        );
+
+        // 3. Partial merge + remainder stored into an empty slot.
+        let partial_merge =
+            mail_take_item_statements_like_cpp(&MailTakeItemPersistenceRequestLikeCpp {
+                mail_id: 3,
+                receiver_guid: 20,
+                item_guid: 9003,
+                store_destination: Some((0, 25, 2)),
+                merge_updates: vec![(8001, 20)],
+                has_items_after: false,
+                expire_time: 2000,
+                deliver_time: 1000,
+                money_after: 0,
+                checked: 0x11,
+                cod_payment_mail: None,
+                receiver_money_after: None,
+            });
+        assert_eq!(partial_merge.len(), 6);
+        assert!(partial_merge[0].sql().contains("DELETE FROM mail_items"));
+        assert_eq!(
+            partial_merge[1].params(),
+            [SqlParam::U32(20), SqlParam::U64(8001)]
+        );
+        assert_eq!(
+            partial_merge[2].params(),
+            [SqlParam::U32(2), SqlParam::U64(9003)]
+        );
+        assert!(
+            partial_merge[3]
+                .sql()
+                .contains("UPDATE item_instance SET owner_guid")
+        );
+        assert!(
+            partial_merge[4]
+                .sql()
+                .contains("REPLACE INTO character_inventory")
+        );
+        assert!(partial_merge[5].sql().contains("UPDATE mail SET"));
     }
 }

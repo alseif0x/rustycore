@@ -228,16 +228,8 @@ pub enum WorldStatements {
     SEL_GOSSIP_MENU_OPTION_LOCALES,
     /// C++ `ObjectMgr::LoadGossipMenuAddon`.
     SEL_GOSSIP_MENU_ADDON,
-    /// Localized text from broadcast_text_locale by ID and locale.
-    SEL_BROADCAST_TEXT_LOCALE,
     /// Localized creature name/subname/title by entry and locale.
     SEL_CREATURE_TEMPLATE_LOCALE,
-    /// Buy price + sell price + durability + vendor stack count for a specific item in a vendor's list.
-    /// Args: npc_vendor.entry (u32), npc_vendor.item (u32).
-    SEL_VENDOR_ITEM_PRICE,
-    /// Sell price for any item directly from item_sparse (no vendor check).
-    /// Args: item ID (u32).
-    SEL_ITEM_SELL_PRICE,
     /// Min/max money loot bounds for an item from item_template_addon.
     /// Args: item ID (u32).
     SEL_ITEM_TEMPLATE_ADDON_MONEY_LOOT,

@@ -13,14 +13,21 @@ fn finalization_disposition_can_release(
     disposition == Some(wow_world::FinalizationDisposition::Complete)
 }
 
-/// Fail-stop retention, not a recovery worker. The existing session task keeps
-/// ownership and remains registered until the Tokio runtime is torn down. Its
-/// supervisor has already closed admission and requested terminal error status.
-/// Process teardown does not claim that a remote DB operation rolled back.
-pub(super) async fn retain_session_until_process_teardown(session: &mut WorldSession) {
-    std::future::pending::<()>().await;
-    // Keep the mutable borrow live across the wait: no early Session/claim drop.
-    let _ = session.finalization_report_like_cpp();
+/// Quarantine only the affected account session when finalization does not
+/// reach `Complete`, leaving the rest of the realm running cleanly.
+fn quarantine_unresolved_session(
+    active_session_registry: &ActiveWorldSessionRegistryLikeCpp,
+    world_runtime_state: &WorldRuntimeStateLikeCpp,
+    account_id: u32,
+    pending_finalization: Option<wow_world::session::mailbox::PendingWorldPhaseFinalizationLikeCpp>,
+) {
+    active_session_registry.quarantine_account_like_cpp(account_id);
+    if active_session_registry.is_shutting_down_like_cpp() {
+        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
+    }
+    if let Some(pending) = pending_finalization {
+        let _ = pending.permit.interrupt_after_start_like_cpp();
+    }
 }
 
 /// Test-only no-catalog finalization boundary. The production task uses the
@@ -93,11 +100,9 @@ async fn finalize_owned_world_session_inner(
         WorldSessionRunOutcomeLikeCpp::Finished => None,
     };
     let active_session_registry = Arc::clone(&active_session_registration.registry);
-    // Retired reads cannot start writes. Join writes already submitted by ready
-    // callbacks before saving/discarding this Session. A timeout is fatal, not an
-    // acknowledgement that a transaction rolled back or a worker stopped.
+    let shutting_down = active_session_registry.is_shutting_down_like_cpp();
     let rename_drain = session.finish_character_rename_callbacks_like_cpp();
-    let rename_finished = if active_session_registry.is_shutting_down_like_cpp() {
+    let rename_finished = if shutting_down {
         run_world_session_shutdown_finalize_step_like_cpp(
             world_runtime_state,
             step_timeout,
@@ -106,45 +111,41 @@ async fn finalize_owned_world_session_inner(
         .await
             == Some(true)
     } else {
-        rename_drain.await
+        tokio::time::timeout(step_timeout, rename_drain)
+            .await
+            .unwrap_or(false)
     };
-    if !rename_finished {
-        active_session_registry.begin_shutdown_like_cpp();
-        active_session_registry.request_session_stop_like_cpp();
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        tracing::error!(
-            account_id,
-            "Rename writer completion remains owned by session; refusing finalization and release"
-        );
-        retain_session_until_process_teardown(&mut session).await;
-    }
-    let attempt = if active_session_registry.is_shutting_down_like_cpp() {
-        run_world_session_shutdown_finalize_step_like_cpp(
-            world_runtime_state,
-            step_timeout,
-            finalize_session(&mut session, item_guid_generator, resurrection_catalogs),
-        )
-        .await
+    let report = if rename_finished {
+        let step = finalize_session(&mut session, item_guid_generator, resurrection_catalogs);
+        let attempt = if shutting_down {
+            run_world_session_shutdown_finalize_step_like_cpp(
+                world_runtime_state,
+                step_timeout,
+                step,
+            )
+            .await
+        } else {
+            tokio::time::timeout(step_timeout, step).await.ok()
+        };
+        attempt.or_else(|| session.interrupt_finalization_like_cpp())
     } else {
-        Some(finalize_session(&mut session, item_guid_generator, resurrection_catalogs).await)
+        None
     };
-    let report = attempt.or_else(|| session.interrupt_finalization_like_cpp());
-    if !completed_session_finalization(&report) {
-        // Keep this task's Session, exact claim, remaining operation state and
-        // registration alive. Closing admission precedes fail-stop; no other
-        // session can race a still-unproven writer through a released claim.
-        active_session_registry.begin_shutdown_like_cpp();
-        active_session_registry.request_session_stop_like_cpp();
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
+    if !rename_finished || !completed_session_finalization(&report) {
         tracing::error!(
             account_id,
+            rename_finished,
             ?report,
-            "Finalization unresolved; retaining task-owned session until process teardown"
+            "Finalization unresolved; quarantining account session without stopping realm"
         );
-        retain_session_until_process_teardown(&mut session).await;
+        quarantine_unresolved_session(
+            &active_session_registry,
+            world_runtime_state,
+            account_id,
+            pending_finalization,
+        );
+        return;
     }
-    // Session fields include the battle-pet account attachment. Its Drop
-    // releases the process lease; that too precedes the next World participant.
     drop(session);
     drop(active_session_registration);
     if let Some(pending) = pending_finalization {
@@ -215,5 +216,6 @@ mod tests {
         .await;
         assert!(!completed_session_finalization(&result));
         assert_eq!(runtime.get_exit_code_like_cpp(), ERROR_EXIT_CODE_LIKE_CPP);
+        runtime.wait_until_stopped_like_cpp().await;
     }
 }

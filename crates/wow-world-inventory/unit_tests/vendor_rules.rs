@@ -3,13 +3,14 @@
 use super::{
     ItemSellPriceLikeCpp, SellItemAmountAction, VendorBuyTemplateBlock, VendorExtendedCostBlock,
     item_sell_price_like_cpp, sell_item_amount_action, vendor_buy_coinage_update_like_cpp,
-    vendor_buy_currency_packet_quantity_to_cpp_count, vendor_buy_currency_quantity_block_result,
-    vendor_buy_direct_inventory_destination, vendor_buy_direct_store_block_result,
-    vendor_buy_extended_cost_block_result, vendor_buy_extended_cost_currency_costs,
-    vendor_buy_extended_cost_item_costs, vendor_buy_muid_to_cpp_slot,
-    vendor_buy_packet_quantity_to_cpp_count, vendor_buy_player_condition_block_result_like_cpp,
-    vendor_buy_quantity_and_price, vendor_buy_required_reputation_block_result,
-    vendor_buy_template_block_result, vendor_conditions_block_result, vendor_list_item_refundable,
+    vendor_buy_currency_cap_block_result, vendor_buy_currency_packet_quantity_to_cpp_count,
+    vendor_buy_currency_quantity_block_result, vendor_buy_direct_inventory_destination,
+    vendor_buy_direct_store_block_result, vendor_buy_extended_cost_block_result,
+    vendor_buy_extended_cost_currency_costs, vendor_buy_extended_cost_item_costs,
+    vendor_buy_muid_to_cpp_slot, vendor_buy_packet_quantity_to_cpp_count,
+    vendor_buy_player_condition_block_result_like_cpp, vendor_buy_quantity_and_price,
+    vendor_buy_required_reputation_block_result, vendor_buy_template_block_result,
+    vendor_conditions_block_result, vendor_list_item_refundable,
     vendor_list_reaches_cpp_item_limit, vendor_list_should_skip_allowed_class,
     vendor_list_should_skip_currency_row, vendor_list_should_skip_faction_flags,
     vendor_list_should_skip_sold_out, vendor_player_condition_failed_id_like_cpp,
@@ -64,8 +65,17 @@ fn vendor_buy_packet_quantity_uses_cpp_uint8_count_conversion() {
 
 #[test]
 fn vendor_buy_currency_preflight_matches_cpp_quantity_guards() {
-    assert_eq!(vendor_buy_currency_packet_quantity_to_cpp_count(0), 1);
-    assert_eq!(vendor_buy_currency_packet_quantity_to_cpp_count(5), 5);
+    assert_eq!(vendor_buy_currency_packet_quantity_to_cpp_count(0), None);
+    assert_eq!(vendor_buy_currency_packet_quantity_to_cpp_count(-1), None);
+    assert_eq!(
+        vendor_buy_currency_packet_quantity_to_cpp_count(i32::MIN),
+        None
+    );
+    assert_eq!(vendor_buy_currency_packet_quantity_to_cpp_count(5), Some(5));
+    assert_eq!(
+        vendor_buy_currency_quantity_block_result(5, 0),
+        Some(InventoryResult::CantBuyQuantity)
+    );
     assert_eq!(
         vendor_buy_currency_quantity_block_result(5, 3),
         Some(InventoryResult::CantBuyQuantity)
@@ -74,6 +84,108 @@ fn vendor_buy_currency_preflight_matches_cpp_quantity_guards() {
     assert_eq!(
         vendor_buy_currency_quantity_block_result(0, 10),
         Some(InventoryResult::CantBuyQuantity)
+    );
+}
+
+#[test]
+fn vendor_buy_currency_rejects_negative_and_overflowing_extended_costs() {
+    let currency_store = CurrencyTypesStore::from_entries([wow_data::CurrencyTypesEntry {
+        id: 395,
+        category_id: 0,
+        inventory_icon_file_id: 0,
+        spell_weight: 0,
+        spell_category: 0,
+        max_qty: 4_000,
+        max_earnable_per_week: 0,
+        quality: 0,
+        faction_id: 0,
+        award_condition_id: 0,
+        flags: wow_constants::CurrencyTypesFlags::empty(),
+        flags_b: wow_constants::CurrencyTypesFlagsB::empty(),
+    }]);
+    let extended_cost_store = ItemExtendedCostStore::from_entries([
+        wow_data::ItemExtendedCostEntry {
+            id: 21,
+            required_arena_rating: 0,
+            arena_bracket: 0,
+            flags: ItemExtendedCostFlags::empty(),
+            min_faction_id: 0,
+            min_reputation: 0,
+            required_achievement: 0,
+            item_id: [0; wow_data::MAX_ITEM_EXT_COST_ITEMS],
+            item_count: [0; wow_data::MAX_ITEM_EXT_COST_ITEMS],
+            currency_id: [395, 0, 0, 0, 0],
+            currency_count: [2, 0, 0, 0, 0],
+        },
+        wow_data::ItemExtendedCostEntry {
+            id: 22,
+            required_arena_rating: 0,
+            arena_bracket: 0,
+            flags: ItemExtendedCostFlags::empty(),
+            min_faction_id: 0,
+            min_reputation: 0,
+            required_achievement: 0,
+            item_id: [700, 0, 0, 0, 0],
+            item_count: [2, 0, 0, 0, 0],
+            currency_id: [0; wow_data::MAX_ITEM_EXT_COST_CURRENCIES],
+            currency_count: [0; wow_data::MAX_ITEM_EXT_COST_CURRENCIES],
+        },
+    ]);
+
+    // Static max_qty cap and i32::MAX overflow guard.
+    assert_eq!(
+        vendor_buy_currency_cap_block_result(Some(&currency_store), 395, 4_000),
+        None
+    );
+    assert_eq!(
+        vendor_buy_currency_cap_block_result(Some(&currency_store), 395, 4_001),
+        Some(InventoryResult::CantBuyQuantity)
+    );
+    assert_eq!(
+        vendor_buy_currency_cap_block_result(Some(&currency_store), 395, 0x8000_0000),
+        Some(InventoryResult::CantBuyQuantity)
+    );
+
+    // Classic exploit vector: stacks = 0x8000_0000 with even cost 2 previously wrapped to 0.
+    assert_eq!(
+        vendor_buy_extended_cost_block_result(
+            Some(&extended_cost_store),
+            Some(&currency_store),
+            |_, _| true,
+            |_, amount| amount == 0,
+            true,
+            21,
+            1,
+            0x8000_0000,
+        ),
+        Some(VendorExtendedCostBlock::Equip(
+            InventoryResult::CantBuyQuantity
+        ))
+    );
+    assert_eq!(
+        vendor_buy_extended_cost_currency_costs(Some(&extended_cost_store), 21, 1, 0x8000_0000),
+        Err(InventoryResult::CantBuyQuantity)
+    );
+
+    // Same wrap-around vector for item turn-in costs.
+    assert_eq!(
+        vendor_buy_extended_cost_block_result(
+            Some(&extended_cost_store),
+            Some(&currency_store),
+            |_, amount| amount == 0,
+            |_, _| true,
+            true,
+            22,
+            1,
+            0x8000_0000,
+        ),
+        Some(VendorExtendedCostBlock::Equip(
+            InventoryResult::CantBuyQuantity
+        ))
+    );
+    assert_eq!(
+        vendor_buy_extended_cost_item_costs(Some(&extended_cost_store), 22, 1, 0x8000_0000),
+        Err(InventoryResult::CantBuyQuantity)
     );
 }
 
@@ -258,7 +370,7 @@ fn vendor_buy_extended_cost_fails_closed_like_cpp_preflight() {
     );
     assert_eq!(
         vendor_buy_extended_cost_currency_costs(Some(&extended_cost_store), 12, 5, 10),
-        vec![(395, 20)]
+        Ok(vec![(395, 20)])
     );
     let item_turnin_store =
         ItemExtendedCostStore::from_entries([wow_data::ItemExtendedCostEntry {
@@ -304,7 +416,7 @@ fn vendor_buy_extended_cost_fails_closed_like_cpp_preflight() {
     );
     assert_eq!(
         vendor_buy_extended_cost_item_costs(Some(&item_turnin_store), 13, 5, 10),
-        vec![(700, 6)]
+        Ok(vec![(700, 6)])
     );
     let checked_currency_amount = std::cell::Cell::new(false);
     assert_eq!(

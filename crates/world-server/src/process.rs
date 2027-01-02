@@ -4,12 +4,10 @@ pub(crate) const SHUTDOWN_EXIT_CODE_LIKE_CPP: i32 = 0;
 pub(crate) const ERROR_EXIT_CODE_LIKE_CPP: i32 = 1;
 #[cfg(test)]
 pub(crate) const RESTART_EXIT_CODE_LIKE_CPP: i32 = 2;
-pub(crate) const WORLD_SESSION_SHUTDOWN_FLUSH_TIMEOUT_LIKE_CPP: Duration =
-    Duration::from_millis(500);
-pub(crate) const WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP: Duration =
-    Duration::from_millis(500);
-pub(crate) const WORLD_SESSION_FINALIZE_STEP_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(5);
-pub(crate) const WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(12);
+pub(crate) const WORLD_SESSION_SHUTDOWN_FLUSH_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(2);
+pub(crate) const WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(5);
+pub(crate) const WORLD_SESSION_FINALIZE_STEP_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(15);
+pub(crate) const WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP: Duration = Duration::from_secs(20);
 pub(crate) const REALM_TYPE_NORMAL_LIKE_CPP: u8 = 0;
 pub(crate) const REALM_TYPE_PVP_LIKE_CPP: u8 = 1;
 pub(crate) const REALM_TYPE_RPPVP_LIKE_CPP: u8 = 8;
@@ -21,6 +19,7 @@ pub(crate) const SEC_ADMINISTRATOR_LIKE_CPP: u8 = 3;
 pub(crate) struct WorldRuntimeStateLikeCpp {
     pub(crate) stop_event: AtomicBool,
     pub(crate) exit_code: AtomicI32,
+    pub(crate) stop_notify: Notify,
     #[allow(dead_code)]
     pub(crate) world_loop_counter: AtomicU32,
 }
@@ -30,11 +29,11 @@ impl WorldRuntimeStateLikeCpp {
         Self {
             stop_event: AtomicBool::new(false),
             exit_code: AtomicI32::new(SHUTDOWN_EXIT_CODE_LIKE_CPP),
+            stop_notify: Notify::new(),
             world_loop_counter: AtomicU32::new(0),
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn is_stopped_like_cpp(&self) -> bool {
         self.stop_event.load(Ordering::Acquire)
     }
@@ -42,6 +41,19 @@ impl WorldRuntimeStateLikeCpp {
     pub(crate) fn stop_now_like_cpp(&self, exit_code: i32) {
         self.exit_code.store(exit_code, Ordering::Release);
         self.stop_event.store(true, Ordering::Release);
+        self.stop_notify.notify_waiters();
+    }
+
+    pub(crate) async fn wait_until_stopped_like_cpp(&self) {
+        loop {
+            let notified = self.stop_notify.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if self.is_stopped_like_cpp() {
+                return;
+            }
+            notified.await;
+        }
     }
 
     pub(crate) fn get_exit_code_like_cpp(&self) -> i32 {
@@ -136,23 +148,16 @@ impl RealmListSnapshotLikeCpp {
         let added = next
             .realms
             .keys()
-            .filter(|handle| !self.realms.contains_key(handle))
+            .filter(|h| !self.realms.contains_key(h))
             .count();
-        let updated = next
-            .realms
-            .keys()
-            .filter(|handle| self.realms.contains_key(handle))
-            .count();
+        let updated = next.realms.len() - added;
         let removed = self
             .realms
             .keys()
-            .filter(|handle| !next.realms.contains_key(handle))
+            .filter(|h| !next.realms.contains_key(h))
             .count();
-        let realms = next.realms.len();
-        let sub_regions = next.sub_regions.len();
-
+        let (realms, sub_regions) = (next.realms.len(), next.sub_regions.len());
         *self = next;
-
         RealmListRefreshSummaryLikeCpp {
             realms,
             sub_regions,
@@ -269,6 +274,7 @@ impl Drop for ActiveWorldSessionRegistrationGuardLikeCpp {
 pub(crate) struct ActiveWorldSessionRegistryLikeCpp {
     pub(crate) next_id: AtomicU64,
     pub(crate) sessions: Mutex<BTreeMap<u64, ActiveWorldSessionLikeCpp>>,
+    pub(crate) quarantined_accounts: Mutex<BTreeSet<u32>>,
     pub(crate) accepting_sessions: AtomicBool,
     pub(crate) stop_sessions: AtomicBool,
 }
@@ -278,6 +284,7 @@ impl Default for ActiveWorldSessionRegistryLikeCpp {
         Self {
             next_id: AtomicU64::new(0),
             sessions: Mutex::new(BTreeMap::new()),
+            quarantined_accounts: Mutex::new(BTreeSet::new()),
             accepting_sessions: AtomicBool::new(true),
             stop_sessions: AtomicBool::new(false),
         }
@@ -287,6 +294,13 @@ impl Default for ActiveWorldSessionRegistryLikeCpp {
 impl ActiveWorldSessionRegistryLikeCpp {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn quarantine_account_like_cpp(&self, account_id: u32) {
+        self.quarantined_accounts
+            .lock()
+            .expect("quarantined accounts lock poisoned")
+            .insert(account_id);
     }
 
     pub(crate) fn try_register(
@@ -303,7 +317,13 @@ impl ActiveWorldSessionRegistryLikeCpp {
             .sessions
             .lock()
             .expect("active world session registry lock poisoned");
-        if !self.accepting_sessions.load(Ordering::Acquire) {
+        if !self.accepting_sessions.load(Ordering::Acquire)
+            || self
+                .quarantined_accounts
+                .lock()
+                .expect("quarantined accounts lock poisoned")
+                .contains(&account_id)
+        {
             return None;
         }
         let id = self

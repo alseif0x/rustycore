@@ -12,11 +12,13 @@
 //! All `GuildRegistry` (`DashMap`) and `MapManager` locks are leaf-scoped and
 //! dropped strictly before any `.await` or packet delivery.
 
-use std::sync::atomic::{AtomicI64, Ordering};
+#[path = "guild_bank_live_helpers.rs"]
+pub(crate) mod helpers;
 
-use wow_constants::item::{EnchantmentSlot, ItemFieldFlags};
+use std::sync::atomic::Ordering;
+
 use wow_core::ObjectGuid;
-use wow_entities::{Item, MAX_MONEY_AMOUNT, SocketedGem};
+use wow_entities::MAX_MONEY_AMOUNT;
 use wow_packet::ServerPacket;
 use wow_packet::packets::guild::{
     GUILD_BANK_MAX_TABS_WIRE, GuildBankItemInfoWire, GuildBankLogEntryWire,
@@ -27,14 +29,13 @@ use wow_packet::packets::item::ItemInstance;
 use wow_packet::packets::misc::{
     GuildBankRemainingWithdrawMoney, GuildCommandResult, GuildEventBankMoneyChanged,
 };
-use wow_packet::packets::update::{
-    ItemCreateData, ItemEnchantmentValuesUpdate, SocketedGemValuesUpdate, UpdateObject,
-};
+use wow_packet::packets::update::UpdateObject;
 use wow_persistence::GuildBankEventLogPersistRowLikeCpp;
 use wow_social::guild::{
     GUILD_BANK_MAX_TABS, GUILD_BANK_MONEY_LIMIT_LIKE_CPP, GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP,
-    GuildBankEventLogTypeLikeCpp, GuildBankItemMetadataLikeCpp, bank_rights, rank_rights,
+    GuildBankEventLogTypeLikeCpp, bank_rights, rank_rights,
 };
+use wow_world_core::loot_persistence::DurableLootMoneySaveFenceLikeCpp;
 use wow_world_core::session::connection_identity::unix_now;
 
 use crate::guild_bank_handlers::GuildBankHandlerCxLikeCpp;
@@ -43,10 +44,11 @@ use crate::guild_bank_ops::{
     prepare_unlock_guild_vault_tab_like_cpp,
 };
 
-static GUILD_BANK_SPLIT_ITEM_DB_GUID: AtomicI64 = AtomicI64::new(0x4000_0000);
+pub(crate) use self::helpers::guild_bank_vault_lock_like_cpp;
 
-pub(crate) fn next_split_item_db_guid_like_cpp() -> i64 {
-    GUILD_BANK_SPLIT_ITEM_DB_GUID.fetch_add(1, Ordering::Relaxed)
+struct GuildBankPlayerMoneyFenceLikeCpp {
+    _save_fence: DurableLootMoneySaveFenceLikeCpp,
+    _mutation_lock: tokio::sync::OwnedMutexGuard<()>,
 }
 
 fn is_money_bank_event_like_cpp(ev: GuildBankEventLogTypeLikeCpp) -> bool {
@@ -70,113 +72,109 @@ fn is_item_bank_event_like_cpp(ev: GuildBankEventLogTypeLikeCpp) -> bool {
     )
 }
 
-pub(crate) fn extract_item_metadata_like_cpp(item: &Item) -> GuildBankItemMetadataLikeCpp {
-    let data = item.data();
-    let enchantment_id = data.enchantments[EnchantmentSlot::EnhancementPermanent as usize].id;
-    let on_use_enchantment_id = data.enchantments[EnchantmentSlot::EnhancementUse as usize].id;
-    let charges = data.spell_charges[0].abs();
-    let gems = data
-        .gems
-        .iter()
-        .enumerate()
-        .filter(|(_, g)| g.item_id > 0)
-        .map(|(idx, g)| (idx as u8, g.item_id as u32))
-        .collect();
-    GuildBankItemMetadataLikeCpp {
-        enchantment_id,
-        on_use_enchantment_id,
-        charges,
-        dynamic_flags: data.dynamic_flags as i32,
-        random_properties_id: data.random_properties_id,
-        random_properties_seed: data.property_seed,
-        gems,
-    }
-}
-
-pub(crate) fn apply_item_metadata_like_cpp(item: &mut Item, meta: &GuildBankItemMetadataLikeCpp) {
-    if meta.enchantment_id != 0 {
-        item.set_enchantment(
-            EnchantmentSlot::EnhancementPermanent,
-            meta.enchantment_id,
-            0,
-            0,
-        );
-    }
-    if meta.on_use_enchantment_id != 0 {
-        item.set_enchantment(
-            EnchantmentSlot::EnhancementUse,
-            meta.on_use_enchantment_id,
-            0,
-            0,
-        );
-    }
-    if meta.charges != 0 {
-        item.set_spell_charges(0, meta.charges);
-    }
-    if meta.dynamic_flags != 0 {
-        item.replace_all_item_flags(ItemFieldFlags::from_bits_retain(meta.dynamic_flags as u32));
-    }
-    if meta.random_properties_id != 0 {
-        item.set_random_properties_id(meta.random_properties_id);
-    }
-    if meta.random_properties_seed != 0 {
-        item.set_property_seed(meta.random_properties_seed);
-    }
-    if !meta.gems.is_empty() {
-        let mut gems = vec![SocketedGem::default(); 3];
-        for &(slot, gem_id) in &meta.gems {
-            if let Some(entry) = gems.get_mut(usize::from(slot)) {
-                entry.item_id = gem_id as i32;
+impl GuildBankHandlerCxLikeCpp<'_> {
+    /// Acquire the session's canonical exclusive player money fence (closing
+    /// detached loot-money admission, waiting for and reconciling any in-flight
+    /// loot-money completions, rejecting quarantined/indeterminate trackers, and
+    /// acquiring the per-character money mutation mutex). Always acquired BEFORE
+    /// `guild_bank_vault_lock_like_cpp` to keep lock ordering deadlock-free.
+    async fn begin_guild_bank_player_money_fence_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+    ) -> Option<Option<GuildBankPlayerMoneyFenceLikeCpp>> {
+        let Some(tracker) = self
+            .hub
+            .shared()
+            .core
+            .player_registry
+            .as_ref()
+            .and_then(|reg| reg.player_money_persistence_tracker_like_cpp(player_guid))
+        else {
+            return Some(None);
+        };
+        let save_fence = tracker.close_admission_for_save_like_cpp();
+        tracker.wait_until_idle_like_cpp().await;
+        for completion in tracker.pending_completions_like_cpp() {
+            if completion
+                .applied
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                let _ = self
+                    .hub
+                    .shared()
+                    .core
+                    .with_owned_player_mut_like_cpp(|player| {
+                        if let Some(next) = player
+                            .money()
+                            .checked_add(completion.durable_applied_amount)
+                            .filter(|money| *money <= MAX_MONEY_AMOUNT)
+                        {
+                            player.set_money(next);
+                        }
+                    });
             }
         }
-        item.set_gems(gems);
+        if tracker.is_indeterminate_like_cpp() {
+            return None;
+        }
+        let mutation_lock = tracker.lock_money_mutation_like_cpp().await;
+        Some(Some(GuildBankPlayerMoneyFenceLikeCpp {
+            _save_fence: save_fence,
+            _mutation_lock: mutation_lock,
+        }))
     }
-}
 
-pub(crate) fn item_create_data_with_metadata_like_cpp(
-    item_guid: ObjectGuid,
-    item_entry: u32,
-    owner_guid: ObjectGuid,
-    stack_count: u32,
-    meta: &GuildBankItemMetadataLikeCpp,
-) -> ItemCreateData {
-    let mut enchantments = [ItemEnchantmentValuesUpdate::default(); 13];
-    if meta.enchantment_id != 0 {
-        enchantments[EnchantmentSlot::EnhancementPermanent as usize].id = meta.enchantment_id;
+    /// Allocate a fresh item `ObjectGuid` for guild bank stack splits from the
+    /// session/registry canonical DB-seeded item GUID allocator.
+    pub(crate) fn allocate_split_item_guid_like_cpp(&self, realm_id: u16) -> Option<ObjectGuid> {
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if let Some(generator) = self
+            .hub
+            .shared()
+            .core
+            .item_guid_generator_like_cpp
+            .as_deref()
+        {
+            return self
+                .hub
+                .shared()
+                .core
+                .allocate_item_instance_guids_with_generator_like_cpp(generator, 1)
+                .and_then(|mut allocated| allocated.pop())
+                .map(|(_, guid)| guid);
+        }
+        self.hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .map(|reg| reg.allocate_bank_item_guid_like_cpp(realm_id))
     }
-    if meta.on_use_enchantment_id != 0 {
-        enchantments[EnchantmentSlot::EnhancementUse as usize].id = meta.on_use_enchantment_id;
-    }
-    let gems = meta
-        .gems
-        .iter()
-        .map(|&(_slot, gem_id)| SocketedGemValuesUpdate {
-            socketed_gem_mask: 0,
-            item_id: gem_id as i32,
-            context: 0,
-            bonus_list_ids: [0u16; 16],
-        })
-        .collect();
-    ItemCreateData {
-        item_guid,
-        entry_id: item_entry as i32,
-        owner_guid,
-        contained_in: owner_guid,
-        stack_count,
-        dynamic_flags: meta.dynamic_flags as u32,
-        durability: 0,
-        max_durability: 0,
-        random_properties_seed: meta.random_properties_seed,
-        random_properties_id: meta.random_properties_id,
-        enchantments,
-        gems,
-        context: 0,
-        container_slots: 0,
-        container_item_guids: [ObjectGuid::EMPTY; 36],
-    }
-}
 
-impl GuildBankHandlerCxLikeCpp<'_> {
+    /// Publish a `ContainerData::Slots` delta for an equipped bag slot after
+    /// adding or removing a nested item.
+    pub(crate) fn publish_bag_slot_update_like_cpp(
+        &self,
+        bag_slot: u8,
+        bag_guid: ObjectGuid,
+        changed_slot: u8,
+    ) {
+        let hub = self.hub.shared();
+        if hub
+            .core
+            .owned_inventory_access_like_cpp()
+            .canonical_inventory_bag_slots_snapshot_like_cpp(bag_slot)
+            .is_some()
+        {
+            self.inventory
+                .send_bag_slot_values_update_like_cpp(hub, bag_slot, changed_slot);
+        } else {
+            self.inventory
+                .send_bag_object_slot_values_update_like_cpp(hub, bag_guid, changed_slot);
+        }
+    }
     pub(crate) fn broadcast_guild_realm_packet_like_cpp<P: ServerPacket>(
         &self,
         member_guids: &[ObjectGuid],
@@ -416,6 +414,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
+        let Some(player_money_fence) = self
+            .begin_guild_bank_player_money_fence_like_cpp(player_guid)
+            .await
+        else {
+            return;
+        };
+        let vault_lock = guild_bank_vault_lock_like_cpp(guild_id);
+        let vault_guard = vault_lock.lock_owned().await;
+
         let Some(player_money) = self
             .inventory
             .resolved_player_money_like_cpp(self.hub.shared())
@@ -443,12 +450,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                 player_money.saturating_sub(prepared.price_copper),
             );
         }
-        if apply_and_broadcast_unlocked_guild_vault_tab_like_cpp(
+        let unlocked = apply_and_broadcast_unlocked_guild_vault_tab_like_cpp(
             self.hub.shared(),
             player_guid,
             prepared.tab_id,
             now_unix,
-        ) {
+        );
+        drop(vault_guard);
+        drop(player_money_fence);
+        if unlocked {
             #[cfg(any(test, feature = "test-fixtures"))]
             if self.world_test_consumer {
                 self.inventory
@@ -686,6 +696,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
+        let Some(player_money_fence) = self
+            .begin_guild_bank_player_money_fence_like_cpp(actor_guid)
+            .await
+        else {
+            return;
+        };
+        let vault_lock = guild_bank_vault_lock_like_cpp(guild_id);
+        let vault_guard = vault_lock.lock_owned().await;
+
         let Some(player_money) = self
             .inventory
             .resolved_player_money_like_cpp(self.hub.shared())
@@ -713,6 +732,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                     return;
                 };
                 if next_bank > GUILD_BANK_MONEY_LIMIT_LIKE_CPP {
+                    drop(vault_guard);
+                    drop(player_money_fence);
                     self.hub
                         .shared()
                         .core
@@ -814,7 +835,24 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             (balance, rem_capped, members)
         };
 
-        self.set_canonical_player_money_and_publish_like_cpp(next_player_money);
+        let _ = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_mut_like_cpp(|player| player.set_money(next_player_money));
+        drop(vault_guard);
+        drop(player_money_fence);
+
+        let map_id = self.hub.shared().core.player_map_id_like_cpp();
+        self.hub
+            .shared()
+            .core
+            .send_packet(&UpdateObject::player_money_update(
+                actor_guid,
+                map_id,
+                next_player_money,
+                None,
+            ));
         self.broadcast_guild_realm_packet_like_cpp(
             &member_guids,
             &GuildEventBankMoneyChanged {
@@ -843,3 +881,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../unit_tests/guild_bank_live_tests.rs"]
+mod live_tests;

@@ -17,10 +17,11 @@ use wow_persistence::VendorCatalogPersistencePortLikeCpp;
 use super::catalog::{item_turnin_persistence_rows_like_cpp, resolve_vendor_buy_item_by_cpp_slot};
 use super::{PlayerConditionContextSourceLikeCpp, VendorSessionHostLikeCpp};
 use crate::vendor::{
-    VendorExtendedCostBlock, vendor_buy_currency_packet_quantity_to_cpp_count,
-    vendor_buy_currency_quantity_block_result, vendor_buy_extended_cost_block_result,
-    vendor_buy_extended_cost_currency_costs, vendor_buy_extended_cost_item_costs,
-    vendor_buy_player_condition_block_result_like_cpp, vendor_currency_type_is_known,
+    VendorExtendedCostBlock, vendor_buy_currency_cap_block_result,
+    vendor_buy_currency_packet_quantity_to_cpp_count, vendor_buy_currency_quantity_block_result,
+    vendor_buy_extended_cost_block_result, vendor_buy_extended_cost_currency_costs,
+    vendor_buy_extended_cost_item_costs, vendor_buy_player_condition_block_result_like_cpp,
+    vendor_currency_type_is_known,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -47,7 +48,22 @@ pub(super) async fn handle_buy_currency_from_vendor_like_cpp<H: VendorSessionHos
         return;
     }
 
-    let quantity = vendor_buy_currency_packet_quantity_to_cpp_count(buy.quantity);
+    let Some(quantity) = vendor_buy_currency_packet_quantity_to_cpp_count(buy.quantity) else {
+        host.core()
+            .send_equip_error(InventoryResult::CantBuyQuantity, None, None, 0, 0);
+        return;
+    };
+    if let Some(result) = vendor_buy_currency_cap_block_result(
+        host.hub_ref()
+            .catalogs
+            .currency_types_store()
+            .map(|store| store.as_ref()),
+        buy.item_id as u32,
+        quantity,
+    ) {
+        host.core().send_equip_error(result, None, None, 0, 0);
+        return;
+    }
     let vendor_item = match resolve_vendor_buy_item_by_cpp_slot(
         host,
         vendor_catalog.as_deref(),
@@ -123,7 +139,7 @@ pub(super) async fn handle_buy_currency_from_vendor_like_cpp<H: VendorSessionHos
         return;
     }
 
-    let extended_cost_item_costs = vendor_buy_extended_cost_item_costs(
+    let extended_cost_item_costs = match vendor_buy_extended_cost_item_costs(
         host.hub_ref()
             .catalogs
             .item_extended_cost_store()
@@ -131,8 +147,14 @@ pub(super) async fn handle_buy_currency_from_vendor_like_cpp<H: VendorSessionHos
         vendor_item.extended_cost,
         vendor_item.max_count,
         quantity,
-    );
-    let extended_cost_currency_costs = vendor_buy_extended_cost_currency_costs(
+    ) {
+        Ok(costs) => costs,
+        Err(result) => {
+            host.core().send_equip_error(result, None, None, 0, 0);
+            return;
+        }
+    };
+    let extended_cost_currency_costs = match vendor_buy_extended_cost_currency_costs(
         host.hub_ref()
             .catalogs
             .item_extended_cost_store()
@@ -140,7 +162,13 @@ pub(super) async fn handle_buy_currency_from_vendor_like_cpp<H: VendorSessionHos
         vendor_item.extended_cost,
         vendor_item.max_count,
         quantity,
-    );
+    ) {
+        Ok(costs) => costs,
+        Err(result) => {
+            host.core().send_equip_error(result, None, None, 0, 0);
+            return;
+        }
+    };
     let vendor_trade_port = match host.lifecycle().vendor_trade_persistence_port_like_cpp() {
         Some(port) => port,
         None => return,

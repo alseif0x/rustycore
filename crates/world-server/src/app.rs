@@ -179,6 +179,7 @@ async fn run_inner(
     let databases::DatabaseBootstrapLikeCpp {
         login_db,
         world_db,
+        hotfix_db,
         gameplay_rule_catalog_persistence,
         condition_disable_catalog_persistence,
         realm_id,
@@ -565,6 +566,7 @@ async fn run_inner(
     let group_registry = Arc::new(GroupRegistry::new());
     let pending_invites = Arc::new(PendingInvites::new());
     let guild_registry = Arc::new(wow_social::guild::GuildRegistry::new());
+    guild_registry.set_item_guid_generator_like_cpp(Arc::clone(&item_guid_generator));
     let channel_registry = Arc::new(wow_social::channel::ChannelRegistry::new());
     let channel_persistence_port: Arc<dyn wow_persistence::ChannelPersistencePortLikeCpp> =
         Arc::new(wow_database::MariaDbChannelPersistenceAdapterLikeCpp::new(
@@ -1008,7 +1010,8 @@ async fn run_inner(
     )
         as Arc<dyn wow_persistence::LootTemplateCatalogPersistencePortLikeCpp>;
     let vendor_catalog_persistence_port = Arc::new(
-        wow_database::MariaDbVendorCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db)),
+        wow_database::MariaDbVendorCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))
+            .with_hotfix_db(Arc::clone(&hotfix_db)),
     )
         as Arc<dyn wow_persistence::VendorCatalogPersistencePortLikeCpp>;
     let visibility_spawn_catalog_persistence_port = Arc::new(

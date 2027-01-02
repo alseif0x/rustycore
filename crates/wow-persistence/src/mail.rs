@@ -96,8 +96,14 @@ pub struct MailTakeItemPersistenceRequestLikeCpp {
     pub mail_id: u64,
     pub receiver_guid: u64,
     pub item_guid: u64,
-    pub dest_bag_guid: u64,
-    pub dest_slot: u8,
+    /// Destination `(bag_guid, slot, count_after)` when the mail item (or its
+    /// unmerged remainder) is stored into an empty inventory slot; `None` when
+    /// the mail attachment merged completely into existing inventory stacks and
+    /// its own `item_instance` row must be deleted instead of placed in a slot.
+    pub store_destination: Option<(u64, u8, u32)>,
+    /// Existing inventory stack updates `(target_item_guid, new_count)` from
+    /// partial or full stack merges.
+    pub merge_updates: Vec<(u64, u32)>,
     pub has_items_after: bool,
     pub expire_time: i64,
     pub deliver_time: i64,

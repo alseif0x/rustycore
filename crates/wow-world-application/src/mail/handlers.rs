@@ -5,10 +5,63 @@
 
 //! All 8 C++ `MailHandler.cpp` client handlers on [`PlayerHandlerCxLikeCpp`] (#37).
 
+use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
+use wow_world_lifecycle::{
+    ExclusivePlayerMoneyPersistenceLikeCpp, PlayerMoneyCommitCancellationFenceLikeCpp,
+};
+
 use super::*;
 use crate::player_handlers::PlayerHandlerCxLikeCpp;
 
 impl<'a> PlayerHandlerCxLikeCpp<'a> {
+    pub(super) async fn begin_exclusive_mail_money_persistence_like_cpp(
+        &mut self,
+    ) -> Option<(
+        Arc<DurableLootMoneyPersistenceTrackerLikeCpp>,
+        ExclusivePlayerMoneyPersistenceLikeCpp,
+    )> {
+        let tracker = Arc::clone(
+            self.lifecycle
+                .durable_loot_money_persistence_tracker_like_cpp(),
+        );
+        let save_fence = tracker.close_admission_for_save_like_cpp();
+        tracker.wait_until_idle_like_cpp().await;
+        for completion in tracker.pending_completions_like_cpp() {
+            let applied = self
+                .hub
+                .core
+                .with_owned_player_mut_like_cpp(|player| {
+                    apply_pending_durable_loot_money_completion_like_cpp(player, &completion);
+                })
+                .is_some();
+            if !applied {
+                self.hub.core.kick(
+                    "canonical Player money owner is unavailable during durable reconciliation",
+                );
+                return None;
+            }
+        }
+        if tracker.is_indeterminate_like_cpp() {
+            self.hub
+                .core
+                .kick("loot-money COMMIT outcome is unknown; skipping absolute money mutation");
+            return None;
+        }
+        let mutation_lock = tracker.lock_money_mutation_like_cpp().await;
+        Some((
+            tracker,
+            ExclusivePlayerMoneyPersistenceLikeCpp::new(save_fence, mutation_lock),
+        ))
+    }
+
+    pub(super) fn quarantine_indeterminate_mail_money_like_cpp(
+        &mut self,
+        tracker: &Arc<DurableLootMoneyPersistenceTrackerLikeCpp>,
+        reason: &str,
+    ) {
+        tracker.mark_indeterminate_like_cpp();
+        self.hub.core.kick(reason);
+    }
     pub(super) fn send_mail_result_like_cpp(
         &self,
         mail_id: u64,
@@ -346,6 +399,12 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
         let sender_account_id = self.hub.shared().core.account_id;
         let same_account = sender_account_id == receiver_account_id;
 
+        let Some((money_tracker, money_persistence)) =
+            self.begin_exclusive_mail_money_persistence_like_cpp().await
+        else {
+            return;
+        };
+
         let Some((sender_money, sender_race, sender_is_gm)) =
             self.hub.shared().core.with_owned_player_like_cpp(|player| {
                 (
@@ -586,11 +645,34 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 items: item_transfers,
                 sender_money_after: Some((sender_low, sender_money_after)),
             };
+            let mut cancel_fence =
+                PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(&money_tracker));
             match port.persist_send_mail_like_cpp(persist_req).await {
-                MailPersistenceOutcomeLikeCpp::Committed => {}
-                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason }
-                | MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                MailPersistenceOutcomeLikeCpp::Committed => {
+                    cancel_fence.disarm_like_cpp();
+                }
+                MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason } => {
+                    cancel_fence.disarm_like_cpp();
+                    drop(money_persistence);
                     tracing::warn!("persist_send_mail failed: {reason}");
+                    self.send_mail_result_like_cpp(
+                        0,
+                        mail_response_type::MAIL_SEND,
+                        mail_response_result::MAIL_ERR_INTERNAL_ERROR,
+                        0,
+                        0,
+                        0,
+                    );
+                    return;
+                }
+                MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                    cancel_fence.disarm_like_cpp();
+                    self.quarantine_indeterminate_mail_money_like_cpp(
+                        &money_tracker,
+                        "send mail COMMIT outcome is unknown; relog required before another money mutation",
+                    );
+                    drop(money_persistence);
+                    tracing::warn!("persist_send_mail commit outcome unknown: {reason}");
                     self.send_mail_result_like_cpp(
                         0,
                         mail_response_type::MAIL_SEND,
@@ -628,6 +710,8 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                 player.set_money(sender_money_after);
             })
             .is_some();
+
+        drop(money_persistence);
 
         if !applied {
             return;

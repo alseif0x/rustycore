@@ -298,4 +298,16 @@ impl PlayerRegistry {
             },
         })
     }
+
+    /// Resolve the durable player-money persistence tracker registered for an
+    /// online character incarnation (`DurableLootMoneyPersistenceTrackerLikeCpp`).
+    #[must_use]
+    pub fn player_money_persistence_tracker_like_cpp(
+        &self,
+        guid: ObjectGuid,
+    ) -> Option<Arc<DurableLootMoneyPersistenceTrackerLikeCpp>> {
+        self.entries
+            .get(&guid)
+            .map(|entry| Arc::clone(&entry.durable_loot_money))
+    }
 }
