@@ -27,7 +27,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
         .expect("apply stamina ability");
     assert_eq!(
         canonical_player_health_snapshot(&session),
-        Some((10, 20)),
+        Some((3_490, 6_980)),
         "C++ restores 50% health after the stamina ability raises max health"
     );
 
@@ -35,7 +35,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     remove_aura(&mut session, slot).expect("remove stamina ability");
     assert_eq!(
         canonical_player_health_snapshot(&session),
-        Some((5, 10)),
+        Some((3_485, 6_970)),
         "C++ restores 50% health after the stamina ability lowers max health"
     );
 }

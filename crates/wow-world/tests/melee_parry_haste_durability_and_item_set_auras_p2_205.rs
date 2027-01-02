@@ -212,7 +212,7 @@ fn build_use_equipment_set_packet(
     w.write_bits(0, 2);
     w.flush_bits();
     for &(item_guid, container_slot, slot) in items {
-        w.write_guid(&item_guid);
+        w.write_packed_guid(&item_guid);
         w.write_uint8(container_slot);
         w.write_uint8(slot);
     }

@@ -17,6 +17,7 @@ mod bg_wg_spawns;
 mod bg_world_states;
 mod binding;
 mod boss_encounter_factory;
+mod boss_encounter_hooks;
 mod boss_encounter_runtime;
 mod boss_encounters;
 mod boss_encounters_dungeons;
@@ -48,14 +49,17 @@ mod instance_blueprints;
 mod instance_blueprints_more;
 mod instance_script;
 mod instance_script_combat_res;
+mod instance_script_doors;
 mod instance_script_persistence;
 mod instance_session;
 mod lfg_boot_and_roles;
 pub mod lfg_compatibility;
 mod lfg_fanout;
 pub mod lfg_manager;
+mod lfg_matchmaking;
 mod lfg_ops;
 mod lfg_reward_delivery;
+mod lfg_reward_grants;
 mod lfg_rewards;
 mod lfg_social_ignore;
 mod lfg_teleport;
@@ -280,7 +284,7 @@ pub use boss_encounter_runtime::{
     drain_pending_ended_dungeon_encounters_like_cpp,
     drain_pending_started_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
     evade_active_boss_encounter_like_cpp, global_active_boss_encounter_registry_like_cpp,
-    push_pending_boss_encounter_actions_like_cpp,
+    notify_related_creature_death_like_cpp, push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounter_like_cpp,
     push_pending_completed_dungeon_encounters_like_cpp,
     push_pending_ended_dungeon_encounter_like_cpp, push_pending_started_dungeon_encounter_like_cpp,
@@ -292,7 +296,11 @@ pub use boss_encounters::{
     BOSS_ID_SARTHARION_LIKE_CPP, BOSS_ID_THE_LICH_KING_LIKE_CPP, BossEncounterActionLikeCpp,
     BossSpellTargetLikeCpp, NPC_KEL_THUZAD_LIKE_CPP, NPC_LORD_MARROWGAR_LIKE_CPP,
     NPC_PATCHWERK_LIKE_CPP, NPC_SARTHARION_LIKE_CPP, NPC_THE_LICH_KING_LIKE_CPP,
-    RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp, apply_boss_encounter_actions_to_map_like_cpp,
+    RaidDifficultyLikeCpp, SPELL_LK_FURY_OF_FROSTMOURNE_LIKE_CPP,
+    SPELL_LK_FURY_OF_FROSTMOURNE_NO_REZ_LIKE_CPP, SPELL_LK_MASS_RESURRECTION_LIKE_CPP,
+    SPELL_LK_RAISE_DEAD_LIKE_CPP, SPELL_LK_SOUL_BARRAGE_LIKE_CPP,
+    SPELL_LK_SUMMON_BROKEN_FROSTMOURNE_3_LIKE_CPP, WotlkBossEncounterLikeCpp,
+    apply_boss_encounter_actions_to_map_like_cpp,
 };
 pub use boss_encounters_dungeons::{
     BOSS_ID_ANUBARAK_AZJOL_LIKE_CPP, BOSS_ID_FALRIC_LIKE_CPP, BOSS_ID_INGVAR_LIKE_CPP,
@@ -506,9 +514,16 @@ pub use instance_script_combat_res::{
     CombatResurrectionUseOutcomeLikeCpp, instance_script_is_combat_resurrection_exhausted_like_cpp,
     instance_script_try_use_combat_resurrection_like_cpp,
 };
+pub use instance_script_doors::{
+    instance_script_register_doors_batch_like_cpp, instance_script_resolve_door_guids_like_cpp,
+    instance_script_sync_encounter_bits_like_cpp,
+    instance_script_sync_spawned_doors_on_map_like_cpp, instance_script_unregister_door_like_cpp,
+};
 pub use instance_script_persistence::{
-    build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,
-    hydrate_instance_scripts_from_rows_like_cpp, persist_instance_script_state_like_cpp,
+    build_instance_script_save_plan_like_cpp, build_instance_script_save_plan_with_store_like_cpp,
+    drain_pending_instance_lock_persistence_plans_like_cpp,
+    hydrate_instance_scripts_from_port_like_cpp, hydrate_instance_scripts_from_rows_like_cpp,
+    persist_instance_script_state_like_cpp, push_pending_instance_lock_persistence_plan_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use instance_session::represented_taxi_usable_mount_displays_like_cpp;
@@ -558,6 +573,9 @@ pub use lfg_reward_delivery::{
     deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
     run_periodic_quest_resets_across_maps_like_cpp,
     try_reward_global_lfg_on_encounter_done_like_cpp,
+};
+pub use lfg_reward_grants::{
+    LfgGrantedCurrencyLikeCpp, LfgGrantedItemLikeCpp, grant_lfg_reward_xp_like_cpp,
 };
 pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,

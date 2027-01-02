@@ -597,11 +597,11 @@ fn drain_miss_reasons(rx: &flume::Receiver<Vec<u8>>) -> Vec<(i32, u8)> {
         let mut pkt = WorldPacket::from_bytes(&bytes);
         if pkt.read_uint16().ok() == Some(ServerOpcodes::SpellMissLog as u16)
             && let Ok(spell_id) = pkt.read_int32()
-            && pkt.read_guid().is_ok()
+            && pkt.read_packed_guid().is_ok()
             && let Ok(count) = pkt.read_uint32()
         {
             for _ in 0..count {
-                if pkt.read_guid().is_ok()
+                if pkt.read_packed_guid().is_ok()
                     && let Ok(reason) = pkt.read_uint8()
                 {
                     out.push((spell_id, reason));

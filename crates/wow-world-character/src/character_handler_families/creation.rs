@@ -11,13 +11,19 @@ use tracing::{info, warn};
 use wow_constants::item::InventoryType;
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::PlayerStatSystemProjectionLikeCpp;
+use wow_entities::{
+    EQUIPMENT_SLOT_RANGED, INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_END,
+    INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START,
+};
 use wow_packet::packets::character::{CreateChar, CreateCharacter, response_codes};
 use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
 use wow_world_core::session::state::hub_support::RepresentedPlayerGearStatsLikeCpp;
 
 use crate::character_creation::{
-    default_character_power1_like_cpp, default_health_mana, max_health_u32_like_cpp,
-    start_position, start_zone,
+    CLASS_DEATH_KNIGHT_LIKE_CPP, HEARTHSTONE_ITEM_ID_LIKE_CPP, default_character_power1_like_cpp,
+    default_health_mana, is_valid_race_class_combination_like_cpp, max_health_u32_like_cpp,
+    start_level_for_class_like_cpp, start_position_for_race_class_like_cpp,
+    start_zone_for_race_class_like_cpp,
 };
 
 use crate::character_handlers::{
@@ -52,6 +58,40 @@ impl CharacterHandlerCxLikeCpp<'_> {
                 return CreateCharacterStepLikeCpp::Complete;
             }
         };
+
+        // Validate (race, class) against `playercreateinfo`-backed catalogs / WotLK allowlist
+        // (C++ `HandleCharCreateOpcode` `CharacterHandler.cpp:580-650`, `Player::Create` `Player.cpp:395-401`).
+        let race_class_valid = {
+            let catalogs = &self.hub.shared().catalogs;
+            let race_ok = catalogs
+                .chr
+                .races_store
+                .as_ref()
+                .is_none_or(|races| races.get(u32::from(pkt.race)).is_some());
+            let class_ok = catalogs
+                .chr
+                .classes_store
+                .as_ref()
+                .is_none_or(|classes| classes.get(u32::from(pkt.class)).is_some());
+            let pair_ok = match catalogs.player_stats.as_ref() {
+                Some(stats) if !stats.is_empty() => stats.get(pkt.race, pkt.class, 1).is_some(),
+                _ => is_valid_race_class_combination_like_cpp(pkt.race, pkt.class),
+            };
+            race_ok && class_ok && pair_ok
+        };
+        if !race_class_valid {
+            warn!(
+                account = self.hub.shared().core.account_id,
+                race = pkt.race,
+                class = pkt.class,
+                "CreateCharacter rejected: illegal (race, class) combination"
+            );
+            self.hub.core.send_packet(&CreateChar {
+                code: response_codes::CHAR_CREATE_ERROR,
+                guid: ObjectGuid::EMPTY,
+            });
+            return CreateCharacterStepLikeCpp::Complete;
+        }
 
         // Validate name length
         if pkt.name.len() < 2 || pkt.name.len() > 12 {
@@ -98,8 +138,11 @@ impl CharacterHandlerCxLikeCpp<'_> {
         // Generate new GUID
         let new_guid_counter = generator.generate();
 
-        // Get start position
-        let (map_id, x, y, z, o) = start_position(pkt.race);
+        // C++ `Player::Create` (`Player.cpp:421-482`, `GetStartLevel` `Player.cpp:22993-23027`):
+        // Death Knights (`class == 6`) start at level 55 in Acherus (Map 609, Zone 4298).
+        let start_level = start_level_for_class_like_cpp(pkt.class);
+        let (map_id, x, y, z, o) = start_position_for_race_class_like_cpp(pkt.race, pkt.class);
+        let start_zone_id = start_zone_for_race_class_like_cpp(pkt.race, pkt.class);
         let sex = if pkt.sex < 0 { 0u8 } else { pkt.sex as u8 };
 
         // C++ `Player::Create` calls `InitStatsForLevel`, then
@@ -108,7 +151,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
         // bonus is applied later by `UpdateAllStats`.
         let empty_gear = RepresentedPlayerGearStatsLikeCpp::default();
         let (health, mana) = self
-            .player_stat_system_projection_like_cpp(pkt.race, pkt.class, 1, &empty_gear)
+            .player_stat_system_projection_like_cpp(pkt.race, pkt.class, start_level, &empty_gear)
             .map(|projection| {
                 (
                     max_health_u32_like_cpp(projection.max_health),
@@ -152,7 +195,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
                 self.hub.shared().core.recruiter_id_like_cpp(),
             ),
             map_id,
-            zone: start_zone(pkt.race).max(0) as u32,
+            zone: start_zone_id.max(0) as u32,
             position: [x, y, z, o],
             create_time,
             health,
@@ -314,28 +357,42 @@ fn build_starting_equipment_cache_like_cpp(
     cache
 }
 
-/// Resolve the concrete starting equipment rows from `CharacterLoadout`
-/// (`Purpose == 9`) so `Player::Create` persists them into `item_instance` and
-/// `character_inventory` matching `equipmentCache`.
-fn build_starting_items_like_cpp(
+/// Resolve the concrete starting item rows from `CharacterLoadout`
+/// (`Purpose == 9`) so `Player::Create` (`Player.cpp:520-595`,
+/// `ObjectMgr.cpp:3856-3911`) persists equipment (`0..19`), equipped bags &
+/// quivers (`30..34`), and backpack items (`35..51`: Hearthstone, food/water,
+/// ammo/arrows) into `item_instance` and `character_inventory`.
+pub(crate) fn build_starting_items_like_cpp(
     creation: &wow_world_core::session::CharacterCreationCatalogsLikeCpp,
     race: u8,
     class: u8,
     item_generator: &ObjectGuidGenerator,
 ) -> Vec<wow_persistence::CharacterStartingItemPersistenceLikeCpp> {
     let mut taken = [false; 34];
+    let mut next_backpack_slot = INVENTORY_SLOT_ITEM_START;
+    let backpack_end = INVENTORY_SLOT_ITEM_START.saturating_add(INVENTORY_DEFAULT_SIZE);
     let mut items = Vec::new();
+    let mut has_hearthstone = false;
+
     for loadout in creation.loadouts.new_character_loadouts_for(race, class) {
         for item_id in creation.loadout_items.items_for_loadout(loadout.id) {
             let Some(basic) = creation.items.get(item_id) else {
                 continue;
             };
             let sparse = creation.item_stats.sparse_template(item_id);
-            let inventory_type = sparse.map(|s| s.inventory_type).unwrap_or(0);
-            let Some(slot) = equip_slot_for_inventory_type_like_cpp(inventory_type, &taken) else {
+            let inventory_type = sparse
+                .map(|s| s.inventory_type)
+                .unwrap_or(basic.inventory_type);
+            let slot = starting_item_slot_like_cpp(
+                inventory_type,
+                &mut taken,
+                &mut next_backpack_slot,
+                backpack_end,
+            );
+            let Some(slot) = slot else {
                 continue;
             };
-            taken[slot as usize] = true;
+            let count = starting_item_stack_count_like_cpp(basic, sparse, class);
             let durability = creation
                 .item_stats
                 .random_property_template(item_id)
@@ -349,16 +406,98 @@ fn build_starting_items_like_cpp(
                     )
                 })
                 .unwrap_or_else(|| sparse.map_or(0, |s| s.max_durability));
+            if item_id == HEARTHSTONE_ITEM_ID_LIKE_CPP {
+                has_hearthstone = true;
+            }
             items.push(wow_persistence::CharacterStartingItemPersistenceLikeCpp {
                 guid: item_generator.generate() as u64,
                 item_entry: item_id,
                 slot,
-                count: 1,
+                count,
                 durability,
             });
         }
     }
+
+    // Ensure every newly created character receives a Hearthstone (`6948`) when
+    // the item catalog defines it and the loadout omitted it.
+    if !has_hearthstone
+        && creation.items.get(HEARTHSTONE_ITEM_ID_LIKE_CPP).is_some()
+        && next_backpack_slot < backpack_end
+    {
+        items.push(wow_persistence::CharacterStartingItemPersistenceLikeCpp {
+            guid: item_generator.generate() as u64,
+            item_entry: HEARTHSTONE_ITEM_ID_LIKE_CPP,
+            slot: next_backpack_slot,
+            count: 1,
+            durability: 0,
+        });
+    }
+
     items
+}
+
+fn starting_item_slot_like_cpp(
+    inventory_type: i8,
+    taken: &mut [bool; 34],
+    next_backpack_slot: &mut u8,
+    backpack_end: u8,
+) -> Option<u8> {
+    let inv = InventoryType::from_i8(inventory_type);
+    // 1. Bags and Quivers equip into carried bag slots (`30..34`).
+    if matches!(inv, Some(InventoryType::Bag | InventoryType::Quiver)) {
+        if let Some(bag_slot) =
+            (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).find(|&s| !taken[s as usize])
+        {
+            taken[bag_slot as usize] = true;
+            return Some(bag_slot);
+        }
+    } else if matches!(inv, Some(InventoryType::Relic)) && !taken[EQUIPMENT_SLOT_RANGED as usize] {
+        taken[EQUIPMENT_SLOT_RANGED as usize] = true;
+        return Some(EQUIPMENT_SLOT_RANGED);
+    } else if let Some(equip_slot) = equip_slot_for_inventory_type_like_cpp(inventory_type, taken) {
+        taken[equip_slot as usize] = true;
+        return Some(equip_slot);
+    } else if matches!(
+        inv,
+        Some(InventoryType::Ranged | InventoryType::RangedRight | InventoryType::Thrown)
+    ) && !taken[EQUIPMENT_SLOT_RANGED as usize]
+    {
+        // Hunters start with both a melee weapon (mainhand 15) and a bow/gun (ranged 17).
+        taken[EQUIPMENT_SLOT_RANGED as usize] = true;
+        return Some(EQUIPMENT_SLOT_RANGED);
+    }
+
+    // 2. NonEquip (Hearthstone, food/water), Ammo (arrows/bullets), and overflow
+    // items store in the backpack (`INVENTORY_SLOT_ITEM_START..backpack_end`),
+    // matching C++ `Player::StoreNewItemInBestSlots` (`Player.cpp:581-589`).
+    if *next_backpack_slot < backpack_end {
+        let slot = *next_backpack_slot;
+        *next_backpack_slot += 1;
+        return Some(slot);
+    }
+    None
+}
+
+/// C++ `ObjectMgr::LoadPlayerInfo` starting stack count (`ObjectMgr.cpp:3884-3905`).
+fn starting_item_stack_count_like_cpp(
+    basic: &wow_data::item::ItemRecord,
+    sparse: Option<&wow_data::item::stats::ItemSparseTemplateEntry>,
+    class: u8,
+) -> u32 {
+    const ITEM_CLASS_CONSUMABLE: u8 = 0;
+    const ITEM_SUBCLASS_FOOD_DRINK: u8 = 5;
+    let max_stack = sparse.map(|s| s.stackable.max(1) as u32).unwrap_or(1);
+    let mut count = sparse.map(|s| s.vendor_stack_count).unwrap_or(1).max(1);
+    if basic.class_id == ITEM_CLASS_CONSUMABLE && basic.subclass_id == ITEM_SUBCLASS_FOOD_DRINK {
+        let default_food_drink = if class == CLASS_DEATH_KNIGHT_LIKE_CPP {
+            10
+        } else {
+            4
+        };
+        count = count.max(default_food_drink);
+    }
+    count.min(max_stack)
 }
 
 #[cfg(test)]

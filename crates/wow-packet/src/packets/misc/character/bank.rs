@@ -287,7 +287,7 @@ impl ClientPacket for BuyBankSlot {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            guid: pkt.read_guid()?,
+            guid: pkt.read_packed_guid()?,
         })
     }
 }

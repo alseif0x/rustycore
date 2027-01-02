@@ -399,25 +399,14 @@ async fn quest_giver_choose_reward_rejects_missing_reward_item_template_like_cpp
     let reward_item_id = 19019;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.reward_choice_items[0] = (reward_item_id, 1);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
     set_player_gold(&mut session, 5);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,
@@ -451,7 +440,7 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
     let required_item_id = 19_028;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.objectives.push(QuestObjective {
         id: 1,
         quest_id,
@@ -472,18 +461,7 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,
@@ -525,7 +503,7 @@ async fn quest_giver_choose_reward_direct_choice_inventory_failure_sends_quest_f
     let limit_category = 44;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.reward_choice_items[0] = (reward_item_id, 1);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
     set_player_gold(&mut session, 5);
@@ -541,18 +519,7 @@ async fn quest_giver_choose_reward_direct_choice_inventory_failure_sends_quest_f
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,
@@ -595,7 +562,7 @@ async fn quest_giver_choose_reward_fixed_reward_inventory_failure_sends_quest_fa
     let limit_category = 45;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.reward_items[0] = reward_item_id;
     quest.reward_amounts[0] = 1;
     set_player_gold(&mut session, 5);
@@ -611,18 +578,7 @@ async fn quest_giver_choose_reward_fixed_reward_inventory_failure_sends_quest_fa
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,
@@ -664,7 +620,7 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
     let reward_item_id = 19_026;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.reward_items[0] = reward_item_id;
     quest.reward_amounts[0] = 2;
     set_player_gold(&mut session, 5);
@@ -672,18 +628,7 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,
@@ -762,7 +707,7 @@ async fn quest_reward_item_definite_and_unknown_commit_fail_closed_before_public
         let reward_item_id = 19_126;
         let mut quest = quest_template(quest_id);
         quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-        quest.reward_money_difficulty = 37;
+        quest.reward_money_difficulty = 1;
         quest.reward_items[0] = reward_item_id;
         quest.reward_amounts[0] = 2;
         set_player_gold(&mut session, 5);
@@ -846,7 +791,7 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
     let reward_item_id = 19_027;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.reward_choice_items[0] = (reward_item_id, 3);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
     set_player_gold(&mut session, 5);
@@ -854,18 +799,7 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            quest_id,
-            PlayerQuestStatus {
-                quest_id,
-                status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(quest_id, complete_quest_status(quest_id));
 
     qg_choose_reward_pkt(
         &mut session,

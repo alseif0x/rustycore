@@ -202,6 +202,20 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         0,
         wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE,
     );
+    let no_attack_dodge = has_attr(
+        7,
+        wow_world_spell::spell_crit_and_resist::SPELL_ATTR7_NO_ATTACK_DODGE_LIKE_CPP,
+    );
+    let no_attack_parry = has_attr(
+        7,
+        wow_world_spell::spell_crit_and_resist::SPELL_ATTR7_NO_ATTACK_PARRY_LIKE_CPP,
+    );
+    let no_attack_block = has_attr(
+        8,
+        wow_world_spell::spell_crit_and_resist::SPELL_ATTR8_NO_ATTACK_BLOCK_LIKE_CPP,
+    );
+    let unaffected_by_invulnerability =
+        has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES);
     let ignore_damage_taken_modifiers = has_attr(
         4,
         wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS,
@@ -269,6 +283,11 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         caster_crit_damage_mult,
         caster_spell_penetration,
         caster_mod_target_resistance,
+        caster_armor_penetration_pct,
+        caster_mod_target_physical_resistance,
+        caster_ignore_target_resist_normal_pct,
+        caster_expertise_reduction_pct,
+        caster_dodge_reduction_pct,
         caster_ignore_target_resist_effects,
         caster_crit_vs_health_auras,
         caster_mod_spell_hit_chance,
@@ -284,56 +303,83 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             .core()
             .canonical_player_effective_combat_stats_like_cpp()
             .unwrap_or_default();
-        let (level, crit_mult, ignore_resist_effects, crit_vs_health, spell_hit_aura, hit_aura) =
-            host.core()
-                .mutate_canonical_player_like_cpp(|player| {
-                    let auras = &player.unit().subsystems().auras;
-                    let crit_mult = auras.total_aura_multiplier_by_misc_mask_like_cpp(
-                        wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS,
-                        spell_school_mask,
-                    );
-                    let ignore_resist_effects =
-                        wow_world_spell::collect_ignore_target_resist_amounts_like_cpp(
-                            auras,
-                            spell_store_for_crit.as_deref(),
-                            difficulties_for_crit.as_deref(),
-                            spell_school_mask,
-                        );
-                    let crit_vs_health = spell_store_for_crit
-                        .as_deref()
-                        .map(|store| {
-                            wow_world_spell::collect_crit_chance_versus_target_health_auras_like_cpp(
-                                auras.runtime_applications_like_cpp(),
-                                store,
-                                difficulties_for_crit.as_deref(),
-                            )
-                        })
-                        .unwrap_or_default();
-                    let spell_hit_aura =
-                        wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
-                            auras,
-                            spell_store_for_crit.as_deref(),
-                            difficulties_for_crit.as_deref(),
-                            wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_HIT_CHANCE,
-                            None,
-                        );
-                    let hit_aura = wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+        let (
+            level,
+            crit_mult,
+            ignore_resist_effects,
+            ignore_resist_normal_pct,
+            dodge_red_pct,
+            crit_vs_health,
+            spell_hit_aura,
+            hit_aura,
+        ) = host
+            .core()
+            .mutate_canonical_player_like_cpp(|player| {
+                let auras = &player.unit().subsystems().auras;
+                let crit_mult = auras.total_aura_multiplier_by_misc_mask_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS,
+                    spell_school_mask,
+                );
+                let ignore_resist_effects =
+                    wow_world_spell::collect_ignore_target_resist_amounts_like_cpp(
                         auras,
                         spell_store_for_crit.as_deref(),
                         difficulties_for_crit.as_deref(),
-                        wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+                        spell_school_mask,
+                    );
+                let ignore_resist_normal_pct =
+                    wow_world_spell::collect_ignore_target_resist_amounts_like_cpp(
+                        auras,
+                        spell_store_for_crit.as_deref(),
+                        difficulties_for_crit.as_deref(),
+                        1,
+                    )
+                    .into_iter()
+                    .fold(0_i32, i32::saturating_add) as f32;
+                let dodge_red_pct = wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+                    auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_ENEMY_DODGE,
+                    None,
+                ) as f32;
+                let crit_vs_health = spell_store_for_crit
+                    .as_deref()
+                    .map(|store| {
+                        wow_world_spell::collect_crit_chance_versus_target_health_auras_like_cpp(
+                            auras.runtime_applications_like_cpp(),
+                            store,
+                            difficulties_for_crit.as_deref(),
+                        )
+                    })
+                    .unwrap_or_default();
+                let spell_hit_aura =
+                    wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+                        auras,
+                        spell_store_for_crit.as_deref(),
+                        difficulties_for_crit.as_deref(),
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_HIT_CHANCE,
                         None,
                     );
-                    (
-                        player.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8,
-                        crit_mult,
-                        ignore_resist_effects,
-                        crit_vs_health,
-                        spell_hit_aura,
-                        hit_aura,
-                    )
-                })
-                .unwrap_or((1, 1.0, Vec::new(), Vec::new(), 0, 0));
+                let hit_aura = wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+                    auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+                    None,
+                );
+                (
+                    player.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8,
+                    crit_mult,
+                    ignore_resist_effects,
+                    ignore_resist_normal_pct,
+                    dodge_red_pct,
+                    crit_vs_health,
+                    spell_hit_aura,
+                    hit_aura,
+                )
+            })
+            .unwrap_or((1, 1.0, Vec::new(), 0.0, 0.0, Vec::new(), 0, 0));
         let rating_bonus = |cr: u32| -> f32 {
             let rating = stats
                 .combat_ratings
@@ -361,12 +407,26 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         let mod_ranged_hit =
             wow_world_spell::spell_crit_and_resist::PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP
                 + rating_bonus(wow_world_spell::spell_crit_and_resist::CR_HIT_RANGED_LIKE_CPP);
+        let base_crit_pct = match spell_dmg_class {
+            Some(wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP) => {
+                stats.crit_pct
+            }
+            Some(wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP) => {
+                stats.ranged_crit_pct
+            }
+            _ => stats.spell_crit_pct.get(school_idx).copied().unwrap_or(0.0),
+        };
         (
             level,
-            stats.spell_crit_pct.get(school_idx).copied().unwrap_or(0.0),
+            base_crit_pct,
             crit_mult,
             stats.spell_penetration,
             stats.mod_target_resistance,
+            stats.armor_penetration_pct,
+            stats.mod_target_physical_resistance,
+            ignore_resist_normal_pct,
+            stats.mainhand_expertise / 4.0,
+            dodge_red_pct,
             ignore_resist_effects,
             crit_vs_health,
             mod_spell_hit,
@@ -381,6 +441,11 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             1.0,
             0,
             0,
+            0.0,
+            0,
+            0.0,
+            0.0,
+            0.0,
             Vec::new(),
             Vec::new(),
             wow_world_spell::spell_crit_and_resist::PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
@@ -478,8 +543,9 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 }
             }
             // C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`): dispatch
-            // `SPELL_DAMAGE_CLASS_NONE`, `Unit::MeleeSpellHitResult` (`54`/`184`/`185`/`117`/`287`),
+            // `SPELL_DAMAGE_CLASS_NONE`, `Unit::MeleeSpellHitResult` (miss/resist/dodge/parry/block),
             // and `WorldObject::MagicSpellHitResult` (`55`/`186`/`117`/`287` + facing/`288`).
+            let mut spell_blocked = false;
             if spell_id.is_some() && caster_is_session_player {
                 let victim_has_caster_in_front_arc = caster_pos_for_arc.is_none_or(|cpos| {
                     wow_world_spell::victim_has_caster_in_front_arc_pi_like_cpp(
@@ -487,6 +553,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                         cpos,
                     )
                 });
+                let avoidance = creature.avoidance_like_cpp();
                 let hit_inputs = wow_world_spell::SpellHitCheckInputsLikeCpp {
                     dmg_class: spell_dmg_class,
                     caster_level,
@@ -502,9 +569,19 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     no_avoidance,
                     no_attack_miss,
                     no_active_defense,
+                    no_attack_dodge,
+                    no_attack_parry,
+                    no_attack_block,
                     victim_is_controlled: creature
                         .unit()
                         .has_unit_state(wow_constants::UnitState::CONTROLLED.bits()),
+                    victim_is_casting: false,
+                    victim_is_totem: creature.is_totem_unit_type_like_cpp(),
+                    victim_dodge_pct: avoidance.dodge_pct,
+                    victim_parry_pct: avoidance.parry_pct,
+                    victim_block_pct: avoidance.block_pct,
+                    attacker_expertise_reduction_pct: caster_expertise_reduction_pct,
+                    attacker_dodge_reduction_pct: caster_dodge_reduction_pct,
                     victim_has_caster_in_front_arc,
                     roll_0_to_9999: (rand::random::<u32>() % 10_000) as i32,
                 };
@@ -515,6 +592,10 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     &hit_inputs,
                 );
                 if hit_outcome
+                    == wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Block
+                {
+                    spell_blocked = true;
+                } else if hit_outcome
                     != wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Hit
                 {
                     debug!(
@@ -522,68 +603,15 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                         creature = ?target_guid,
                         outcome = ?hit_outcome,
                         dmg_class = ?spell_dmg_class,
-                        "Incoming player spell missed, resisted, or was deflected"
+                        "Incoming player spell missed, resisted, or was avoided"
                     );
                     spell_miss_outcome = Some(hit_outcome);
                     return None;
                 }
             }
-            // C++ `Unit::SpellCritChanceTaken` (`Unit.cpp:6952, 7011-7022`) &
-            // `Unit::SpellCriticalDamageBonus` (`Unit.cpp:7054-7057`): fold victim
-            // crit-taken auras (`197`, caster-filtered `306`, ability-filtered `308`),
-            // caster `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` (`183`), and
-            // caster-filtered `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` (`501`).
             let victim_auras = &creature.unit().subsystems().auras;
-            let effective_crit_pct = if caster_is_session_player
-                && let Some(sid) = spell_id
-            {
-                let vs_health = wow_world_spell::eval_crit_chance_versus_target_health_like_cpp(
-                    &caster_crit_vs_health_auras,
-                    creature.current_health(),
-                    creature.max_health(),
-                );
-                let ability_crit = spell_store_for_crit.as_deref().map_or(0.0, |store| {
-                    wow_world_spell::crit_chance_for_caster_with_abilities_like_cpp(
-                        victim_auras.runtime_applications_like_cpp(),
-                        store,
-                        difficulties_for_crit.as_deref(),
-                        class_options_for_crit.as_deref(),
-                        caster_guid,
-                        sid,
-                        0,
-                    )
-                });
-                (caster_crit_pct
-                    + victim_auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_guid)
-                    + ability_crit
-                    + vs_health)
-                .max(0.0)
-            } else {
-                0.0
-            };
-            let pre_resist_damage = if !cant_crit
-                && effective_crit_pct > 0.0
-                && wow_world_spell::spell_crit_and_resist::roll_spell_crit_like_cpp(
-                    effective_crit_pct,
-                    rand::random::<f32>() * 100.0,
-                ) {
-                hit_flags |= wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP;
-                let victim_crit_damage_taken_pct = victim_auras
-                    .total_aura_modifier_for_caster_like_cpp(
-                        wow_data::spell::aura_types::SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER,
-                        caster_guid,
-                    );
-                wow_world_spell::spell_crit_and_resist::spell_critical_damage_bonus_like_cpp(
-                    damage_amount,
-                    caster_crit_damage_mult,
-                    victim_crit_damage_taken_pct,
-                )
-            } else {
-                damage_amount
-            };
-            // C++ `Unit::MeleeDamageBonusTaken` (`Unit.cpp:7670-7777`) for melee & ranged
-            // spells (`DmgClass == MELEE | RANGED`) vs `Unit::SpellDamageBonusTaken`
-            // (`Unit.cpp:6775-6858`) for magic/none spells.
+            // C++ `Unit::MeleeDamageBonusTaken` / `Unit::SpellDamageBonusTaken` + AoE avoidance
+            // (`Unit.cpp:6775-6858, 7670-7777, 11641-11648`).
             let bypass_slice: &[i32] = if caster_is_session_player {
                 &caster_ignore_target_resist_effects
             } else {
@@ -613,11 +641,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     false,
                     bypass_slice,
                 );
-                wow_world_spell::apply_melee_damage_bonus_taken_like_cpp(
-                    pre_resist_damage,
-                    flat,
-                    mult,
-                )
+                wow_world_spell::apply_melee_damage_bonus_taken_like_cpp(damage_amount, flat, mult)
             } else {
                 let victim_flat_mod = if spell_id.is_none() {
                     victim_auras.damage_taken_flat_modifier_like_cpp(spell_school_mask)
@@ -640,12 +664,12 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 );
                 if victim_flat_mod != 0 || (victim_pct_mult - 1.0).abs() > 1e-5 {
                     let with_flat =
-                        (i64::from(pre_resist_damage) + i64::from(victim_flat_mod)).max(0);
+                        (i64::from(damage_amount) + i64::from(victim_flat_mod)).max(0);
                     ((with_flat as f64) * f64::from(victim_pct_mult))
                         .round()
                         .clamp(0.0, f64::from(u32::MAX)) as u32
                 } else {
-                    pre_resist_damage
+                    damage_amount
                 }
             };
             let modified_damage = if spell_is_aoe && modified_damage > 0 {
@@ -660,6 +684,102 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             } else {
                 modified_damage
             };
+            // C++ `Unit::CalculateSpellDamageTaken` (`Unit.cpp:1154-1155, 1614-1686`):
+            // apply physical armor mitigation before crit & block unless bleed/ignore-armor.
+            let post_armor_damage = if wow_world_spell::spell_crit_and_resist::is_damage_reduced_by_armor_like_cpp(
+                spell_school_mask,
+                spell_mechanic_mask,
+                ignore_damage_taken_modifiers,
+                unaffected_by_invulnerability,
+            ) {
+                let victim_armor = creature.combat_log_stats_like_cpp().armor;
+                let bypass_armor_pct = victim_auras.total_aura_modifier_for_caster_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER,
+                    caster_guid,
+                ) as f32;
+                wow_world_spell::melee_damage::armor_reduced_damage_like_cpp(
+                    modified_damage,
+                    caster_level.max(1),
+                    creature.level(),
+                    victim_armor,
+                    caster_armor_penetration_pct,
+                    caster_mod_target_physical_resistance,
+                    caster_ignore_target_resist_normal_pct,
+                    bypass_armor_pct,
+                )
+            } else {
+                modified_damage
+            };
+            // C++ `Unit::SpellCritChanceTaken` & `Unit::SpellCriticalDamageBonus` (`Unit.cpp:9418-9455`):
+            // melee/ranged specials crit for 2.0x, magic spells crit for WotLK 1.5x.
+            let effective_crit_pct = if caster_is_session_player
+                && let Some(sid) = spell_id
+            {
+                let vs_health = wow_world_spell::eval_crit_chance_versus_target_health_like_cpp(
+                    &caster_crit_vs_health_auras,
+                    creature.current_health(),
+                    creature.max_health(),
+                );
+                let ability_crit = spell_store_for_crit.as_deref().map_or(0.0, |store| {
+                    wow_world_spell::crit_chance_for_caster_with_abilities_like_cpp(
+                        victim_auras.runtime_applications_like_cpp(),
+                        store,
+                        difficulties_for_crit.as_deref(),
+                        class_options_for_crit.as_deref(),
+                        caster_guid,
+                        sid,
+                        0,
+                    )
+                });
+                (caster_crit_pct
+                    + victim_auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_guid)
+                    + ability_crit
+                    + vs_health)
+                .max(0.0)
+            } else {
+                0.0
+            };
+            let post_crit_damage = if !cant_crit
+                && effective_crit_pct > 0.0
+                && wow_world_spell::spell_crit_and_resist::roll_spell_crit_like_cpp(
+                    effective_crit_pct,
+                    rand::random::<f32>() * 100.0,
+                ) {
+                hit_flags |= wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP;
+                let victim_crit_damage_taken_pct = victim_auras
+                    .total_aura_modifier_for_caster_like_cpp(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER,
+                        caster_guid,
+                    );
+                wow_world_spell::spell_crit_and_resist::spell_critical_damage_bonus_with_dmg_class_like_cpp(
+                    post_armor_damage,
+                    spell_dmg_class,
+                    caster_crit_damage_mult,
+                    0.0,
+                    victim_crit_damage_taken_pct,
+                )
+            } else {
+                post_armor_damage
+            };
+            // C++ `Unit::CalculateSpellDamageTaken` (`Unit.cpp:1182-1196`): physical weapon specials
+            // can crit AND be blocked; subtract blocked damage and publish `shield_block`.
+            let (pre_resist_damage, shield_block_amount) = if spell_blocked {
+                let block_crit_pct = wow_world_spell::victim_block_crit_chance_like_cpp(
+                    victim_auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                );
+                let block_crit =
+                    block_crit_pct > 0 && rand::random::<f32>() * 100.0 < block_crit_pct as f32;
+                wow_world_spell::melee_rules::melee_special_block_damage_like_cpp(
+                    post_crit_damage,
+                    false,
+                    0,
+                    block_crit,
+                )
+            } else {
+                (post_crit_damage, 0)
+            };
             let resisted_amount = if caster_is_session_player && spell_id.is_some() {
                 let victim_level = creature.level();
                 let average_resist = wow_world_spell::spell_crit_and_resist::calculate_average_resist_reduction_like_cpp(
@@ -673,7 +793,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 );
                 if average_resist > 0.0 {
                     wow_world_spell::spell_crit_and_resist::calc_spell_resisted_damage_with_roll_like_cpp(
-                        modified_damage,
+                        pre_resist_damage,
                         spell_school_mask,
                         true,
                         average_resist,
@@ -686,7 +806,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             } else {
                 0
             };
-            let post_resist = modified_damage.saturating_sub(resisted_amount);
+            let post_resist = pre_resist_damage.saturating_sub(resisted_amount);
             let (school_absorbed, _) = creature
                 .unit_mut()
                 .subsystems_mut()
@@ -781,6 +901,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 final_damage,
                 absorbed_amount,
                 resisted_amount,
+                shield_block_amount,
             ))
         })
         .ok_or("Target creature not found")?;
@@ -794,6 +915,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         final_damage,
         absorbed_amount,
         resisted_amount,
+        shield_block_amount,
     )) = damage_outcome
     else {
         crate::pvp_kill_reward::deliver_spell_miss_and_reflect_to_caster_like_cpp(
@@ -870,7 +992,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
             absorbed: absorbed_amount.min(i32::MAX as u32) as i32,
             resisted,
-            shield_block: 0,
+            shield_block: shield_block_amount.min(i32::MAX as u32) as i32,
             periodic: false,
             flags: hit_flags,
         };

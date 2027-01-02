@@ -264,12 +264,12 @@ fn homebind_retry_refreshes_zone_when_saved_coordinates_already_match_like_cpp()
 #[test]
 fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(4);
-    let player_guid = ObjectGuid::create_player(1, 81);
+    let p = ObjectGuid::create_player(1, 81);
     let item_guid = ObjectGuid::create_item(1, 82);
-    session.set_player_guid(Some(player_guid));
+    session.set_player_guid(Some(p));
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
-    attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 77, 110);
+    attach_stat_update_player_with_mana_and_health(&mut session, p, 777, 1320, 9000, 9000);
     mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(
         wow_data::SpellItemEnchantmentStore::from_entries([
@@ -323,7 +323,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
         &session,
         item_guid,
         700,
-        player_guid,
+        p,
         1,
         0,
         ItemContext::None,
@@ -341,10 +341,13 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     let (_, changes) = player_stat_changes_with_item_bonuses(&mut session, true)
         .expect("login stat changes with loaded enchantments");
 
-    assert_eq!(changes.health, 13, "current health clamps to the new max");
     assert_eq!(
-        changes.max_health, 13,
-        "CreateHealth is zero and stamina supplies max HP"
+        changes.health, 6_973,
+        "current health clamps to the new max"
+    );
+    assert_eq!(
+        changes.max_health, 6_973,
+        "Priest L80 CreateHealth (6960) plus stamina (13) supplies max HP"
     );
     assert_eq!(changes.power0, 777, "current mana remains authoritative");
     assert_eq!(
@@ -360,7 +363,10 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     assert_eq!(changes.mana_regen_mp5, 0.0);
     let expected_spirit_regen = 40.0_f32.sqrt() * 30.0 * 0.003345;
     assert!((changes.mana_regen - (5.0 + expected_spirit_regen)).abs() < 0.0001);
-    assert_eq!(canonical_player_health_snapshot(&session), Some((13, 13)));
+    assert_eq!(
+        canonical_player_health_snapshot(&session),
+        Some((6973, 6973))
+    );
     assert_eq!(
         canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((777, 1324))
@@ -377,11 +383,11 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
         spell_id, false,
     )));
     session.set_state(crate::session::SessionState::LoggedIn);
-    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, p, 30_000, 1)
         .expect("apply total-stat aura over loaded enchantments");
     assert_eq!(
         canonical_player_health_snapshot(&session),
-        Some((13, 80)),
+        Some((6_973, 7_040)),
         "absolute aura recalc keeps the loaded +3 stamina enchant before doubling stamina"
     );
 
@@ -389,7 +395,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     remove_aura(&mut session, slot).expect("remove total-stat aura");
     assert_eq!(
         canonical_player_health_snapshot(&session),
-        Some((13, 13)),
+        Some((6_973, 6_973)),
         "absolute aura removal keeps the loaded enchantment bonus"
     );
 }

@@ -774,7 +774,7 @@ pub fn send_ready_check_events_like_cpp(
         };
 
         for recipient in &recipients {
-            let _ = registry.send_current_packet(recipient.registration, bytes.clone());
+            let _ = registry.send_current_realm_packet(recipient.registration, bytes.clone());
         }
     }
 }
@@ -795,8 +795,21 @@ pub fn send_group_packet_bytes_like_cpp(
     bytes: Vec<u8>,
     recipients: &[PlayerRegistration],
 ) {
+    let route_realm = bytes
+        .get(0..2)
+        .and_then(|head| wow_packet::WorldPacket::from_bytes(head).server_opcode())
+        .is_some_and(|op| {
+            !matches!(
+                op,
+                wow_constants::ServerOpcodes::None | wow_constants::ServerOpcodes::Max
+            ) && !op.is_instance_connection_like_cpp()
+        });
     for recipient in recipients {
-        let _ = registry.send_current_packet(*recipient, bytes.clone());
+        if route_realm {
+            let _ = registry.send_current_realm_packet(*recipient, bytes.clone());
+        } else {
+            let _ = registry.send_current_packet(*recipient, bytes.clone());
+        }
     }
 }
 

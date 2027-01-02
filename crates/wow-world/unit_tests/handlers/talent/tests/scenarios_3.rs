@@ -253,9 +253,9 @@ async fn learn_passive_dodge_block_crit_armor_talents_update_stats_and_unlearn_k
         );
 
     let baseline = canonical_effective_combat_stats(&session).expect("baseline stats");
-    assert_eq!(baseline.dodge_pct, 0.0);
+    assert!((baseline.dodge_pct - 4.953_043_5).abs() < 1e-4);
     assert_eq!(baseline.block_pct, 5.0);
-    assert_eq!(baseline.crit_pct, 5.0);
+    assert!((baseline.crit_pct - 4.933_1).abs() < 1e-4);
     assert_eq!(baseline.armor, 218); // 109 Agility * 2
 
     for (talent_id, check_label) in [
@@ -280,9 +280,9 @@ async fn learn_passive_dodge_block_crit_armor_talents_update_stats_and_unlearn_k
     }
 
     let after = canonical_effective_combat_stats(&session).expect("updated stats");
-    assert_eq!(after.dodge_pct, 5.0);
+    assert!((after.dodge_pct - (baseline.dodge_pct + 5.0)).abs() < 1e-4);
     assert_eq!(after.block_pct, 10.0);
-    assert_eq!(after.crit_pct, 10.0);
+    assert!((after.crit_pct - (baseline.crit_pct + 5.0)).abs() < 1e-4);
     assert_eq!(after.armor, 239); // int32(218 * 1.10) = 239
 
     // Negative check: C++ Player::RemoveSpell calls RemoveOwnedAura(spell_id, GetGUID()),

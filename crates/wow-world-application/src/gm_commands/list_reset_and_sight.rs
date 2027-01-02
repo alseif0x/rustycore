@@ -262,8 +262,7 @@ fn recalc_self_or_deliver_stats<H: VendorSessionHostLikeCpp>(
     };
     if let Some((hp, pt, pw)) = vitals {
         let mut v = UnitDataValuesDeltaUpdate::default();
-        v.unit_data_mask[0] = (1 << 0) | (1 << 17) | (1 << 18);
-        (v.health, v.max_health) = (hp as i64, hp as i64);
+        v.set_health_and_max_health_like_cpp(hp as i64, hp as i64);
         let hp_bytes = UpdateObject::unit_values_update(guid, map_id, v).to_bytes();
         send_to_guid(host, guid, false, hp_bytes);
         let pw_pkt = PowerUpdate {
@@ -587,8 +586,7 @@ pub(super) fn handle_reset_level<H: VendorSessionHostLikeCpp + TalentHostLikeCpp
     };
     send_to_guid(host, guid, true, lvl.to_bytes());
     let mut delta = UnitDataValuesDeltaUpdate::default();
-    delta.unit_data_mask[0] = (1 << 0) | (1 << 24);
-    delta.level = 1;
+    delta.set_level_like_cpp(1);
     let lvl_bytes = UpdateObject::unit_values_update(guid, map_id, delta).to_bytes();
     send_to_guid(host, guid, false, lvl_bytes.clone());
     if is_self {

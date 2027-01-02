@@ -771,11 +771,12 @@ async fn p2_198_vehicle_boarding_seats_combat_and_death_eject_like_cpp() {
             .any(|(op, _)| *op == ServerOpcodes::MoveRoot as u16),
         "boarding must emit SMSG_MOVE_ROOT"
     );
+    // C++ `Opcodes.cpp:1178`: `SMSG_BREAK_TARGET` uses `CONNECTION_TYPE_REALM`.
     assert!(
-        inst1
+        realm1
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::BreakTarget as u16),
-        "boarding must emit SMSG_BREAK_TARGET"
+        "boarding must emit SMSG_BREAK_TARGET on REALM"
     );
     assert!(
         inst1

@@ -278,10 +278,11 @@ fn login_combat_snapshot_clamps_saved_health_after_persisted_stat_auras_like_cpp
     );
 
     let (combat, _, current_power0) =
-        login_combat_stats(&mut session, 1, 5, 80, Some(15), 2_000).expect("login combat snapshot");
-    assert_eq!(combat.max_health, 20);
+        login_combat_stats(&mut session, 1, 5, 80, Some(6_975), 2_000)
+            .expect("login combat snapshot");
+    assert_eq!(combat.max_health, 6_980);
     assert_eq!(
-        combat.health, 15,
+        combat.health, 6_975,
         "saved health valid under the persisted stamina aura must not be pre-clamped to the unbuffed max"
     );
     assert_eq!(

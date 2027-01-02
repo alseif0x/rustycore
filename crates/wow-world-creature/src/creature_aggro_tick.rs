@@ -5,6 +5,23 @@
 
 use super::*;
 use wow_data::reputation::ReputationRankLikeCpp;
+use wow_packet::ServerPacket;
+
+fn nearby_visible_durable(
+    source_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    creature: &wow_entities::Creature,
+) -> RecipientRule {
+    RecipientRule::NearbyVisibleDurable {
+        source_guid,
+        map_id,
+        instance_id,
+        source_position: creature.position(),
+        range: creature.visibility_range_like_cpp(),
+        required_3d: false,
+    }
+}
 
 pub(crate) fn creature_aggro_candidate_is_targetable_for_attack_like_cpp(
     creature: &wow_entities::Creature,
@@ -432,19 +449,9 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
             };
             let expired_taunt_slots = creature.expire_taunt_auras_if_due_like_cpp();
             if !expired_taunt_slots.is_empty() {
-                use wow_packet::ServerPacket;
-                use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
-
                 outcome.plan.events.push(RuntimeEvent {
                     source_guid: guid,
-                    recipients: RecipientRule::NearbyVisibleDurable {
-                        source_guid: guid,
-                        map_id,
-                        instance_id,
-                        source_position: creature.position(),
-                        range: creature.visibility_range_like_cpp(),
-                        required_3d: false,
-                    },
+                    recipients: nearby_visible_durable(guid, map_id, instance_id, creature),
                     packet_bytes: wow_packet::packets::misc::AuraUpdate {
                         unit_guid: guid,
                         update_all: false,
@@ -536,19 +543,14 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                             .add_threat(victim_guid, 0.0);
                         outcome.assistance_starts += 1;
                         outcome.aggro_starts += 1;
-                        use wow_packet::ServerPacket;
-                        use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
-
                         outcome.plan.events.push(RuntimeEvent {
                             source_guid: assistant_guid,
-                            recipients: RecipientRule::NearbyVisibleDurable {
-                                source_guid: assistant_guid,
+                            recipients: nearby_visible_durable(
+                                assistant_guid,
                                 map_id,
                                 instance_id,
-                                source_position: assistant.position(),
-                                range: assistant.visibility_range_like_cpp(),
-                                required_3d: false,
-                            },
+                                assistant,
+                            ),
                             packet_bytes: wow_packet::packets::combat::AttackStart {
                                 attacker: assistant_guid,
                                 victim: victim_guid,
@@ -582,16 +584,8 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                 CreatureThreatUpdateLikeCpp::Switched { previous_victim } => {
                     outcome.victim_switches += 1;
                     if let Some(victim_guid) = creature.ai_ownership().combat_target {
-                        use wow_packet::ServerPacket;
-                        use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
-                        let recipients = RecipientRule::NearbyVisibleDurable {
-                            source_guid: guid,
-                            map_id,
-                            instance_id,
-                            source_position: creature.position(),
-                            range: creature.visibility_range_like_cpp(),
-                            required_3d: false,
-                        };
+                        let recipients =
+                            nearby_visible_durable(guid, map_id, instance_id, creature);
                         // C++ `UpdateVictim` → `AttackStart` → `Unit::Attack`:
                         // `SendAIReaction(AI_REACTION_HOSTILE)` to the set, then
                         // `SendMeleeAttackStart` (#1344).
@@ -631,22 +625,15 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     participant_guids,
                     removed_taunt_slots,
                 } => {
-                    use wow_packet::ServerPacket;
-                    use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
-
+                    // C++ `CreatureAI::_EnterEvadeMode` (`CreatureAI.cpp:318`):
+                    // clear `m_cannotReachTarget` on evade entry.
+                    creature.set_cannot_reach_target_like_cpp(false);
                     if let Some(previous_victim) = previous_victim {
                         use wow_packet::packets::combat::SAttackStop;
 
                         outcome.plan.events.push(RuntimeEvent {
                             source_guid: guid,
-                            recipients: RecipientRule::NearbyVisibleDurable {
-                                source_guid: guid,
-                                map_id,
-                                instance_id,
-                                source_position: creature.position(),
-                                range: creature.visibility_range_like_cpp(),
-                                required_3d: false,
-                            },
+                            recipients: nearby_visible_durable(guid, map_id, instance_id, creature),
                             packet_bytes: SAttackStop {
                                 attacker: guid,
                                 victim: previous_victim,
@@ -668,14 +655,7 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     if !removed_taunt_slots.is_empty() {
                         outcome.plan.events.push(RuntimeEvent {
                             source_guid: guid,
-                            recipients: RecipientRule::NearbyVisibleDurable {
-                                source_guid: guid,
-                                map_id,
-                                instance_id,
-                                source_position: creature.position(),
-                                range: creature.visibility_range_like_cpp(),
-                                required_3d: false,
-                            },
+                            recipients: nearby_visible_durable(guid, map_id, instance_id, creature),
                             packet_bytes: wow_packet::packets::misc::AuraUpdate {
                                 unit_guid: guid,
                                 update_all: false,
@@ -767,13 +747,11 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                                         )
                                     });
                             if alert == Some(true) {
-                                use wow_packet::ServerPacket;
                                 let packet_bytes = wow_packet::packets::combat::AIReaction {
                                     unit_guid: guid,
                                     reaction: wow_constants::creature::AiReaction::Alert,
                                 }
                                 .to_bytes();
-                                use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
 
                                 outcome.alert_triggers += 1;
                                 outcome.plan.events.push(RuntimeEvent {
@@ -859,13 +837,38 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     outcome.gray_aggro_rejections += 1;
                     continue;
                 }
+                // C++ `Creature::CanStartAttack` (`Creature.cpp:2120-2131`):
+                // gate proximity aggro on `IsWithinLOSInMap(who)` after range
+                // and gray-aggro checks so creatures cannot pull through walls
+                // or floors. When `terrain` is `None` or no VMap is loaded for
+                // the map, `is_within_los_like_cpp` returns `true`.
+                if let Some(terrain) = terrain
+                    && creature.is_alive()
+                    && creature.ai_ownership().aggro_radius > 0.0
+                    && !matches!(
+                        creature.state(),
+                        wow_entities::CreatureAiState::InCombat
+                            | wow_entities::CreatureAiState::Returning
+                            | wow_entities::CreatureAiState::Dead
+                    )
+                    && creature.position().distance(&candidate.position)
+                        <= effective_aggro_range.max(0.0)
+                {
+                    let target_unit = creature_aggro_candidate_unit_snapshot_like_cpp(candidate);
+                    if !terrain.is_within_los_like_cpp(
+                        u32::from(map_id),
+                        creature.unit().world(),
+                        target_unit.world(),
+                    ) {
+                        continue;
+                    }
+                }
                 if creature.try_ai_aggro_with_effective_range_like_cpp(
                     candidate.player_guid,
                     &candidate.position,
                     candidate.player_combat_reach,
                     effective_aggro_range,
                 ) {
-                    use wow_packet::ServerPacket;
                     use wow_packet::packets::movement::MonsterMoveStop;
 
                     creature
@@ -878,8 +881,6 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                         == Some(wow_movement::MovementGeneratorType::Chase)
                         && let Some(stop) = creature.stop_move_spline_like_cpp()
                     {
-                        use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
-
                         outcome.movement_interrupts += 1;
                         outcome.plan.events.push(RuntimeEvent {
                             source_guid: guid,
@@ -900,17 +901,9 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                         });
                     }
                     outcome.aggro_starts += 1;
-                    use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent};
                     outcome.plan.events.push(RuntimeEvent {
                         source_guid: guid,
-                        recipients: RecipientRule::NearbyVisibleDurable {
-                            source_guid: guid,
-                            map_id,
-                            instance_id,
-                            source_position: creature.position(),
-                            range: creature.visibility_range_like_cpp(),
-                            required_3d: false,
-                        },
+                        recipients: nearby_visible_durable(guid, map_id, instance_id, creature),
                         packet_bytes: wow_packet::packets::combat::AttackStart {
                             attacker: guid,
                             victim: candidate.player_guid,

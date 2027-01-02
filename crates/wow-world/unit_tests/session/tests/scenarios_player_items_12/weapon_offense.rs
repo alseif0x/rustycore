@@ -292,7 +292,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         (90_930, 79, 1, 50),
         (90_931, 79, 1, 100),
         (90_932, 13, 1, 20),
-        (90_933, 122, 0, 2),
+        (90_933, 122, 0, 100),
     ] {
         spell_store.insert(
             spell_id,
@@ -359,8 +359,8 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         .expect("apply physical damage percentage aura");
     let _ = session.send_stat_update();
     let neutral = stats(&session);
-    assert_eq!(neutral.weapon_damage_pct, [1.5, 0.0, 1.5]);
-    assert_eq!(neutral.weapon_damage[1], [0.0, 0.0]);
+    assert_eq!(neutral.weapon_damage_pct, [1.5, 0.75, 1.5]);
+    assert!((neutral.weapon_damage[1][0] - offhand_attack_power_component * 0.75).abs() < 0.01);
     assert_eq!(neutral.weapon_damage_flat, [0.0; 3]);
 
     // The sword-restricted aura applies to the mainhand only: the offhand
@@ -370,7 +370,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         .expect("apply sword damage percentage aura");
     let _ = session.send_stat_update();
     let restricted = stats(&session);
-    assert_eq!(restricted.weapon_damage_pct, [3.0, 0.0, 1.5]);
+    assert_eq!(restricted.weapon_damage_pct, [3.0, 0.75, 1.5]);
 
     // C++ `Unit::UpdateDamageDoneMods`: the physical `MOD_DAMAGE_DONE` flat sum
     // is applied before the percentage, and the neutral aura reaches every
@@ -381,14 +381,13 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     let _ = session.send_stat_update();
     let flat = stats(&session);
     assert_eq!(flat.weapon_damage_flat, [20.0, 20.0, 20.0]);
-    assert_eq!(flat.weapon_damage_pct[1], 0.0);
+    assert_eq!(flat.weapon_damage_pct[1], 0.75);
     assert!(
         (flat.weapon_damage[0][0] - (mainhand_before + 20.0 * 3.0)).abs() < 0.01,
         "the flat bonus is multiplied by the attack percentage"
     );
 
-    // Aura 122 is a direct sum, not `1 + amount / 100`: the neutral aura79
-    // factor is 0.5 * 1.5 and aura122 contributes a further factor of two.
+    // Aura 122 multiplies offhand damage by `1 + amount / 100`: `0.5 * 1.5 * 2.0 = 1.5`.
     apply_session_aura(&mut session, 90_933, player_guid, 30_000, 1)
         .expect("apply offhand damage percentage aura");
     let with_offhand_aura = stats(&session);
@@ -405,14 +404,15 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         visible_aura_slot_for_spell(&session, 90_933).expect("offhand damage aura slot");
     remove_aura(&mut session, offhand_slot).expect("remove offhand damage percentage aura");
     let without_offhand_aura = stats(&session);
-    assert_eq!(without_offhand_aura.weapon_damage_pct, [3.0, 0.0, 1.5]);
-    assert_eq!(without_offhand_aura.weapon_damage[1], [0.0, 0.0]);
+    assert_eq!(without_offhand_aura.weapon_damage_pct, [3.0, 0.75, 1.5]);
+    let expected_oh = (offhand_attack_power_component + 20.0) * 0.75;
+    assert!((without_offhand_aura.weapon_damage[1][0] - expected_oh).abs() < 0.01);
 
     let neutral_slot =
         visible_aura_slot_for_spell(&session, 90_930).expect("neutral damage aura slot");
     remove_aura(&mut session, neutral_slot).expect("remove physical damage percentage aura");
     let after_neutral_removal = stats(&session);
-    assert_eq!(after_neutral_removal.weapon_damage_pct, [2.0, 0.0, 1.0]);
+    assert_eq!(after_neutral_removal.weapon_damage_pct, [2.0, 0.5, 1.0]);
 }
 
 #[tokio::test]
@@ -542,12 +542,11 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
     }
     let _ = session.send_stat_update();
     let stats = canonical_effective_combat_stats(&session).expect("ranged fit projection");
-    // `GetWeaponForAttack(RANGED_ATTACK, true)` resolves the equipped bow, so
-    // both restricted auras apply to the ranged attack only.
-    assert_eq!(stats.ranged_crit_pct, 10.0);
-    assert_eq!(stats.crit_pct, 5.0);
-    assert_eq!(stats.offhand_crit_pct, 5.0);
-    assert_eq!(stats.weapon_damage_pct, [1.0, 0.0, 2.0]);
+    // Bow-restricted auras apply to ranged only (L80 Hunter 10 Agi: -1.412% + 5% = 3.588%).
+    assert!((stats.ranged_crit_pct - 3.588).abs() < 1e-3);
+    assert_eq!(stats.crit_pct, 0.0);
+    assert_eq!(stats.offhand_crit_pct, 0.0);
+    assert_eq!(stats.weapon_damage_pct, [1.0, 0.5, 2.0]);
 }
 
 #[tokio::test]

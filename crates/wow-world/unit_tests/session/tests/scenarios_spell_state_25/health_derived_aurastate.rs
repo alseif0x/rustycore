@@ -79,6 +79,9 @@ async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cp
             }],
         },
     );
+    let mut no_miss = [0u32; 15];
+    no_miss[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    spell_store.insert_spell_misc_attributes_like_cpp(spell_id, no_miss);
     session.set_spell_store(Arc::new(spell_store));
     apply_session_aura(&mut session, 90_988, player_guid, 30_000, 1)
         .expect("apply wounded-aurastate damage aura");

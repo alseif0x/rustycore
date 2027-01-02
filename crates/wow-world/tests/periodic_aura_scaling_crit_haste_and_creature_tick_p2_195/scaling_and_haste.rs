@@ -53,7 +53,7 @@ async fn periodic_spellpower_ap_crit_haste_armor_aoe_ceil_and_tick_immune_like_c
         p.unit_mut().set_health(5_000);
     }
 
-    // 1. SpellPower (+200 * 0.5 = +100 -> 200) + Periodic Crit (`SPELL_ATTR8_PERIODIC_CAN_CRIT`, 2x -> 400, crit=true).
+    // 1. SpellPower (+200 * 0.5 = +100 -> 200) + WotLK 1.5x Periodic Crit (`SPELL_ATTR8_PERIODIC_CAN_CRIT`, 1.5x -> 300, crit=true).
     execute_server_triggered_spell_like_cpp(
         &mut session,
         &item_gen,
@@ -79,15 +79,15 @@ async fn periodic_spellpower_ap_crit_haste_armor_aoe_ceil_and_tick_immune_like_c
         .health;
     assert_eq!(
         mob_hp,
-        10_000 - 400,
-        "DoT must apply SP (+100) and 2x periodic crit -> 400 dmg"
+        10_000 - 300,
+        "DoT must apply SP (+100) and WotLK 1.5x periodic crit -> 300 dmg"
     );
     let crit_log = drain_frames(&send_rx)
         .into_iter()
         .find(|f| opcode_of(f) == ServerOpcodes::SpellPeriodicAuraLog as u16)
         .map(|f| read_periodic_log_effect(&f))
         .expect("periodic log");
-    assert_eq!(crit_log.3, 400);
+    assert_eq!(crit_log.3, 300);
     assert!(
         crit_log.5,
         "SMSG_SPELL_PERIODIC_AURA_LOG crit bit must be true"
@@ -140,7 +140,7 @@ async fn periodic_spellpower_ap_crit_haste_armor_aoe_ceil_and_tick_immune_like_c
         .expect("cant-crit periodic log");
     assert!(!no_crit_log.5);
 
-    // 3. Periodic HoT with SpellPower (+200 * 0.5 = +100 -> 200) + Periodic Crit (2x -> 400).
+    // 3. Periodic HoT with SpellPower (+200 * 0.5 = +100 -> 200) + WotLK 1.5x Periodic Crit (-> 300).
     insert_unit_aura(
         &canonical,
         player_guid,
@@ -167,8 +167,8 @@ async fn periodic_spellpower_ap_crit_haste_armor_aoe_ceil_and_tick_immune_like_c
         .data()
         .health;
     assert_eq!(
-        p_hp, 5_400,
-        "HoT must apply SpellPower (+100) and 2x periodic crit -> +400 HP"
+        p_hp, 5_300,
+        "HoT must apply SpellPower (+100) and WotLK 1.5x periodic crit -> +300 HP"
     );
     let _ = SessionHubHostLikeCpp::core(&session).mutate_canonical_player_like_cpp(|p| {
         p.unit_mut()

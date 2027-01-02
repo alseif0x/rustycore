@@ -302,6 +302,12 @@ async fn p2_168_hand_of_reckoning_triggers_67485_on_non_player_non_targeting_onl
             }],
         ),
     );
+    let mut no_miss_attrs = [0u32; 15];
+    no_miss_attrs[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    spell_store.insert_spell_misc_attributes_like_cpp(
+        SPELL_HAND_OF_RECKONING_DAMAGE_LIKE_CPP,
+        no_miss_attrs,
+    );
     session.set_spell_store(Arc::new(spell_store));
     session.set_spell_misc_store(Arc::new(SpellMiscStore::from_entries([
         SpellMiscEntry {

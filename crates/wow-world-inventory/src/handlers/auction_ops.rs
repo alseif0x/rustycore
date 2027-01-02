@@ -16,9 +16,8 @@ use std::sync::Arc;
 
 use wow_constants::auction::{
     AUCTION_SILVER_LIKE_CPP, AuctionCommandLikeCpp, AuctionResultLikeCpp,
-    calculate_auction_min_increment_like_cpp, calculate_item_auction_deposit_like_cpp,
+    calculate_auction_min_increment_like_cpp,
 };
-use wow_constants::{InventoryResult, ItemFlags};
 use wow_core::{GameTime, ObjectGuid};
 use wow_entities::{INVENTORY_SLOT_BAG_0, Item, Player, PlayerSkillLoadState};
 use wow_packet::packets::auction::{
@@ -29,7 +28,7 @@ use wow_packet::packets::item::ItemInstance;
 use wow_packet::packets::mail::{MailItemEnchantData, MailItemGemData};
 use wow_packet::packets::misc::{
     AuctionListBidderItemsRequest, AuctionListItemsRequest, AuctionListSortCriterion,
-    AuctionPlaceBid, AuctionRemoveItem, AuctionReplicateItems, AuctionSellItem,
+    AuctionPlaceBid, AuctionRemoveItem, AuctionReplicateItems,
 };
 use wow_packet::packets::update::UpdateObject;
 use wow_world_core::auction::{
@@ -41,6 +40,8 @@ use wow_world_core::session::directory::{
     deliver_online_mail_from_core_like_cpp, send_online_packet_from_core_like_cpp,
 };
 use wow_world_lifecycle::PlayerMoneyCommitCancellationFenceLikeCpp;
+
+mod sell;
 
 use super::auction::AuctionHandlerCxLikeCpp;
 #[cfg(test)]
@@ -114,7 +115,7 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         }
     }
 
-    fn publish_money_and_removed_item_like_cpp(
+    pub(super) fn publish_money_and_removed_item_like_cpp(
         &self,
         removed: Option<(ObjectGuid, u8, u8)>,
         coinage: Option<u64>,
@@ -153,158 +154,6 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         for (bag, slot) in bag_slot_changes {
             self.inventory
                 .send_bag_slot_values_update_like_cpp(self.hub.shared(), bag, slot);
-        }
-    }
-
-    pub(super) async fn execute_live_auction_sell_like_cpp(
-        &mut self,
-        mgr: Arc<AuctionHouseMgrLikeCpp>,
-        house_id: u32,
-        packet: &AuctionSellItem,
-    ) {
-        let Some(owner_guid) = self.hub.shared().core.player_guid() else {
-            return;
-        };
-        let Some(sale_item) = packet.items.first().copied() else {
-            return;
-        };
-        let Ok(money_guard) = self
-            .begin_exclusive_auction_money_persistence_like_cpp(owner_guid)
-            .await
-        else {
-            return;
-        };
-
-        // Validate item on canonical Player before persistence.
-        let validated = self.hub.shared().core.with_owned_player_like_cpp(|player| {
-            let Some(item) = player
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&sale_item.guid)
-                .cloned()
-            else {
-                return Err((
-                    AuctionResultLikeCpp::Inventory,
-                    InventoryResult::ItemNotFound as i32,
-                ));
-            };
-            if item.is_equipped() {
-                return Err((
-                    AuctionResultLikeCpp::Inventory,
-                    InventoryResult::CantSwap as i32,
-                ));
-            }
-            if item.is_soul_bound() {
-                return Err((
-                    AuctionResultLikeCpp::Inventory,
-                    InventoryResult::TradeBoundItem as i32,
-                ));
-            }
-            if let Some(bag) = player
-                .inventory()
-                .bags
-                .get(usize::from(item.slot()))
-                .and_then(Option::as_ref)
-                && item.bag_slot() == INVENTORY_SLOT_BAG_0
-                && bag.bag_guid == sale_item.guid
-                && bag.slots[..usize::from(bag.bag_size)]
-                    .iter()
-                    .any(Option::is_some)
-            {
-                return Err((
-                    AuctionResultLikeCpp::Inventory,
-                    InventoryResult::DestroyNonemptyBag as i32,
-                ));
-            }
-            let template = self
-                .hub
-                .shared()
-                .catalogs
-                .item_storage_template(item.object().entry());
-            if template.is_some_and(|t| t.flags.contains(ItemFlags::CONJURED)) {
-                return Err((
-                    AuctionResultLikeCpp::Inventory,
-                    InventoryResult::TradeBoundItem as i32,
-                ));
-            }
-            let sell_price = template.map_or(0, |t| u64::from(t.sell_price));
-            let deposit =
-                calculate_item_auction_deposit_like_cpp(house_id, sell_price, packet.runtime);
-            Ok((player.money(), item, deposit))
-        });
-
-        let (owner_money, item, deposit) = match validated {
-            Some(Ok(tuple)) => tuple,
-            Some(Err((err_code, bag_err))) => {
-                self.send_auction_command_result_like_cpp(
-                    0,
-                    AuctionCommandLikeCpp::SellItem,
-                    err_code,
-                    bag_err,
-                );
-                return;
-            }
-            None => return,
-        };
-
-        let owner_account_id = self.hub.shared().core.account_id;
-        let mut cancel_fence = money_guard.as_ref().map(|(tracker, _)| {
-            PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(tracker))
-        });
-        match mgr
-            .sell_item_checked_like_cpp(
-                house_id,
-                owner_guid,
-                owner_account_id,
-                owner_money,
-                item,
-                packet.min_bid,
-                packet.buyout_price,
-                deposit,
-                packet.runtime,
-            )
-            .await
-        {
-            Ok((auction_id, owner_money_after)) => {
-                if let Some(fence) = cancel_fence.as_mut() {
-                    fence.disarm_like_cpp();
-                }
-                let removed = self
-                    .hub
-                    .core
-                    .with_owned_player_mut_like_cpp(|player| {
-                        let taken = player.trade_take_item_like_cpp(sale_item.guid);
-                        player.set_money(owner_money_after);
-                        taken.map(|t| (sale_item.guid, t.bag, t.slot))
-                    })
-                    .flatten();
-                drop(money_guard);
-                self.publish_money_and_removed_item_like_cpp(removed, Some(owner_money_after));
-                self.send_auction_command_result_like_cpp(
-                    auction_id,
-                    AuctionCommandLikeCpp::SellItem,
-                    AuctionResultLikeCpp::Ok,
-                    0,
-                );
-            }
-            Err((err_code, commit_outcome_unknown)) => {
-                if let Some(fence) = cancel_fence.as_mut() {
-                    fence.disarm_like_cpp();
-                }
-                if commit_outcome_unknown {
-                    self.quarantine_indeterminate_auction_money_like_cpp(
-                        money_guard.as_ref().map(|(tracker, _)| tracker),
-                        "auction sell COMMIT outcome is unknown; relog required before another money mutation",
-                    );
-                }
-                drop(money_guard);
-                self.send_auction_command_result_like_cpp(
-                    0,
-                    AuctionCommandLikeCpp::SellItem,
-                    err_code,
-                    0,
-                );
-            }
         }
     }
 

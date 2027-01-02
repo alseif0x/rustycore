@@ -105,7 +105,7 @@ fn auto_equip_item_slot_parses_cpp_shape() {
     pkt.write_bits(1, 2);
     pkt.write_uint8(255);
     pkt.write_uint8(35);
-    pkt.write_guid(&item);
+    pkt.write_packed_guid(&item);
     pkt.write_uint8(15);
     pkt.reset_read();
 

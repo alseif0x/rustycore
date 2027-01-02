@@ -251,7 +251,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
 
     let mut reward_quest = test_quest_template(reward_quest_id);
     reward_quest.flags |= 0x0000_0400; // C++ QUEST_FLAGS_TRACKING_EVENT.
-    reward_quest.reward_money_difficulty = 100;
+    reward_quest.reward_money_difficulty = 1;
 
     let mut money_objective_quest = test_quest_template(money_objective_quest_id);
     money_objective_quest.flags |= 0x0000_0400; // C++ QUEST_FLAGS_TRACKING_EVENT.
@@ -277,6 +277,12 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [reward_quest.clone(), money_objective_quest],
     )));
+    session.set_quest_money_reward_store(Arc::new(QuestMoneyRewardStore::from_entries([
+        wow_data::progression_rewards::QuestMoneyRewardEntry {
+            id: 1,
+            difficulty: [0, 100, 0, 0, 0, 0, 0, 0, 0, 0],
+        },
+    ])));
     session
         .quest_state
         .fixture_insert_player_quest_status_like_cpp(

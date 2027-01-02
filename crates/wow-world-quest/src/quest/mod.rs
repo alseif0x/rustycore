@@ -23,8 +23,10 @@ mod session_state;
 mod visibility;
 
 pub use self::complete::{
-    RepresentedQuestCompleteDialogLikeCpp, represented_quest_complete_dialog_like_cpp,
+    RepresentedQuestCompleteDialogLikeCpp, calculate_quest_money_reward_like_cpp,
+    quest_money_reward_for_hub_like_cpp, represented_quest_complete_dialog_like_cpp,
     represented_quest_has_item_objective_like_cpp, represented_quest_rewards_block_like_cpp,
+    represented_quest_rewards_block_with_money_like_cpp,
 };
 pub use self::currencies::add_currency_quest_reward_like_cpp;
 pub use self::dialog_status::{

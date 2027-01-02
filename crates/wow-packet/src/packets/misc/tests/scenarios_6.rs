@@ -182,10 +182,10 @@ fn far_sight_reads_enable_bit_true_and_false_like_cpp() {
 }
 
 #[test]
-fn buy_bank_slot_reads_full_guid_like_cpp() {
+fn buy_bank_slot_reads_packed_guid_like_cpp() {
     let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 12, 34);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&guid);
+    pkt.write_packed_guid(&guid);
     pkt.reset_read();
 
     let buy = BuyBankSlot::read(&mut pkt).unwrap();
@@ -554,7 +554,7 @@ fn use_equipment_set_reads_cpp_inv_items_and_guid() {
     pkt.write_uint8(36);
     for i in 0..EQUIPMENT_SET_SLOTS_LIKE_CPP {
         let guid = if i == 0 { item_guid } else { ObjectGuid::EMPTY };
-        pkt.write_guid(&guid);
+        pkt.write_packed_guid(&guid);
         pkt.write_uint8(255);
         pkt.write_uint8(i as u8);
     }

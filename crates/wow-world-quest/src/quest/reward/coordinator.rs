@@ -200,8 +200,8 @@ impl QuestRewardCx<'_> {
         } else {
             (self.quest_xp_reward_like_cpp(quest), 0u32)
         };
-        let total_reward_money = quest
-            .reward_money_difficulty
+        let total_reward_money = self
+            .quest_money_reward_like_cpp(quest)
             .saturating_add(max_level_bonus_money);
 
         // C++ `ModifyMoney` is another in-memory mutation whose row is part of

@@ -427,10 +427,15 @@ async fn victim_spell_crit_chance_and_crit_damage_taken_from_caster_apply_in_cre
         flags2: 0,
     }])));
     session.set_difficulty_store(Arc::new(DifficultyStore::from_entries([])));
+    let mut spell_store = SpellStore::new();
+    let mut no_miss_attrs = [0u32; 15];
+    no_miss_attrs[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    spell_store.insert_spell_misc_attributes_like_cpp(124_500, no_miss_attrs);
+    session.set_spell_store(Arc::new(spell_store));
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
-    // Physical school (no spell_store -> defaults to school_mask = 1, zero magic resist):
-    // Target A: guaranteed crit (100 * 2 * 1.25 = 250) -> HP 10_000 -> 9_750.
+    // Physical school (no spell_misc_store -> defaults to school_mask = 1, zero magic resist):
+    // Target A: guaranteed WotLK 1.5x crit (100 * 1.5 * 1.25 = 187) -> HP 10_000 -> 9_813.
     SpellEffectHostLikeCpp::apply_damage_from_caster_like_cpp(
         &mut session,
         &item_gen,
@@ -468,8 +473,8 @@ async fn victim_spell_crit_chance_and_crit_damage_taken_from_caster_apply_in_cre
         )
     };
     assert_eq!(
-        hp_a, 9_750,
-        "expected 100 * 2.0 * 1.25 = 250 crit damage on Target A"
+        hp_a, 9_813,
+        "expected 100 * 1.5 * 1.25 = 187 WotLK crit damage on Target A"
     );
     assert_eq!(
         hp_b, 9_900,

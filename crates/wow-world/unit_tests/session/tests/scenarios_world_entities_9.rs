@@ -539,6 +539,9 @@ async fn spell_damage_effects_add_pct_threat_and_one_cast_bonus_like_cpp() {
         effect_base_points: 7,
         ..Default::default()
     });
+    let mut attrs = [0u32; 15];
+    attrs[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attrs);
     spell_store.insert(spell_id, damage_spell);
     session.set_spell_store(Arc::new(spell_store));
     session.set_spell_threat_store(Arc::new(wow_data::SpellThreatStoreLikeCpp {
@@ -720,6 +723,7 @@ async fn spell_damage_no_threat_attributes_skip_engage_and_threat_like_cpp() {
     let mut spell_store = wow_data::SpellStore::new();
     let mut attributes = [0; 15];
     attributes[2] = wow_data::spell::attributes::SPELL_ATTR2_NO_INITIAL_THREAT;
+    attributes[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     spell_store.insert(
         spell_id,
@@ -828,6 +832,7 @@ async fn spell_damage_adds_threat_without_overwriting_current_victim_like_cpp() 
     let mut spell_store = wow_data::SpellStore::new();
     let mut attributes = [0; 15];
     attributes[2] = wow_data::spell::attributes::SPELL_ATTR2_NO_INITIAL_THREAT;
+    attributes[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     spell_store.insert(
         spell_id,

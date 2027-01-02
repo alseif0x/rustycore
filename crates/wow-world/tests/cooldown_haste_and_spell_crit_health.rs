@@ -438,24 +438,30 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
     let spell_store = Arc::new(spell_store.hydrate_effective_core_db2_like_cpp(
         EffectiveCoreSpellDb2StoresLikeCpp::new(
             SpellCategoriesStore::from_entries([]),
-            SpellMiscStore::from_entries([
-                SpellMiscEntry {
-                    id: 1,
-                    spell_id: SPELL_A,
-                    difficulty_id: 0,
-                    range_index: 1,
-                    school_mask: 1, // Physical -> zero magic resist
-                    ..Default::default()
-                },
-                SpellMiscEntry {
-                    id: 2,
-                    spell_id: SPELL_B,
-                    difficulty_id: 0,
-                    range_index: 1,
-                    school_mask: 1,
-                    ..Default::default()
-                },
-            ]),
+            SpellMiscStore::from_entries({
+                let mut no_miss = [0i32; 15];
+                no_miss[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
+                [
+                    SpellMiscEntry {
+                        id: 1,
+                        spell_id: SPELL_A,
+                        difficulty_id: 0,
+                        range_index: 1,
+                        school_mask: 1, // Physical -> zero magic resist
+                        attributes: no_miss,
+                        ..Default::default()
+                    },
+                    SpellMiscEntry {
+                        id: 2,
+                        spell_id: SPELL_B,
+                        difficulty_id: 0,
+                        range_index: 1,
+                        school_mask: 1,
+                        attributes: no_miss,
+                        ..Default::default()
+                    },
+                ]
+            }),
             SpellEffectDb2Store::from_entries([
                 db2_effect(
                     1,
@@ -629,7 +635,7 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
     session.set_difficulty_store(Arc::new(DifficultyStore::from_entries([])));
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
-    // Target 1 (>= 80% HP): 183 crits -> 9_000 - 200 = 8_800.
+    // Target 1 (>= 80% HP): 183 crits (WotLK 1.5x) -> 9_000 - 150 = 8_850.
     SpellEffectHostLikeCpp::apply_damage_from_caster_like_cpp(
         &mut session,
         &item_gen,
@@ -655,7 +661,7 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
     )
     .await
     .unwrap();
-    // Target 3 (< 80% HP): SPELL_A matches 308 -> crits (-200 -> 4_800); SPELL_B mismatches 308 -> non-crit (-100 -> 4_700).
+    // Target 3 (< 80% HP): SPELL_A matches 308 -> crits (-150 -> 4_850); SPELL_B mismatches 308 -> non-crit (-100 -> 4_750).
     SpellEffectHostLikeCpp::apply_damage_from_caster_like_cpp(
         &mut session,
         &item_gen,
@@ -678,8 +684,8 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
             .current_hp()
     };
     assert_eq!(
-        hp3_after_a, 4_800,
-        "SPELL_A matches 308 -> guaranteed 200 crit"
+        hp3_after_a, 4_850,
+        "SPELL_A matches 308 -> guaranteed WotLK 1.5x (150) crit"
     );
 
     SpellEffectHostLikeCpp::apply_damage_from_caster_like_cpp(
@@ -706,7 +712,7 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
                 .current_hp(),
         )
     };
-    assert_eq!(hp1, 8_800, "target >= 80% HP must crit via caster 183");
+    assert_eq!(hp1, 8_850, "target >= 80% HP must crit via caster 183");
     assert_eq!(hp2, 4_900, "target < 80% HP must not crit via caster 183");
-    assert_eq!(hp3, 4_700, "SPELL_B mismatches 308 mask -> non-crit (-100)");
+    assert_eq!(hp3, 4_750, "SPELL_B mismatches 308 mask -> non-crit (-100)");
 }

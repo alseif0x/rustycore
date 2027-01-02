@@ -7,8 +7,10 @@
 //! save/hydrate bridge (`InstanceScript::SaveToDB` / `InstanceSaveMgr::LoadInstances`,
 //! `instance` table, L15 / L24 / #48).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{LazyLock, Mutex};
 
+use wow_data::DungeonEncounterStore;
 use wow_persistence::{
     CharacterInstanceLockPersistenceRowLikeCpp, InstanceLockPersistenceLoadOutcomeLikeCpp,
     InstanceLockPersistenceMutationLikeCpp, InstanceLockPersistenceOutcomeLikeCpp,
@@ -20,6 +22,66 @@ use crate::instance_blueprints::create_wotlk_instance_script_like_cpp;
 use crate::instance_script::{
     INSTANCE_SCRIPT_REGISTRY, InstanceScriptStateLikeCpp, instance_script_register_like_cpp,
 };
+
+const MAX_PENDING_INSTANCE_LOCK_PLANS_LIKE_CPP: usize = 512;
+
+static PENDING_INSTANCE_LOCK_PERSISTENCE_PLANS: LazyLock<
+    Mutex<VecDeque<InstanceLockPersistencePlanLikeCpp>>,
+> = LazyLock::new(|| Mutex::new(VecDeque::new()));
+
+/// Enqueue a boss-kill `InstanceLockPersistencePlanLikeCpp` (`character_instance_lock` +
+/// `instance` mutations) for async DB commit outside every lock.
+pub fn push_pending_instance_lock_persistence_plan_like_cpp(
+    plan: InstanceLockPersistencePlanLikeCpp,
+) {
+    if plan.is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = PENDING_INSTANCE_LOCK_PERSISTENCE_PLANS.lock() {
+        if guard.len() >= MAX_PENDING_INSTANCE_LOCK_PLANS_LIKE_CPP {
+            let _ = guard.pop_front();
+        }
+        guard.push_back(plan);
+    }
+}
+
+/// Drain every queued boss-kill `InstanceLockPersistencePlanLikeCpp` in FIFO order.
+#[must_use]
+pub fn drain_pending_instance_lock_persistence_plans_like_cpp()
+-> Vec<InstanceLockPersistencePlanLikeCpp> {
+    PENDING_INSTANCE_LOCK_PERSISTENCE_PLANS
+        .lock()
+        .ok()
+        .map(|mut guard| guard.drain(..).collect())
+        .unwrap_or_default()
+}
+
+/// Build the atomic delete-before-insert persistence plan for one canonical `InstanceScript`
+/// using `DungeonEncounter.db2` `Bit` values (`1u32 << encounter.bit`).
+#[must_use]
+pub fn build_instance_script_save_plan_with_store_like_cpp(
+    script: &InstanceScriptStateLikeCpp,
+    difficulty_id: u8,
+    encounter_store: &DungeonEncounterStore,
+    entrance_world_safe_loc_id: u32,
+) -> InstanceLockPersistencePlanLikeCpp {
+    let mut plan = InstanceLockPersistencePlanLikeCpp::default();
+    plan.push(
+        InstanceLockPersistenceMutationLikeCpp::DeleteSharedInstance {
+            instance_id: script.instance_id,
+        },
+    );
+    plan.push(
+        InstanceLockPersistenceMutationLikeCpp::InsertSharedInstance {
+            instance_id: script.instance_id,
+            data: script.serialize_save_data_like_cpp(),
+            completed_encounters_mask: script
+                .completed_encounters_mask_with_store_like_cpp(difficulty_id, encounter_store),
+            entrance_world_safe_loc_id,
+        },
+    );
+    plan
+}
 
 /// Build the atomic delete-before-insert persistence plan for one canonical `InstanceScript`
 /// (`CHAR_DEL_INSTANCE` + `CHAR_INS_INSTANCE`, matching `InstanceScript::SaveToDB`).

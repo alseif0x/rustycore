@@ -112,6 +112,9 @@ pub struct InstanceBossInfoLikeCpp {
     pub dungeon_encounter_id: Option<u32>,
     /// Up to 4 difficulty-scoped `DungeonEncounter.ID` values (`BossInfo::DungeonEncounters[4]`).
     pub dungeon_encounter_ids: [u32; 4],
+    /// Resolved `DungeonEncounter.db2` `Bit` column (`0..32`, `Some(u8::MAX)` if DB2 row had an
+    /// out-of-range/negative bit, or `None` when not bound from `DungeonEncounterStore`).
+    pub dungeon_encounter_bit: Option<u8>,
 }
 
 /// Outcome returned by [`InstanceScriptStateLikeCpp::set_boss_state_like_cpp`].
@@ -323,6 +326,13 @@ impl InstanceScriptStateLikeCpp {
         }
     }
 
+    /// Bind an explicit `DungeonEncounter.db2` `Bit` column (`0..32`) for `boss_id`.
+    pub fn bind_dungeon_encounter_bit_like_cpp(&mut self, boss_id: u32, bit: u8) {
+        if let Some(boss) = self.bosses.get_mut(boss_id as usize) {
+            boss.dungeon_encounter_bit = Some(if bit < 32 { bit } else { u8::MAX });
+        }
+    }
+
     pub fn add_door_rule_like_cpp(&mut self, rule: InstanceDoorRuleLikeCpp) {
         self.door_rules.push(rule);
     }
@@ -341,12 +351,21 @@ impl InstanceScriptStateLikeCpp {
             .any(|b| b.state == EncounterStateLikeCpp::InProgress)
     }
 
-    /// Bitmask of completed boss indices (`1u32 << boss_id` for `boss_id < 32`).
+    /// Bitmask of completed encounters: uses `1u32 << encounter.bit` whenever `dungeon_encounter_bit`
+    /// has been bound/synced from `DungeonEncounter.db2`, falling back to `1u32 << boss_id` only
+    /// when no DB2 bit is present.
     #[must_use]
     pub fn completed_encounters_mask_like_cpp(&self) -> u32 {
         let mut mask = 0u32;
         for (idx, boss) in self.bosses.iter().enumerate() {
-            if idx < 32 && boss.state == EncounterStateLikeCpp::Done {
+            if boss.state != EncounterStateLikeCpp::Done {
+                continue;
+            }
+            if let Some(bit) = boss.dungeon_encounter_bit {
+                if bit < 32 {
+                    mask |= 1u32 << u32::from(bit);
+                }
+            } else if idx < 32 {
                 mask |= 1u32 << idx;
             }
         }
@@ -592,69 +611,9 @@ pub fn instance_script_set_boss_state_like_cpp(
     Some(script.set_boss_state_like_cpp(boss_id, state))
 }
 
-/// Register a spawned door GameObject against a live `InstanceScript` and synchronize
-/// its initial `GoState` on `map` (`InstanceScript::AddDoor`).
-pub fn instance_script_register_door_on_map_like_cpp(
-    map: &mut Map,
-    map_id: u16,
-    instance_id: u32,
-    go_entry: u32,
-    go_guid: ObjectGuid,
-) -> Option<bool> {
-    let initial_open = {
-        let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
-        let script = reg.get_mut(&(map_id, instance_id))?;
-        script.register_door_guid_like_cpp(go_entry, go_guid)?
-    };
-    let target_state = if initial_open {
-        GoState::Active
-    } else {
-        GoState::Ready
-    };
-    let _ = map.set_gameobject_go_state_like_cpp(go_guid, target_state);
-    Some(initial_open)
-}
-
-/// Transition a boss on the registered `InstanceScript` and immediately apply all
-/// affected `DoorData` GameObject state updates onto `map`.
-pub fn instance_script_set_boss_state_on_map_like_cpp(
-    map: &mut Map,
-    map_id: u16,
-    instance_id: u32,
-    boss_id: u32,
-    state: EncounterStateLikeCpp,
-) -> Option<(SetBossStateOutcomeLikeCpp, usize)> {
-    let (outcome, guid_updates): (SetBossStateOutcomeLikeCpp, Vec<(ObjectGuid, bool)>) = {
-        let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
-        let script = reg.get_mut(&(map_id, instance_id))?;
-        let outcome = script.set_boss_state_like_cpp(boss_id, state);
-        let mut updates = Vec::new();
-        for &(go_entry, is_open) in &outcome.door_states {
-            if let Some(guids) = script.door_guids.get(&go_entry) {
-                for &g in guids {
-                    updates.push((g, is_open));
-                }
-            }
-        }
-        (outcome, updates)
-    };
-    let mut updated = 0usize;
-    for (go_guid, is_open) in guid_updates {
-        let target_state = if is_open {
-            GoState::Active
-        } else {
-            GoState::Ready
-        };
-        if map
-            .set_gameobject_go_state_like_cpp(go_guid, target_state)
-            .new_state
-            .is_some()
-        {
-            updated += 1;
-        }
-    }
-    Some((outcome, updated))
-}
+pub use crate::instance_script_doors::{
+    instance_script_register_door_on_map_like_cpp, instance_script_set_boss_state_on_map_like_cpp,
+};
 
 /// Evaluate `criteria_type` (`asset != 0`, accumulate by `1`) on each live player
 /// in `player_guids` present on `map`.

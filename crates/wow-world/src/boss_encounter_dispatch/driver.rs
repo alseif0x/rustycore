@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use wow_core::ObjectGuid;
+use wow_entities::GoState;
 use wow_persistence::InstanceLockPersistencePortLikeCpp;
 use wow_world_core::session::{
     SharedCanonicalMapManager, remove_canonical_creature_map_object_on_locked_map_like_cpp,
@@ -18,8 +19,10 @@ use wow_world_creature::AdmittedCreatureCombatPhasesOutcomeLikeCpp;
 use wow_world_instances::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp, EncounterStateLikeCpp,
     RaidDifficultyLikeCpp, SetBossStateOutcomeLikeCpp, die_active_boss_encounter_like_cpp,
-    engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
-    instance_script_register_for_map_like_cpp, persist_instance_script_state_like_cpp,
+    drain_pending_instance_lock_persistence_plans_like_cpp, engage_active_boss_encounter_like_cpp,
+    evade_active_boss_encounter_like_cpp, instance_script_register_doors_batch_like_cpp,
+    instance_script_register_for_map_like_cpp, instance_script_resolve_door_guids_like_cpp,
+    notify_related_creature_death_like_cpp, persist_instance_script_state_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounters_like_cpp,
     push_pending_ended_dungeon_encounter_like_cpp, push_pending_started_dungeon_encounter_like_cpp,
@@ -66,15 +69,44 @@ fn enqueue_completed_encounters_like_cpp(
     }
 }
 
+fn collect_transition_door_updates_like_cpp(
+    instance_id: u32,
+    transitions: &[(u16, u32, SetBossStateOutcomeLikeCpp)],
+    doors_to_update: &mut Vec<(u16, u32, ObjectGuid, bool)>,
+) {
+    if instance_id == 0 {
+        return;
+    }
+    for (t_map_id, _, outcome) in transitions {
+        if !outcome.transitioned || outcome.door_states.is_empty() {
+            continue;
+        }
+        for (go_guid, is_open) in instance_script_resolve_door_guids_like_cpp(
+            *t_map_id,
+            instance_id,
+            &outcome.door_states,
+        ) {
+            doors_to_update.push((*t_map_id, instance_id, go_guid, is_open));
+        }
+    }
+}
+
 pub(super) async fn persist_newly_done_maps_like_cpp(
     maps_to_persist: &[(u16, u32)],
     port: &dyn InstanceLockPersistencePortLikeCpp,
 ) -> usize {
-    if maps_to_persist.is_empty() {
+    let pending_plans = drain_pending_instance_lock_persistence_plans_like_cpp();
+    if maps_to_persist.is_empty() && pending_plans.is_empty() {
         return 0;
     }
-    let mut seen: HashSet<(u16, u32)> = HashSet::new();
     let mut persisted = 0usize;
+    for plan in pending_plans {
+        if !plan.is_empty() {
+            let _ = port.commit_plan_like_cpp(plan).await;
+            persisted += 1;
+        }
+    }
+    let mut seen: HashSet<(u16, u32)> = HashSet::new();
     for &(map_id, instance_id) in maps_to_persist {
         if instance_id == 0 || !seen.insert((map_id, instance_id)) {
             continue;
@@ -170,12 +202,14 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
             HashSet::new()
         };
 
-    // 2. Snapshot creature entries/difficulties/HP% under a single short `MapManager` lock.
+    // 2. Snapshot creature entries/difficulties/HP% and spawned door GameObjects under one short `MapManager` lock.
     let mut engage_snaps: Vec<(u16, u32, ObjectGuid, u32, RaidDifficultyLikeCpp)> = Vec::new();
     let mut one_shot_dead_snaps: HashMap<
         ActiveBossEncounterKeyLikeCpp,
         (u32, RaidDifficultyLikeCpp),
     > = HashMap::new();
+    let mut dead_npc_entries: HashMap<ActiveBossEncounterKeyLikeCpp, u32> = HashMap::new();
+    let mut spawned_gos_by_map: HashMap<(u16, u32), Vec<(u32, ObjectGuid)>> = HashMap::new();
     let mut tick_snaps: Vec<(u16, u32, ObjectGuid, u8)> = Vec::new();
     if (!engages.is_empty() || !active_before.is_empty() || !dead_set.is_empty())
         && let Ok(map_guard) = manager.lock()
@@ -196,6 +230,26 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
                     creature.entry(),
                     raid_difficulty_from_map_like_cpp(entry.difficulty()),
                 ));
+                if instance_id != 0 {
+                    spawned_gos_by_map
+                        .entry((map_id, instance_id))
+                        .or_insert_with(|| {
+                            entry
+                                .map()
+                                .typed_game_object_guids_like_cpp()
+                                .into_iter()
+                                .filter_map(|go_guid| {
+                                    let go_entry = entry
+                                        .map()
+                                        .get_typed_game_object(go_guid)?
+                                        .world()
+                                        .object()
+                                        .entry();
+                                    (go_entry != 0).then_some((go_entry, go_guid))
+                                })
+                                .collect()
+                        });
+                }
             }
         }
         for &(map_id, instance_id, guid) in admitted_creatures {
@@ -218,24 +272,55 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
         }
         for &(map_id, instance_id, guid) in &dead_set {
             let key = (map_id, instance_id, guid);
-            if active_before.contains(&key) {
-                continue;
-            }
             if let Some(entry) = map_guard.find_map(u32::from(map_id), instance_id)
                 && let Some(creature) = entry.map().get_typed_creature(guid)
             {
-                one_shot_dead_snaps.insert(
-                    key,
-                    (
-                        creature.entry(),
-                        raid_difficulty_from_map_like_cpp(entry.difficulty()),
-                    ),
-                );
+                let npc_entry = creature.entry();
+                dead_npc_entries.insert(key, npc_entry);
+                if !active_before.contains(&key) {
+                    one_shot_dead_snaps.insert(
+                        key,
+                        (
+                            npc_entry,
+                            raid_difficulty_from_map_like_cpp(entry.difficulty()),
+                        ),
+                    );
+                }
+                if instance_id != 0 {
+                    spawned_gos_by_map
+                        .entry((map_id, instance_id))
+                        .or_insert_with(|| {
+                            entry
+                                .map()
+                                .typed_game_object_guids_like_cpp()
+                                .into_iter()
+                                .filter_map(|go_guid| {
+                                    let go_entry = entry
+                                        .map()
+                                        .get_typed_game_object(go_guid)?
+                                        .world()
+                                        .object()
+                                        .entry();
+                                    (go_entry != 0).then_some((go_entry, go_guid))
+                                })
+                                .collect()
+                        });
+                }
             }
         }
     }
 
     // 3. Apply transitions strictly outside `MapManager` lock.
+    let mut doors_to_update: Vec<(u16, u32, ObjectGuid, bool)> = Vec::new();
+    for ((map_id, instance_id), spawned_gos) in &spawned_gos_by_map {
+        if instance_script_register_for_map_like_cpp(*map_id, *instance_id) {
+            for (go_guid, is_open) in
+                instance_script_register_doors_batch_like_cpp(*map_id, *instance_id, spawned_gos)
+            {
+                doors_to_update.push((*map_id, *instance_id, go_guid, is_open));
+            }
+        }
+    }
     for (map_id, instance_id, guid, npc_entry, difficulty) in engage_snaps {
         let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
         if let Some(res) = engage_active_boss_encounter_like_cpp(
@@ -247,6 +332,11 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
             difficulty,
         ) {
             summary.engaged += 1;
+            collect_transition_door_updates_like_cpp(
+                instance_id,
+                &res.transitions,
+                &mut doors_to_update,
+            );
             if enqueue_actions {
                 enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
@@ -268,6 +358,14 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
             hp_pct,
         ) {
             summary.ticked += 1;
+            collect_transition_door_updates_like_cpp(
+                instance_id,
+                &res.transitions,
+                &mut doors_to_update,
+            );
+            for persist_map_id in res.maps_to_persist {
+                summary.maps_to_persist.push((persist_map_id, instance_id));
+            }
             if enqueue_actions {
                 enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
@@ -284,6 +382,11 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
         if let Some(res) = evade_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid)
         {
             summary.evaded += 1;
+            collect_transition_door_updates_like_cpp(
+                instance_id,
+                &res.transitions,
+                &mut doors_to_update,
+            );
             for summon_guid in res.summons_to_despawn {
                 summons_to_despawn.push((map_id, instance_id, summon_guid));
             }
@@ -321,6 +424,11 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
         }
         if let Some(res) = death_res {
             summary.died += 1;
+            collect_transition_door_updates_like_cpp(
+                instance_id,
+                &res.transitions,
+                &mut doors_to_update,
+            );
             for summon_guid in res.summons_to_despawn {
                 summons_to_despawn.push((map_id, instance_id, summon_guid));
             }
@@ -337,8 +445,35 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
                 );
             }
         }
+        if let Some(&dead_npc_entry) = dead_npc_entries.get(&(map_id, instance_id, guid)) {
+            for (boss_guid, rel_res) in notify_related_creature_death_like_cpp(
+                registry,
+                map_id,
+                instance_id,
+                guid,
+                dead_npc_entry,
+            ) {
+                collect_transition_door_updates_like_cpp(
+                    instance_id,
+                    &rel_res.transitions,
+                    &mut doors_to_update,
+                );
+                for persist_map_id in rel_res.maps_to_persist {
+                    summary.maps_to_persist.push((persist_map_id, instance_id));
+                }
+                if enqueue_actions {
+                    enqueue_completed_encounters_like_cpp(instance_id, &rel_res.transitions);
+                    push_pending_boss_encounter_actions_like_cpp(
+                        map_id,
+                        instance_id,
+                        boss_guid,
+                        rel_res.remaining_actions,
+                    );
+                }
+            }
+        }
     }
-    if !summons_to_despawn.is_empty()
+    if (!summons_to_despawn.is_empty() || !doors_to_update.is_empty())
         && let Ok(mut map_guard) = manager.lock()
     {
         for (map_id, instance_id, summon_guid) in summons_to_despawn {
@@ -349,6 +484,18 @@ pub(super) fn drive_boss_encounter_events_like_cpp(
                     instance_id,
                     summon_guid,
                 );
+            }
+        }
+        for (map_id, instance_id, go_guid, is_open) in doors_to_update {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                let target_state = if is_open {
+                    GoState::Active
+                } else {
+                    GoState::Ready
+                };
+                let _ = map_entry
+                    .map_mut()
+                    .set_gameobject_go_state_like_cpp(go_guid, target_state);
             }
         }
     }

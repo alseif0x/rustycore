@@ -18,32 +18,34 @@ async fn registered_item_text_query_preserves_payload_failure_invalid_and_valid_
     let owner = ObjectGuid::create_player(1, 700);
     let guid = ObjectGuid::create_world_object(HighGuid::Item, 0, 1, 0, 0, 700, 2);
     let mut request = WorldPacket::new_empty();
-    request.write_guid(&guid);
+    request.write_packed_guid(&guid);
     (entry.handler)(&mut session, &catalogs, request).await;
     let bytes = send_rx.try_recv().expect("invalid item response");
     assert_eq!(
         WorldPacket::from_bytes(&bytes).server_opcode(),
         Some(ServerOpcodes::QueryItemTextResponse)
     );
-    assert_eq!(&bytes[2..5], &[0, 0, 0]);
-    assert_eq!(&bytes[5..21], &guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 21);
+    assert_eq!(&bytes[2..5], &[0x00, 0x00, 0x00]);
+    let mut resp = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(resp.read_packed_guid().unwrap(), guid);
+    assert_eq!(resp.remaining(), 0);
 
     let mut item = make_inv_item_obj(&session, guid, 8000, owner, 1, 0, ItemContext::None, 0);
     item.set_text("abc");
     insert_inv_item_obj(&mut session, item);
     let mut request = WorldPacket::new_empty();
-    request.write_guid(&guid);
+    request.write_packed_guid(&guid);
     (entry.handler)(&mut session, &catalogs, request).await;
     let bytes = send_rx.try_recv().expect("valid item response");
     assert_eq!(
         WorldPacket::from_bytes(&bytes).server_opcode(),
         Some(ServerOpcodes::QueryItemTextResponse)
     );
-    assert_eq!(&bytes[2..5], &[0x80, 0, 0x18]);
-    assert_eq!(&bytes[5..8], b"abc");
-    assert_eq!(&bytes[8..24], &guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 24);
+    assert_eq!(&bytes[2..5], &[0x80, 0x00, 0x18]);
+    let mut resp = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(resp.read_string(3).unwrap(), "abc");
+    assert_eq!(resp.read_packed_guid().unwrap(), guid);
+    assert_eq!(resp.remaining(), 0);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -84,7 +86,7 @@ async fn registered_item_text_query_does_not_read_fixture_item_after_same_guid_o
     let entry = *registry.get(ClientOpcodes::ItemTextQuery).unwrap();
     let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     let mut request = WorldPacket::new_empty();
-    request.write_guid(&guid);
+    request.write_packed_guid(&guid);
     (entry.handler)(&mut session, &catalogs, request).await;
     let bytes = send_rx
         .try_recv()
@@ -93,9 +95,10 @@ async fn registered_item_text_query_does_not_read_fixture_item_after_same_guid_o
         WorldPacket::from_bytes(&bytes).server_opcode(),
         Some(ServerOpcodes::QueryItemTextResponse)
     );
-    assert_eq!(&bytes[2..5], &[0, 0, 0]);
-    assert_eq!(&bytes[5..21], &guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 21);
+    assert_eq!(&bytes[2..5], &[0x00, 0x00, 0x00]);
+    let mut resp = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(resp.read_packed_guid().unwrap(), guid);
+    assert_eq!(resp.remaining(), 0);
     assert_eq!(
         canonical
             .lock()
@@ -547,11 +550,10 @@ async fn item_text_query_missing_item_sends_cpp_invalid_shape() {
         u16::from_le_bytes([bytes[0], bytes[1]]),
         wow_constants::ServerOpcodes::QueryItemTextResponse as u16
     );
-    assert_eq!(bytes[2], 0x00);
-    assert_eq!(bytes[3], 0x00);
-    assert_eq!(bytes[4], 0x00);
-    assert_eq!(&bytes[5..21], &item_guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 21);
+    assert_eq!(&bytes[2..5], &[0x00, 0x00, 0x00]);
+    let mut resp = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(resp.read_packed_guid().unwrap(), item_guid);
+    assert_eq!(resp.remaining(), 0);
 }
 #[tokio::test]
 async fn item_text_query_inventory_item_sends_text_like_cpp() {
@@ -578,12 +580,11 @@ async fn item_text_query_inventory_item_sends_text_like_cpp() {
         u16::from_le_bytes([bytes[0], bytes[1]]),
         wow_constants::ServerOpcodes::QueryItemTextResponse as u16
     );
-    assert_eq!(bytes[2], 0x80);
-    assert_eq!(bytes[3], 0x00);
-    assert_eq!(bytes[4], 0x18);
-    assert_eq!(&bytes[5..8], b"abc");
-    assert_eq!(&bytes[8..24], &item_guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 24);
+    assert_eq!(&bytes[2..5], &[0x80, 0x00, 0x18]);
+    let mut resp = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(resp.read_string(3).unwrap(), "abc");
+    assert_eq!(resp.read_packed_guid().unwrap(), item_guid);
+    assert_eq!(resp.remaining(), 0);
 }
 #[tokio::test]
 async fn cancel_temp_enchantment_clears_equipped_temporary_enchant_like_cpp() {

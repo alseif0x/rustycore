@@ -34,7 +34,7 @@ use wow_data::{
     progression_rewards::{
         FactionEntry, FactionStore, QUEST_PACKAGE_FILTER_UNMATCHED_LIKE_CPP,
         QuestFactionRewardEntry, QuestFactionRewardStore, QuestInfoEntry, QuestInfoStore,
-        QuestPackageItemEntry, QuestPackageItemStore,
+        QuestMoneyRewardEntry, QuestMoneyRewardStore, QuestPackageItemEntry, QuestPackageItemStore,
     },
     reputation::{ReputationRewardRateEntryLikeCpp, ReputationRewardRateStoreLikeCpp},
 };
@@ -123,7 +123,25 @@ fn make_session() -> (WorldSession, flume::Receiver<Vec<u8>>) {
     // installs the typed ports; these narrow unit fixtures retain the
     // explicit no-I/O success seam for unrelated reward assertions.
     s12::set_loot_money_res(&mut session, true);
+    session.set_quest_money_reward_store(Arc::new(QuestMoneyRewardStore::from_entries([
+        QuestMoneyRewardEntry {
+            id: 1,
+            difficulty: [0, 37, 250, 500, 0, 0, 0, 0, 0, 0],
+        },
+    ])));
     (session, send_rx)
+}
+
+fn complete_quest_status(quest_id: u32) -> PlayerQuestStatus {
+    PlayerQuestStatus {
+        quest_id,
+        status: QUEST_STATUS_COMPLETE_LIKE_CPP,
+        explored: false,
+        accept_time_secs: 0,
+        end_time_secs: 0,
+        objective_counts: Vec::new(),
+        slot: 0,
+    }
 }
 
 fn quest_giver_cmsg_packet(guid: ObjectGuid, quest_id: u32, bit_byte: u8) -> WorldPacket {

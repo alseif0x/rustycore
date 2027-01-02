@@ -239,3 +239,58 @@ fn quest_poi_typed_rows_join_points_and_skip_unknown_groups_like_cpp() {
     assert_eq!(store[&77].blobs[0].points[0].x, 10);
     assert!(!store.contains_key(&88));
 }
+
+#[test]
+fn quest_money_reward_resolves_db2_level_80_difficulty_5_instead_of_raw_index_like_cpp() {
+    use wow_data::progression_rewards::{QuestMoneyRewardEntry, QuestMoneyRewardStore};
+
+    // Authentic 3.4.3 QuestMoneyReward.db2 level 80 values (7g 40s = 74_000c at difficulty 5).
+    let store = QuestMoneyRewardStore::from_entries([QuestMoneyRewardEntry {
+        id: 80,
+        difficulty: [
+            0, 9_500, 19_000, 37_000, 55_500, 74_000, 148_000, 222_000, 296_000, 370_000,
+        ],
+    }]);
+
+    let mut quest = quest_template(13_100);
+    quest.quest_level = 80;
+    quest.reward_money_difficulty = 5;
+    quest.reward_money_multiplier = 1.0;
+
+    let money = crate::calculate_quest_money_reward_like_cpp(
+        Some(&store),
+        quest.quest_level,
+        quest.reward_money_difficulty,
+        quest.reward_money_multiplier,
+    );
+    assert_eq!(
+        money, 74_000,
+        "level 80 difficulty 5 must award 7g 40s, not 5 copper"
+    );
+
+    let doubled = crate::calculate_quest_money_reward_like_cpp(
+        Some(&store),
+        quest.quest_level,
+        quest.reward_money_difficulty,
+        2.0,
+    );
+    assert_eq!(doubled, 148_000);
+
+    // Out-of-range difficulty index or missing store must return 0, never raw difficulty.
+    assert_eq!(
+        crate::calculate_quest_money_reward_like_cpp(Some(&store), 80, 10, 1.0),
+        0
+    );
+    assert_eq!(
+        crate::calculate_quest_money_reward_like_cpp(None, 80, 5, 1.0),
+        0
+    );
+
+    // Dialog rewards blocks carry resolved copper and never leak raw difficulty index.
+    let resolved_block =
+        crate::represented_quest_rewards_block_with_money_like_cpp(&quest, money as i32);
+    assert_eq!(resolved_block.money, 74_000);
+
+    let fallback_block = crate::represented_quest_rewards_block_like_cpp(&quest);
+    assert_eq!(fallback_block.money, 0);
+}

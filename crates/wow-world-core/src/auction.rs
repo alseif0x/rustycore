@@ -144,6 +144,7 @@ pub struct AuctionHouseMgrLikeCpp {
     persistence: Option<Arc<dyn AuctionHousePersistencePortLikeCpp>>,
     fallback_auction_id: AtomicU32,
     fallback_mail_id: AtomicU64,
+    fallback_split_item_id: AtomicU64,
     mail_delivery_delay_secs: u64,
 }
 
@@ -175,8 +176,33 @@ impl AuctionHouseMgrLikeCpp {
             persistence,
             fallback_auction_id: AtomicU32::new(1),
             fallback_mail_id: AtomicU64::new(500_000_000),
+            fallback_split_item_id: AtomicU64::new(900_000_000),
             mail_delivery_delay_secs: MAIL_DEFAULT_DELIVERY_DELAY_SECS_LIKE_CPP,
         }
+    }
+
+    #[must_use]
+    pub fn has_persistence_port_like_cpp(&self) -> bool {
+        self.persistence.is_some()
+    }
+
+    #[must_use]
+    pub fn allocate_fallback_split_item_guid_like_cpp(&self, realm_id: u16) -> ObjectGuid {
+        let db_id = self.fallback_split_item_id.fetch_add(1, Ordering::Relaxed) as i64;
+        ObjectGuid::create_item(realm_id, db_id)
+    }
+
+    /// Returns whether any live auction currently holds `item_guid`
+    /// (`AuctionHouseMgr::GetAItem`, `AuctionHouseHandler.cpp:893`).
+    #[must_use]
+    pub fn has_item_guid_like_cpp(&self, item_guid: ObjectGuid) -> bool {
+        self.state.lock().map_or(true, |guard| {
+            guard.houses.values().any(|house| {
+                house
+                    .values()
+                    .any(|posting| posting.item.object().guid() == item_guid)
+            })
+        })
     }
 
     #[must_use]
@@ -414,6 +440,115 @@ impl AuctionHouseMgrLikeCpp {
             end_time,
             server_flags: 0,
             item,
+            bidder_history: HashSet::new(),
+        };
+
+        let mut guard = self
+            .state
+            .lock()
+            .map_err(|_| (AuctionResultLikeCpp::DatabaseError, false))?;
+        guard
+            .houses
+            .entry(house_id)
+            .or_default()
+            .insert(auction_id, posting);
+        guard.replication_counter = guard.replication_counter.wrapping_add(1);
+        Ok((auction_id, owner_money_after))
+    }
+
+    /// Commit a split-stack auction sale (`use_count < source.count()`),
+    /// atomically persisting `UPD_ITEM_INSTANCE_COUNT` + `INS_ITEM_INSTANCE_CLONE`
+    /// + `INS_AUCTION` + `INS_AUCTION_ITEMS` + `UPD_CHAR_MONEY` before adding the
+    /// posting to memory, with identical `CommitOutcomeUnknown` quarantine rules.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn sell_split_item_checked_like_cpp(
+        &self,
+        house_id: u32,
+        owner: ObjectGuid,
+        owner_account_id: u32,
+        owner_money_before: u64,
+        source_item_guid: ObjectGuid,
+        source_count_after: u32,
+        cloned_item: Item,
+        charges: String,
+        enchantments: String,
+        min_bid: u64,
+        buyout_or_unit_price: u64,
+        deposit: u64,
+        runtime_minutes: u32,
+    ) -> Result<(u32, u64), (AuctionResultLikeCpp, bool)> {
+        if owner_money_before < deposit {
+            return Err((AuctionResultLikeCpp::NotEnoughMoney, false));
+        }
+        let owner_money_after = owner_money_before - deposit;
+        let auction_id = self
+            .allocate_auction_id()
+            .await
+            .map_err(|err| (err, false))?;
+        let now = GameTime::now().as_secs() as i64;
+        let end_time = now.saturating_add(i64::from(runtime_minutes) * 60);
+
+        if let Some(ref port) = self.persistence {
+            let cloned_data = cloned_item.data();
+            let req = AuctionSellPersistenceRequestLikeCpp {
+                auction_id,
+                auction_house_id: house_id,
+                owner_guid: owner.counter() as u64,
+                min_bid,
+                buyout_or_unit_price,
+                deposit,
+                start_time: now,
+                end_time,
+                server_flags: 0,
+                item_guid: cloned_item.object().guid().counter() as u64,
+                owner_money_after,
+            };
+            match port
+                .persist_auction_sell_split_like_cpp(
+                    req,
+                    source_item_guid.counter() as u64,
+                    source_count_after,
+                    cloned_item.object().entry(),
+                    cloned_data.creator.counter() as u64,
+                    cloned_data.gift_creator.counter() as u64,
+                    cloned_item.count(),
+                    cloned_data.expiration,
+                    charges,
+                    enchantments,
+                    cloned_data.dynamic_flags,
+                    cloned_data.durability,
+                    cloned_data.create_played_time,
+                    cloned_data.random_properties_id,
+                    cloned_data.property_seed,
+                    u8::try_from(cloned_data.context).unwrap_or(0),
+                )
+                .await
+            {
+                AuctionPersistenceOutcomeLikeCpp::Committed => {}
+                AuctionPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. } => {
+                    return Err((AuctionResultLikeCpp::DatabaseError, false));
+                }
+                AuctionPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { .. } => {
+                    self.quarantine_auction_like_cpp(auction_id);
+                    return Err((AuctionResultLikeCpp::DatabaseError, true));
+                }
+            }
+        }
+
+        let posting = AuctionPostingLikeCpp {
+            id: auction_id,
+            auction_house_id: house_id,
+            owner,
+            owner_account_id,
+            bidder: ObjectGuid::EMPTY,
+            min_bid,
+            buyout_or_unit_price,
+            deposit,
+            bid_amount: 0,
+            start_time: now,
+            end_time,
+            server_flags: 0,
+            item: cloned_item,
             bidder_history: HashSet::new(),
         };
 

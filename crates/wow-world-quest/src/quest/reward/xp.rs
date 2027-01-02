@@ -203,6 +203,23 @@ impl QuestRewardCx<'_> {
         }
     }
 
+    pub fn quest_money_reward_like_cpp(&self, quest: &wow_data::quest::QuestTemplate) -> u32 {
+        let player_level_for_quest_level = if quest.quest_level > 0 {
+            0
+        } else {
+            self.player_level_like_cpp()
+        };
+        let quest_level = self
+            .quest_state
+            .player_quest_level_like_cpp(player_level_for_quest_level, quest);
+        crate::calculate_quest_money_reward_like_cpp(
+            self.catalogs.quests.money_reward_store.as_deref(),
+            quest_level,
+            quest.reward_money_difficulty,
+            quest.reward_money_multiplier,
+        )
+    }
+
     pub fn quest_xp_reward_like_cpp(&self, quest: &wow_data::quest::QuestTemplate) -> u32 {
         let Some(quests) = self.quest_gameplay_snapshot_like_cpp() else {
             return 0;

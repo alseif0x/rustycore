@@ -472,10 +472,10 @@ impl ServerPacket for SpellMissLog {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_int32(self.spell_id);
-        pkt.write_guid(&self.caster);
+        pkt.write_packed_guid(&self.caster);
         pkt.write_uint32(self.entries.len() as u32);
         for entry in &self.entries {
-            pkt.write_guid(&entry.victim);
+            pkt.write_packed_guid(&entry.victim);
             pkt.write_uint8(entry.miss_reason);
             pkt.write_bit(false);
             pkt.flush_bits();

@@ -451,6 +451,7 @@ pub async fn store_direct_disenchant_batch_with_generator_like_cpp<H: LootSessio
                             random_properties_id: stack.random_properties_id,
                             random_properties_seed: stack.random_properties_seed,
                             item_context: stack.item_context,
+                            bag_guid: 0,
                             slot: stack.slot,
                         },
                     )

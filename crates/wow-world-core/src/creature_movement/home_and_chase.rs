@@ -51,6 +51,9 @@ impl CreatureMovementLikeCpp<'_> {
                 self.creature
                     .unit_mut()
                     .add_unit_state(UnitState::EVADE.bits());
+                // C++ `CreatureAI::_EnterEvadeMode` (`CreatureAI.cpp:318`)
+                // clears `m_cannotReachTarget` when evade begins.
+                self.creature.set_cannot_reach_target_like_cpp(false);
                 action
             }
         };
@@ -174,6 +177,7 @@ impl CreatureMovementLikeCpp<'_> {
                 self.creature.record_ai_just_reached_home();
             }
         }
+        self.creature.set_cannot_reach_target_like_cpp(false);
         self.creature.runtime_like_cpp_mut().active_home_generator = None;
         self.creature.ai_ownership_mut().move_target = None;
         self.creature.set_ai_state(CreatureAiState::Idle);
@@ -215,6 +219,9 @@ impl CreatureMovementLikeCpp<'_> {
                 .runtime_like_cpp_mut()
                 .active_chase_path_poly_refs
                 .clear();
+            // Replacing the chase generator mirrors C++ `Deactivate`/`Finalize`
+            // (`ChaseMovementGenerator.cpp:248,258`): clear stale unreachable state.
+            self.creature.set_cannot_reach_target_like_cpp(false);
         }
 
         let snapshot = self.chase_unit_snapshot_with_terrain_like_cpp(target, terrain);
@@ -245,8 +252,26 @@ impl CreatureMovementLikeCpp<'_> {
             }
             // C++ `StopMoving()` clears `UNIT_STATE_MOVING` (which contains
             // `UNIT_STATE_CHASE_MOVE`) and stops the spline.
-            wow_movement::ChaseMovementAction::StopMoving
-            | wow_movement::ChaseMovementAction::CannotReachTarget => {
+            // `ChaseMovementGenerator.cpp:111` clears `SetCannotReachTarget(false)`
+            // when pausing for NOT_MOVE / casting / lost target.
+            wow_movement::ChaseMovementAction::StopMoving => {
+                self.creature.set_cannot_reach_target_like_cpp(false);
+                self.creature
+                    .unit_mut()
+                    .clear_unit_state(UnitState::CHASE_MOVE.bits());
+                self.creature
+                    .runtime_like_cpp_mut()
+                    .active_chase_path_poly_refs
+                    .clear();
+                match self.stop_move_spline_like_cpp() {
+                    Some(stop) => ChaseTickOutcomeLikeCpp::Stopped(stop),
+                    None => ChaseTickOutcomeLikeCpp::Idle,
+                }
+            }
+            // C++ `ChaseMovementGenerator.cpp:162-167`: inaccessible target sets
+            // `cOwner->SetCannotReachTarget(true)` and stops moving.
+            wow_movement::ChaseMovementAction::CannotReachTarget => {
+                self.creature.set_cannot_reach_target_like_cpp(true);
                 self.creature
                     .unit_mut()
                     .clear_unit_state(UnitState::CHASE_MOVE.bits());
@@ -261,8 +286,10 @@ impl CreatureMovementLikeCpp<'_> {
             }
             wow_movement::ChaseMovementAction::StopMovingAndFaceInform(inform)
             | wow_movement::ChaseMovementAction::ClearChaseMoveAndFaceInform(inform) => {
-                // C++ `SetInFront(target)` only turns the owner server-side, and
-                // then reports arrival to the AI.
+                // C++ `ChaseMovementGenerator.cpp:133,147`: arrival clears
+                // `SetCannotReachTarget(false)`, `SetInFront(target)` turns the
+                // owner server-side, and then reports arrival to the AI.
+                self.creature.set_cannot_reach_target_like_cpp(false);
                 self.creature
                     .unit_mut()
                     .clear_unit_state(UnitState::CHASE_MOVE.bits());
@@ -404,6 +431,10 @@ impl CreatureMovementLikeCpp<'_> {
                     {
                         generator.cannot_reach_target = true;
                     }
+                    // C++ `ChaseMovementGenerator.cpp:199-200`: sync unreachable
+                    // state onto `Creature::m_cannotReachTarget` so attacks evade
+                    // and `CREATURE_NOPATH_EVADE_TIME` resets the creature.
+                    self.creature.set_cannot_reach_target_like_cpp(true);
                     self.creature
                         .unit_mut()
                         .clear_unit_state(UnitState::CHASE_MOVE.bits());
@@ -449,6 +480,9 @@ impl CreatureMovementLikeCpp<'_> {
                     // must preserve the previous inform lifecycle.
                     generator.confirm_path_ready_like_cpp();
                 }
+                // C++ `ChaseMovementGenerator.cpp:208-209`: clear unreachable
+                // state on the `Creature` once a valid chase path is built.
+                self.creature.set_cannot_reach_target_like_cpp(false);
                 self.creature
                     .unit_mut()
                     .add_unit_state(UnitState::CHASE_MOVE.bits());
@@ -514,6 +548,7 @@ impl CreatureMovementLikeCpp<'_> {
             .runtime_like_cpp_mut()
             .active_chase_path_poly_refs
             .clear();
+        self.creature.set_cannot_reach_target_like_cpp(false);
         self.creature
             .unit_mut()
             .clear_unit_state(UnitState::CHASE_MOVE.bits());

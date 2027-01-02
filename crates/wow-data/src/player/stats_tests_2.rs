@@ -63,7 +63,8 @@ fn stat_system_applies_total_stat_percentage_before_dependent_stats_like_cpp() {
     });
 
     assert_eq!(projection.stats, [178, 92, 164, 100, 111]);
-    assert_eq!(projection.max_health, 1_460);
+    // Paladin L80 BaseHP (6934) + stamina bonus (20 + 144 * 10 = 1460) = 8394.
+    assert_eq!(projection.max_health, 8_394);
     assert_eq!(projection.max_mana, 6_100);
     assert_eq!(projection.armor, 184);
     assert_eq!(projection.attack_power, 576);
@@ -566,11 +567,12 @@ fn base_health_and_mana_pct_scale_base_value_only() {
             can_block: false,
         })
     };
-    // Health: 100 * 1.5 + stamina(170) = 320; Mana: (155 + 50) * 1.1 + int(365) = 590.5 -> round 591; base_mana unchanged.
+    // Health: (Priest L80 BaseHP 6960 + 100) * 1.5 + stamina(170) = 10760;
+    // Mana: (155 + 50) * 1.1 + int(365) = 590.5 -> round 591; base_mana unchanged.
     let p = mk(1.5, 1.1);
     assert_eq!(
         (p.create_health, p.max_health, p.base_mana, p.max_mana),
-        (0, 320, 155, 591)
+        (6_960, 10_760, 155, 591)
     );
     // Negative multipliers clamp base term to 0 without removing stamina/intellect bonuses.
     let z = mk(-2.0, -0.5);
@@ -636,8 +638,9 @@ fn health_total_pct_scales_base_plus_stamina_after_base_pct() {
             can_block: false,
         })
     };
-    // stamina 35 -> bonus 170; (100 * 1.5 + 170) * (1.1 * 1.2) = 320 * 1.32 = 422.4 -> trunc 422.
-    assert_eq!(mk(1.5, 1.1_f32 * 1.2_f32).max_health, 422);
+    // Priest L80 BaseHP 6960 + gear 100 = 7060; stamina 35 -> bonus 170;
+    // (7060 * 1.5 + 170) * (1.1 * 1.2) = 10760 * 1.32 = 14203.2 -> trunc 14203.
+    assert_eq!(mk(1.5, 1.1_f32 * 1.2_f32).max_health, 14_203);
     // Negative total multiplier clamps to 0.
     assert_eq!(mk(1.5, -0.5).max_health, 0);
 }
@@ -701,12 +704,13 @@ fn health_flat_aura_adds_total_value_before_total_pct() {
             can_block: false,
         })
     };
-    // stamina 35 -> bonus 170; flat 80 is NOT scaled by health_base_pct (1.5), IS scaled by health_total_pct (1.25):
-    // (100 * 1.5 + 80 + 170) * 1.25 = 400 * 1.25 = 500.
-    assert_eq!(mk(1.5, 80, 1.25).max_health, 500);
+    // Priest L80 BaseHP 6960 + gear 100 = 7060; stamina 35 -> bonus 170;
+    // flat 80 is NOT scaled by health_base_pct (1.5), IS scaled by health_total_pct (1.25):
+    // (7060 * 1.5 + 80 + 170) * 1.25 = 10840 * 1.25 = 13550.
+    assert_eq!(mk(1.5, 80, 1.25).max_health, 13_550);
     // Negative flat aura reduces after base_pct and clamps at 0.
-    assert_eq!(mk(1.5, -100, 1.0).max_health, 220);
-    assert_eq!(mk(1.0, -500, 1.0).max_health, 0);
+    assert_eq!(mk(1.5, -100, 1.0).max_health, 10_660);
+    assert_eq!(mk(1.0, -8_000, 1.0).max_health, 0);
 }
 
 #[test]
@@ -842,9 +846,9 @@ fn stat_bonus_pct_scales_gear_only_and_flat_mod_stat_applies_after_base_pct() {
     // mod_neg = (0 - 5) * 1.2 * 1.1 = -6.6 -> -6.
     assert_eq!(proj.stat_pos_buff[0], 237);
     assert_eq!(proj.stat_neg_buff[0], -6);
-    // Stamina (2): 50 * 110 / 100 = 55 + create(30) + aura(10) = 95 -> health_bonus = 20 + 75*10 = 770.
+    // Warrior L80 BaseHP 8121 + Stamina(95 -> bonus 770) = 8891.
     assert_eq!(proj.stats[2], 95);
-    assert_eq!(proj.max_health, 770);
+    assert_eq!(proj.max_health, 8_891);
     // Spirit (4): -200% clamps at -100% -> 20 * -100 / 100 = -20 + create(10) = -10.
     assert_eq!(proj.stats[4], -10);
 }

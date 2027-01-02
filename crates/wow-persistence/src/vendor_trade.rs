@@ -37,6 +37,8 @@ pub struct VendorPurchasedStackPersistenceLikeCpp {
     pub random_properties_id: i32,
     pub property_seed: i32,
     pub context: u8,
+    /// DB item GUID of the containing equipped bag (`0` for backpack / `INVENTORY_SLOT_BAG_0`).
+    pub bag_guid: u64,
     pub inventory_slot: u8,
 }
 
@@ -68,6 +70,8 @@ pub enum VendorBuybackDestinationPersistenceLikeCpp {
         new_count: u32,
     },
     Move {
+        /// DB item GUID of the containing equipped bag (`0` for backpack / `INVENTORY_SLOT_BAG_0`).
+        bag_guid: u64,
         inventory_slot: u8,
         item_guid: u64,
         new_count: Option<u32>,
@@ -108,6 +112,9 @@ pub enum VendorSaleItemPersistenceLikeCpp {
     FullStack {
         item_guid: u64,
         buyback_slot: u8,
+        /// `true` when the sold item lived inside an equipped bag (`bag != 0`),
+        /// requiring `character_inventory.bag` to reset back to `0` for buyback.
+        from_bag: bool,
     },
     PartialStack {
         source_item_guid: u64,
@@ -132,6 +139,8 @@ pub struct VendorRefundReturnedStackPersistenceLikeCpp {
     pub owner_guid: u64,
     pub count: u32,
     pub durability: u32,
+    /// DB item GUID of the containing equipped bag (`0` for backpack / `INVENTORY_SLOT_BAG_0`).
+    pub bag_guid: u64,
     pub inventory_slot: u8,
 }
 

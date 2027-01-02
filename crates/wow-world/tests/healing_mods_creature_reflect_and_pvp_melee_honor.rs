@@ -81,10 +81,10 @@ fn spell_miss_reasons(pkts: &[(u16, Vec<u8>)], expected_spell: i32) -> Vec<u8> {
         if pkt.read_int32().ok() != Some(expected_spell) {
             continue;
         }
-        let _ = pkt.read_guid();
+        let _ = pkt.read_packed_guid();
         if let Ok(count) = pkt.read_uint32() {
             for _ in 0..count {
-                let _ = pkt.read_guid();
+                let _ = pkt.read_packed_guid();
                 if let Ok(reason) = pkt.read_uint8() {
                     let _ = pkt.read_bit();
                     out.push(reason);

@@ -57,7 +57,7 @@ impl ClientPacket for ConfirmRespecWipe {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            respec_master: packet.read_guid()?,
+            respec_master: packet.read_packed_guid()?,
             respec_type: packet.read_uint8()?,
         })
     }
@@ -78,7 +78,7 @@ impl ServerPacket for RespecWipeConfirm {
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_int8(self.respec_type);
         pkt.write_uint32(self.cost);
-        pkt.write_guid(&self.respec_master);
+        pkt.write_packed_guid(&self.respec_master);
     }
 }
 
@@ -123,10 +123,10 @@ mod tests {
     }
 
     #[test]
-    fn confirm_respec_wipe_reads_cpp_guid_then_uint8_type() {
+    fn confirm_respec_wipe_reads_cpp_packed_guid_then_uint8_type() {
         let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 9, 1);
         let mut packet = WorldPacket::new_empty();
-        packet.write_guid(&guid);
+        packet.write_packed_guid(&guid);
         packet.write_uint8(SPEC_RESET_TALENTS_LIKE_CPP);
         packet.reset_read();
 
@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn respec_wipe_confirm_writes_cpp_type_cost_master_order() {
+    fn respec_wipe_confirm_writes_cpp_type_cost_packed_master_order() {
         let master = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 42, 1);
         let bytes = RespecWipeConfirm {
             respec_type: SPEC_RESET_TALENTS_LIKE_CPP as i8,
@@ -153,7 +153,7 @@ mod tests {
         let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
         assert_eq!(pkt.read_int8().unwrap(), 0);
         assert_eq!(pkt.read_uint32().unwrap(), 50_000);
-        assert_eq!(pkt.read_guid().unwrap(), master);
+        assert_eq!(pkt.read_packed_guid().unwrap(), master);
         assert_eq!(pkt.remaining(), 0);
     }
 }

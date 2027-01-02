@@ -57,14 +57,19 @@ pub(super) fn weapon_damage_pct(
                     acc * (1.0 + *amount as f32 / 100.0)
                 });
         if attack == WeaponAttackType::OffAttack {
-            let offhand_modifier = offhand_effects
+            // C++ WotLK `Unit::UpdateDamagePctDoneMods` (`azerothcore-wotlk-reference/Unit.cpp:12171-12172`):
+            // `factor *= GetTotalAuraMultiplier(SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT, ...)`,
+            // i.e., `0.5 * product(1.0 + amount / 100.0)` (`0.5` without Dual Wield Spec,
+            // `0.625` with +25% Dual Wield Specialization, `0.75` with +50%).
+            let offhand_multiplier = offhand_effects
                 .iter()
                 .filter(|(spell_id, _, _)| {
                     catalogs.represented_aura_spell_fits_weapon(*spell_id, weapon_item_id)
                 })
-                .map(|(_, _, amount)| *amount)
-                .sum::<i32>();
-            factor *= offhand_modifier as f32;
+                .fold(1.0_f32, |acc, (_, _, amount)| {
+                    acc * (1.0 + *amount as f32 / 100.0)
+                });
+            factor *= offhand_multiplier;
         }
         factor
     })
@@ -241,9 +246,12 @@ pub(super) fn effective_stats(
         as f32
         * catalogs.combat_rating_multiplier(level, u32::from(armor_penetration_rating)))
     .clamp(0.0, 100.0);
-    let melee_hit_chance_pct = 7.5
-        + effective_combat_ratings[usize::from(crate::CR_HIT_MELEE_LIKE_CPP)] as f32
-            * catalogs.combat_rating_multiplier(level, u32::from(crate::CR_HIT_MELEE_LIKE_CPP));
+    // C++ WotLK `Player::UpdateMeleeHitChances` (`azerothcore-wotlk-reference/StatSystem.cpp:871-875`):
+    // base melee hit bonus is 0% (no Retail +7.5% baseline); `SPELL_AURA_MOD_HIT_CHANCE` is
+    // folded separately by melee/spell hit consumers (`wow-combat/src/facts.rs`, `creature_damage.rs`).
+    let melee_hit_chance_pct = effective_combat_ratings[usize::from(crate::CR_HIT_MELEE_LIKE_CPP)]
+        as f32
+        * catalogs.combat_rating_multiplier(level, u32::from(crate::CR_HIT_MELEE_LIKE_CPP));
 
     let aura = facts.aura_view();
     let mana_regen_mp5 =

@@ -11,6 +11,10 @@
 //! projection.
 
 use super::stats_store::PlayerLevelStats;
+use super::wotlk_tables::{
+    wotlk_base_health_like_cpp, wotlk_dodge_from_agility_like_cpp,
+    wotlk_melee_crit_from_agility_like_cpp, wotlk_spell_crit_from_intellect_like_cpp,
+};
 
 /// The `Unit::UpdateDamagePctDoneMods` phase represented by one calculation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -423,16 +427,17 @@ pub fn effective_weapon_damage_ranges_like_cpp(
     })
 }
 
+/// C++ WotLK `StatSystem.cpp:711-814` (`azerothcore-wotlk-reference`) DR constants.
 const DIMINISHING_K_LIKE_CPP: [f32; 14] = [
     0.9560, 0.9560, 0.9880, 0.9880, 0.9830, 0.9560, 0.9880, 0.9830, 0.9830, 0.9830, 0.9720, 0.9830,
     0.9880, 1.0,
 ];
 const PARRY_CAP_LIKE_CPP: [f32; 14] = [
-    65.631440, 65.631440, 145.560408, 145.560408, 0.0, 65.631440, 145.560408, 0.0, 0.0, 90.6425,
+    47.003525, 47.003525, 145.560408, 145.560408, 0.0, 47.003525, 145.560408, 0.0, 0.0, 90.6425,
     0.0, 65.631440, 0.0, 0.0,
 ];
 const DODGE_CAP_LIKE_CPP: [f32; 14] = [
-    65.631440, 65.631440, 145.560408, 145.560408, 150.375940, 65.631440, 145.560408, 150.375940,
+    88.129021, 88.129021, 145.560408, 145.560408, 150.375940, 88.129021, 145.560408, 150.375940,
     150.375940, 145.560408, 116.890707, 145.560408, 145.560408, 0.0,
 ];
 
@@ -442,6 +447,9 @@ fn diminishing_returns_like_cpp(
     non_diminishing: f32,
     diminishing: f32,
 ) -> f32 {
+    if diminishing <= 0.0 {
+        return non_diminishing;
+    }
     let Some(index) = class.checked_sub(1).map(usize::from) else {
         return non_diminishing;
     };
@@ -517,14 +525,21 @@ pub fn calculate_player_stat_system_like_cpp(
             * input.stat_buff_total_multipliers[index].max(0.0)) as i32
     });
 
+    // C++ WotLK `Player::UpdateMaxHealth` (`azerothcore-wotlk-reference/StatSystem.cpp:313-324`):
+    // `value = (BASE_VALUE + GetCreateHealth()) * BASE_PCT + TOTAL_VALUE + GetHealthBonusFromStamina()`,
+    // then `value *= TOTAL_PCT`.
+    let create_health = wotlk_base_health_like_cpp(input.class, input.level);
     let health_bonus = health_bonus_from_stamina_like_cpp(stats[2]);
     let max_health = if input.health_base_pct == 1.0
         && input.health_flat_aura == 0
         && input.health_total_pct == 1.0
     {
-        i64::from(input.gear_health).saturating_add(health_bonus)
+        i64::from(create_health)
+            .saturating_add(i64::from(input.gear_health))
+            .saturating_add(health_bonus)
     } else {
-        let base_hp = (input.gear_health as f32) * input.health_base_pct.max(0.0);
+        let base_hp =
+            (create_health as f32 + input.gear_health as f32) * input.health_base_pct.max(0.0);
         let total_hp = (base_hp + input.health_flat_aura as f32 + health_bonus as f32)
             * input.health_total_pct.max(0.0);
         i64::from(total_hp.max(0.0) as u32)
@@ -662,21 +677,41 @@ pub fn calculate_player_stat_system_like_cpp(
     }
 
     let rating = |index: usize| input.rating_bonuses.get(index).copied().unwrap_or(0.0);
-    // C++ `Player::UpdateAllCritPercentages`/`UpdateCritPercentage`
-    // (`StatSystem.cpp:502-538`) seeds each group with 5%, adds the
-    // weapon-dependent `FLAT_MOD` aura sum and the melee/ranged rating bonus;
-    // `UpdateSpellCritChance` (`718-731`) applies the same shape to every
-    // school with the spell rating.
-    let crit_pct = 5.0 + input.crit_mainhand_aura_pct + rating(8);
-    let offhand_crit_pct = 5.0 + input.crit_offhand_aura_pct + rating(8);
-    let ranged_crit_pct = 5.0 + input.crit_ranged_aura_pct + rating(9);
-    let spell_crit = 5.0 + input.spell_crit_aura_pct + rating(10);
+    // C++ WotLK `Player::UpdateAllCritPercentages`/`UpdateCritPercentage`
+    // (`azerothcore-wotlk-reference/StatSystem.cpp:658-709`, `Player.cpp:5252-5267`):
+    // base melee/ranged crit comes from `GetMeleeCritFromAgility()`, plus weapon-dependent
+    // aura flat mods and CR_CRIT_MELEE/RANGED rating bonus.
+    let melee_crit_from_agi =
+        wotlk_melee_crit_from_agility_like_cpp(input.class, input.level, stats[1]);
+    let crit_pct = (melee_crit_from_agi + input.crit_mainhand_aura_pct + rating(8)).max(0.0);
+    let offhand_crit_pct = (melee_crit_from_agi + input.crit_offhand_aura_pct + rating(8)).max(0.0);
+    let ranged_crit_pct = (melee_crit_from_agi + input.crit_ranged_aura_pct + rating(9)).max(0.0);
+    // C++ WotLK `Player::UpdateSpellCritChance`
+    // (`azerothcore-wotlk-reference/StatSystem.cpp:840-863`, `Player.cpp:5322-5337`):
+    // school 0 (`SPELL_SCHOOL_NORMAL`) stays `0.0`; magic schools `1..7` use
+    // `GetSpellCritFromIntellect() + auras + CR_CRIT_SPELL`.
+    let spell_crit_from_int =
+        wotlk_spell_crit_from_intellect_like_cpp(input.class, input.level, stats[3]);
+    let spell_crit = (spell_crit_from_int + input.spell_crit_aura_pct + rating(10)).max(0.0);
+    let spell_crit_pct = [
+        0.0, spell_crit, spell_crit, spell_crit, spell_crit, spell_crit, spell_crit,
+    ];
+    // C++ WotLK `CR_DEFENSE_SKILL` (index 1) contributes `int32(rating) * 0.04%` to
+    // diminishing dodge, parry, and block (`azerothcore-wotlk-reference/StatSystem.cpp:642, 781, 820`).
+    let defense_rating_pct = rating(1).max(0.0).trunc() * 0.04;
+    let base_agility = base_stats[1] as f32 * input.stat_base_multipliers[1];
+    let (agi_dodge_dim, agi_dodge_nondim) =
+        wotlk_dodge_from_agility_like_cpp(input.class, input.level, base_agility, stats[1]);
+    let dodge_diminishing = (agi_dodge_dim + defense_rating_pct + rating(2)).max(0.0);
+    let dodge_nondiminishing = agi_dodge_nondim + input.spell_dodge_pct;
     let dodge_pct = diminishing_returns_like_cpp(
         &DODGE_CAP_LIKE_CPP,
         input.class,
-        input.spell_dodge_pct,
-        rating(2),
-    );
+        dodge_nondiminishing,
+        dodge_diminishing,
+    )
+    .max(0.0);
+    let dodge_from_attr = (agi_dodge_dim + agi_dodge_nondim).max(0.0);
     let parry_pct = if input.can_parry
         && PARRY_CAP_LIKE_CPP
             .get(usize::from(input.class.saturating_sub(1)))
@@ -686,13 +721,14 @@ pub fn calculate_player_stat_system_like_cpp(
             &PARRY_CAP_LIKE_CPP,
             input.class,
             5.0 + input.spell_parry_pct,
-            rating(3),
+            (rating(3) + defense_rating_pct).max(0.0),
         )
+        .max(0.0)
     } else {
         0.0
     };
     let block_pct = if input.can_block {
-        5.0 + input.spell_block_pct + rating(4)
+        (5.0 + defense_rating_pct + input.spell_block_pct + rating(4)).max(0.0)
     } else {
         0.0
     };
@@ -717,7 +753,7 @@ pub fn calculate_player_stat_system_like_cpp(
         stats,
         stat_pos_buff,
         stat_neg_buff,
-        create_health: 0,
+        create_health,
         base_mana,
         max_health,
         max_mana,
@@ -732,13 +768,13 @@ pub fn calculate_player_stat_system_like_cpp(
         total_ranged_attack_power: total_ranged_attack_power as i32,
         block_pct,
         dodge_pct,
-        dodge_from_attr: 0.0,
+        dodge_from_attr,
         parry_pct,
         parry_from_attr: 0.0,
         crit_pct,
         ranged_crit_pct,
         offhand_crit_pct,
-        spell_crit_pct: [spell_crit; 7],
+        spell_crit_pct,
         mod_damage_done_pos,
         mod_damage_done_neg,
         mod_healing_done_pos,

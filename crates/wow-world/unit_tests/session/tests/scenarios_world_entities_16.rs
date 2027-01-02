@@ -8,6 +8,18 @@ use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, set_player_level, set_player_map_pos,
 };
 
+fn complete_quest_status(quest_id: u32) -> crate::handlers::quest::PlayerQuestStatus {
+    crate::handlers::quest::PlayerQuestStatus {
+        quest_id,
+        status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+        explored: false,
+        accept_time_secs: 0,
+        end_time_secs: 0,
+        objective_counts: Vec::new(),
+        slot: 0,
+    }
+}
+
 #[test]
 fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_complete_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
@@ -538,24 +550,19 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
         wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
     );
     let mut quest = test_quest_template(9_223);
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     let mut quest_store = wow_data::quest::QuestStore::from_quests_like_cpp([quest]);
     quest_store.ender_quests.insert(792, vec![9_223]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
+    session.set_quest_money_reward_store(Arc::new(QuestMoneyRewardStore::from_entries([
+        wow_data::progression_rewards::QuestMoneyRewardEntry {
+            id: 1,
+            difficulty: [0, 37, 0, 0, 0, 0, 0, 0, 0, 0],
+        },
+    ])));
     set_player_gold(&mut session, 5);
     mutate_quest_gameplay(&mut session, |quests| {
-        quests.insert_status_like_cpp(
-            9_223,
-            crate::handlers::quest::PlayerQuestStatus {
-                quest_id: 9_223,
-                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        quests.insert_status_like_cpp(9_223, complete_quest_status(9_223));
     })
     .expect("canonical Player quest owner");
     assert_eq!(
@@ -609,24 +616,13 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
         wow_entities::GAMEOBJECT_TYPE_QUESTGIVER as u8,
     );
     let mut quest = test_quest_template(9_225);
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     session.catalogs.quests.store = Some(Arc::new(
         wow_data::quest::QuestStore::from_quests_like_cpp([quest]),
     ));
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            9_225,
-            crate::handlers::quest::PlayerQuestStatus {
-                quest_id: 9_225,
-                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(9_225, complete_quest_status(9_225));
 
     qg_choose_reward(
         &mut session,

@@ -14,7 +14,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_primary_everyone_like_c
     let package_id = 77;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.quest_package_id = package_id;
     set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(&mut session, reward_item_id, 0);
@@ -110,7 +110,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_fallback_like_cpp() {
     let package_id = 78;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.quest_package_id = package_id;
     set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(&mut session, reward_item_id, 0);
@@ -206,7 +206,7 @@ async fn quest_giver_choose_reward_rejects_quest_package_wrong_faction_like_cpp(
     let package_id = 79;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.quest_package_id = package_id;
     set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(

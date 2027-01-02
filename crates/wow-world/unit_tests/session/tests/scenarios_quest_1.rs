@@ -725,6 +725,27 @@ fn quest_giver_reward_missing_or_player_source_rejects_like_cpp() {
     );
     assert!(send_rx.try_recv().is_err());
 }
+fn attach_test_quest_money_reward_store(session: &mut WorldSession) {
+    session.set_quest_money_reward_store(Arc::new(QuestMoneyRewardStore::from_entries([
+        wow_data::progression_rewards::QuestMoneyRewardEntry {
+            id: 1,
+            difficulty: [0, 37, 2, 0, 0, 0, 0, 0, 0, 0],
+        },
+    ])));
+}
+
+fn complete_quest_status(quest_id: u32) -> crate::handlers::quest::PlayerQuestStatus {
+    crate::handlers::quest::PlayerQuestStatus {
+        quest_id,
+        status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+        explored: false,
+        accept_time_secs: 0,
+        end_time_secs: 0,
+        objective_counts: Vec::new(),
+        slot: 0,
+    }
+}
+
 #[tokio::test]
 async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
@@ -757,20 +778,10 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     let mut quest_store = wow_data::quest::QuestStore::from_quests_like_cpp([quest]);
     quest_store.ender_quests.insert(792, vec![quest_id]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
+    attach_test_quest_money_reward_store(&mut session);
     set_player_gold(&mut session, MAX_MONEY_AMOUNT - 1);
     mutate_quest_gameplay(&mut session, |quests| {
-        quests.insert_status_like_cpp(
-            quest_id,
-            crate::handlers::quest::PlayerQuestStatus {
-                quest_id,
-                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        quests.insert_status_like_cpp(quest_id, complete_quest_status(quest_id));
     })
     .expect("canonical Player quest owner");
 
@@ -795,24 +806,14 @@ async fn quest_giver_choose_reward_missing_source_rejects_before_mutation_like_c
     session.set_player_guid(Some(player_guid));
     set_player_gold(&mut session, 5);
     let mut quest = test_quest_template(9_224);
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     session.catalogs.quests.store = Some(Arc::new(
         wow_data::quest::QuestStore::from_quests_like_cpp([quest]),
     ));
+    attach_test_quest_money_reward_store(&mut session);
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            9_224,
-            crate::handlers::quest::PlayerQuestStatus {
-                quest_id: 9_224,
-                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(9_224, complete_quest_status(9_224));
 
     qg_choose_reward(
         &mut session,
@@ -844,24 +845,14 @@ async fn quest_giver_choose_reward_auto_complete_player_source_is_not_blocked_li
     set_player_gold(&mut session, 5);
     let mut quest = test_quest_template(9_226);
     quest.flags = crate::handlers::quest::QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     session.catalogs.quests.store = Some(Arc::new(
         wow_data::quest::QuestStore::from_quests_like_cpp([quest]),
     ));
+    attach_test_quest_money_reward_store(&mut session);
     session
         .quest_state
-        .fixture_insert_player_quest_status_like_cpp(
-            9_226,
-            crate::handlers::quest::PlayerQuestStatus {
-                quest_id: 9_226,
-                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
+        .fixture_insert_player_quest_status_like_cpp(9_226, complete_quest_status(9_226));
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);

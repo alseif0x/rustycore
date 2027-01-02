@@ -155,11 +155,20 @@ fn append_loot_new_stack_like_cpp(
     item.set_u8(8, stack.item_context);
     transaction.append_expect_rows_affected(item, 1);
 
-    let mut link = PreparedStatement::for_statement(CharStatements::INS_CHAR_INVENTORY);
-    link.set_u64(0, stack.owner_guid);
-    link.set_u8(1, stack.slot);
-    link.set_u64(2, stack.item_guid);
-    transaction.append_expect_rows_affected(link, 1);
+    if stack.bag_guid == 0 {
+        let mut link = PreparedStatement::for_statement(CharStatements::INS_CHAR_INVENTORY);
+        link.set_u64(0, stack.owner_guid);
+        link.set_u8(1, stack.slot);
+        link.set_u64(2, stack.item_guid);
+        transaction.append_expect_rows_affected(link, 1);
+    } else {
+        let mut link = PreparedStatement::for_statement(CharStatements::REP_CHAR_INVENTORY_ITEM);
+        link.set_u64(0, stack.owner_guid);
+        link.set_u64(1, stack.bag_guid);
+        link.set_u8(2, stack.slot);
+        link.set_u64(3, stack.item_guid);
+        transaction.append(link);
+    }
 }
 
 fn append_stored_item_loot_source_like_cpp(
@@ -546,6 +555,7 @@ mod tests {
             random_properties_id: 7,
             random_properties_seed: 8,
             item_context: 9,
+            bag_guid: 0,
             slot: 10,
         }
     }
@@ -764,6 +774,24 @@ mod tests {
                 CharStatements::INS_ITEM_INSTANCE_WITH_RANDOM_CONTEXT.sql(),
                 CharStatements::INS_CHAR_INVENTORY.sql(),
                 CharStatements::DEL_ITEMCONTAINER_ITEM.sql(),
+            ]
+        );
+
+        let mut bag_stack = loot_new();
+        bag_stack.bag_guid = 999;
+        bag_stack.slot = 2;
+        let bag_request = PlayerInventoryPersistenceRequestLikeCpp::LootDirectItemGrant(
+            LootDirectItemGrantPersistenceLikeCpp {
+                existing_stacks: Vec::new(),
+                new_stacks: vec![bag_stack],
+                stored_item_source: None,
+            },
+        );
+        assert_eq!(
+            sqls(bag_request),
+            [
+                CharStatements::INS_ITEM_INSTANCE_WITH_RANDOM_CONTEXT.sql(),
+                CharStatements::REP_CHAR_INVENTORY_ITEM.sql(),
             ]
         );
     }

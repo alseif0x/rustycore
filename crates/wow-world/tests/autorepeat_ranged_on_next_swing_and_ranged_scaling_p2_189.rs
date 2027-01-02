@@ -382,10 +382,15 @@ fn install_p2_189_catalogs(session: &mut WorldSession) {
     let mut auto_attrs = [0_i32; 15];
     auto_attrs[0] = attributes::SPELL_ATTR0_USES_RANGED_SLOT as i32;
     auto_attrs[2] = attributes::SPELL_ATTR2_AUTO_REPEAT as i32;
+    auto_attrs[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
     let mut swing_attrs = [0_i32; 15];
     swing_attrs[0] = attributes::SPELL_ATTR0_ON_NEXT_SWING as i32;
+    swing_attrs[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
     let mut ranged_attrs = [0_i32; 15];
     ranged_attrs[0] = attributes::SPELL_ATTR0_USES_RANGED_SLOT as i32;
+    ranged_attrs[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
+    let mut no_miss_attrs = [0_i32; 15];
+    no_miss_attrs[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS as i32;
 
     let spell_store = Arc::new(base.hydrate_effective_core_db2_like_cpp(
         EffectiveCoreSpellDb2StoresLikeCpp::new(
@@ -435,6 +440,7 @@ fn install_p2_189_catalogs(session: &mut WorldSession) {
                 SpellMiscEntry {
                     id: 6,
                     spell_id: SPELL_SINISTER_STRIKE as u32,
+                    attributes: no_miss_attrs,
                     school_mask: 1,
                     ..Default::default()
                 },

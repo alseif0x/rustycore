@@ -79,7 +79,7 @@ impl ClientPacket for ItemTextQuery {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            id: packet.read_guid()?,
+            id: packet.read_packed_guid()?,
         })
     }
 }
@@ -121,6 +121,6 @@ impl ServerPacket for QueryItemTextResponse {
         pkt.flush_bits();
         pkt.write_string(&self.text);
 
-        pkt.write_guid(&self.id);
+        pkt.write_packed_guid(&self.id);
     }
 }

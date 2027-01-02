@@ -148,25 +148,28 @@ fn stat_update_preserves_current_health_like_cpp() {
     let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
     assert_eq!(changes.health, 7);
-    assert_eq!(changes.max_health, 10);
+    assert_eq!(changes.max_health, 6_970);
     assert_eq!(session_player_health(&session), 7);
-    assert_eq!(canonical_player_health_snapshot(&session), Some((7, 10)));
+    assert_eq!(canonical_player_health_snapshot(&session), Some((7, 6_970)));
 }
 #[test]
 fn stat_update_clamps_current_health_to_new_max_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
-    let player_guid = ObjectGuid::create_player(1, 80);
-    session.set_player_guid(Some(player_guid));
+    let p = ObjectGuid::create_player(1, 80);
+    session.set_player_guid(Some(p));
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
-    attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 500, 500);
+    attach_stat_update_player_with_mana_and_health(&mut session, p, 777, 1320, 9000, 9000);
 
     let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
-    assert_eq!(changes.health, 10);
-    assert_eq!(changes.max_health, 10);
-    assert_eq!(session_player_health(&session), 10);
-    assert_eq!(canonical_player_health_snapshot(&session), Some((10, 10)));
+    assert_eq!(changes.health, 6970);
+    assert_eq!(changes.max_health, 6970);
+    assert_eq!(session_player_health(&session), 6970);
+    assert_eq!(
+        canonical_player_health_snapshot(&session),
+        Some((6970, 6970))
+    );
 }
 #[test]
 fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
@@ -191,7 +194,7 @@ fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
 
     assert_eq!(
         canonical_player_health_snapshot(&session),
-        Some((5, 20)),
+        Some((5, 6_980)),
         "C++ only preserves health percentage for SPELL_ATTR0_IS_ABILITY"
     );
 }
@@ -282,7 +285,7 @@ async fn char_customize_without_character_db_sends_cpp_failure() {
     );
     pkt.skip_opcode();
     assert_eq!(pkt.read_uint8().unwrap(), CHAR_CREATE_ERROR_LIKE_CPP);
-    assert_eq!(pkt.read_guid().unwrap(), guid);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
     assert_eq!(pkt.remaining(), 0);
 }
 #[tokio::test]

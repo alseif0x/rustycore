@@ -290,7 +290,7 @@ pub(crate) fn battle_pet_update_notify_packet(pet_guid: ObjectGuid) -> WorldPack
 
 pub(crate) fn dismiss_critter_packet(critter_guid: ObjectGuid) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&critter_guid);
+    pkt.write_packed_guid(&critter_guid);
     pkt
 }
 

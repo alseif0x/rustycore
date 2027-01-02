@@ -59,7 +59,7 @@ fn drain_sent_packets(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
 
 fn confirm_respec_wipe_packet(respec_master: ObjectGuid, respec_type: u8) -> WorldPacket {
     let mut packet = WorldPacket::new_empty();
-    packet.write_guid(&respec_master);
+    packet.write_packed_guid(&respec_master);
     packet.write_uint8(respec_type);
     packet
 }

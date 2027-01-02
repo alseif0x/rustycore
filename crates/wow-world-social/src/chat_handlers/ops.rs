@@ -13,6 +13,18 @@ use super::*;
 mod addon_routing;
 mod channels_and_messages;
 
+fn raw_packet_uses_realm_connection_like_cpp(bytes: &[u8]) -> bool {
+    bytes
+        .get(0..2)
+        .and_then(|head| WorldPacket::from_bytes(head).server_opcode())
+        .is_some_and(|opcode| {
+            !matches!(
+                opcode,
+                wow_constants::ServerOpcodes::None | wow_constants::ServerOpcodes::Max
+            ) && !opcode.is_instance_connection_like_cpp()
+        })
+}
+
 impl<'a> ChatHandlerCxLikeCpp<'a> {
     /// CMSG_EMOTE — client notifies us it cleared its emote state.
     ///
@@ -186,6 +198,7 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             return;
         };
 
+        let is_realm = raw_packet_uses_realm_connection_like_cpp(&bytes);
         for member_guid in &group.members {
             if let Some(subgroup) = subgroup_filter
                 && group.member_group_like_cpp(*member_guid) != subgroup
@@ -194,7 +207,11 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             }
 
             if let Some(member) = registry.group_presence(*member_guid) {
-                let _ = registry.send_current_packet(member.registration, bytes.clone());
+                if is_realm {
+                    let _ = registry.send_current_realm_packet(member.registration, bytes.clone());
+                } else {
+                    let _ = registry.send_current_packet(member.registration, bytes.clone());
+                }
             }
         }
     }
@@ -225,6 +242,7 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             })
             .unwrap_or(0);
         let range_sq = range * range;
+        let is_realm = raw_packet_uses_realm_connection_like_cpp(&bytes);
 
         for recipient in registry.runtime_recipients() {
             // Skip self.
@@ -250,7 +268,11 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 }
             }
 
-            let _ = registry.send_current_packet(recipient.registration, bytes.clone());
+            if is_realm {
+                let _ = registry.send_current_realm_packet(recipient.registration, bytes.clone());
+            } else {
+                let _ = registry.send_current_packet(recipient.registration, bytes.clone());
+            }
         }
     }
 
@@ -482,8 +504,8 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 text: reporter_name,
                 virtual_realm,
             };
-            let _ =
-                registry.send_current_packet(ignored_recipient.registration, ignored.to_bytes());
+            let _ = registry
+                .send_current_realm_packet(ignored_recipient.registration, ignored.to_bytes());
         }
     }
 
@@ -628,7 +650,7 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 text: text.clone(),
                 virtual_realm,
             };
-            let _ = registry.send_current_packet(target.registration, to_target.to_bytes());
+            let _ = registry.send_current_realm_packet(target.registration, to_target.to_bytes());
 
             // Inform sender their whisper was delivered.
             let inform = ChatPkt {

@@ -350,6 +350,8 @@ pub fn tick_active_boss_encounter_like_cpp(
 
 /// Evade/reset and remove an active boss encounter, release the registry lock, and apply its
 /// `Fail` transition to `INSTANCE_SCRIPT_REGISTRY`.
+/// Returns `None` without removing the encounter if the boss is in a scripted evade-blocking phase
+/// (such as The Lich King Phase 6 Frostmourne outro).
 #[must_use]
 pub fn evade_active_boss_encounter_like_cpp(
     registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
@@ -359,6 +361,13 @@ pub fn evade_active_boss_encounter_like_cpp(
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
     let mut entry = {
         let mut guard = registry.lock().ok()?;
+        if guard
+            .active
+            .get(&(map_id, instance_id, creature_guid))
+            .is_some_and(|e| e.encounter.blocks_evade_like_cpp())
+        {
+            return None;
+        }
         guard.active.remove(&(map_id, instance_id, creature_guid))?
     };
     let actions = entry.encounter.on_evade_like_cpp();
@@ -366,6 +375,49 @@ pub fn evade_active_boss_encounter_like_cpp(
     // C++ BossAI::_Reset (`ScriptedCreature.cpp:549`): `summons.DespawnAll()`.
     summary.summons_to_despawn = entry.summons.iter_like_cpp().collect();
     Some(summary)
+}
+
+/// Notify every other active boss encounter on `(map_id, instance_id)` that `dead_npc_entry`
+/// (`dead_guid`) died, release the registry lock, and apply any emitted `SetInstanceBossState`
+/// transitions (multi-boss / add-phase / hard-mode hooks).
+#[must_use]
+pub fn notify_related_creature_death_like_cpp(
+    registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
+    map_id: u16,
+    instance_id: u32,
+    dead_guid: ObjectGuid,
+    dead_npc_entry: u32,
+) -> Vec<(ObjectGuid, BossStateTransitionSummaryLikeCpp)> {
+    if dead_npc_entry == 0 {
+        return Vec::new();
+    }
+    let collected: Vec<(ObjectGuid, Vec<BossEncounterActionLikeCpp>)> = {
+        let Ok(mut guard) = registry.lock() else {
+            return Vec::new();
+        };
+        guard
+            .active
+            .iter_mut()
+            .filter_map(|(&(m, i, boss_guid), entry)| {
+                if m != map_id || i != instance_id || boss_guid == dead_guid {
+                    return None;
+                }
+                let actions = entry
+                    .encounter
+                    .on_related_creature_death_like_cpp(dead_npc_entry);
+                (!actions.is_empty()).then_some((boss_guid, actions))
+            })
+            .collect()
+    };
+    collected
+        .into_iter()
+        .map(|(boss_guid, actions)| {
+            (
+                boss_guid,
+                apply_boss_encounter_state_actions_like_cpp(instance_id, actions),
+            )
+        })
+        .collect()
 }
 
 /// Complete and remove an active boss encounter on death, apply `Done` synchronously (no nested

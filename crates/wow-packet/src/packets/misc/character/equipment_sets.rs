@@ -25,7 +25,7 @@ impl ServerPacket for LoadEquipmentSet {
             pkt.write_uint32(set.ignore_mask);
 
             for i in 0..EQUIPMENT_SET_SLOTS_LIKE_CPP {
-                pkt.write_guid(&set.pieces[i]);
+                pkt.write_packed_guid(&set.pieces[i]);
                 pkt.write_int32(set.appearances[i]);
             }
 
@@ -40,6 +40,7 @@ impl ServerPacket for LoadEquipmentSet {
             pkt.write_bit(has_spec_index);
             pkt.write_bits(set.set_name.len() as u32, 8);
             pkt.write_bits(set.set_icon.len() as u32, 9);
+            pkt.flush_bits();
 
             if has_spec_index {
                 pkt.write_int32(set.assigned_spec_index);
@@ -108,7 +109,7 @@ impl ClientPacket for SaveEquipmentSet {
         let mut pieces = [ObjectGuid::EMPTY; EQUIPMENT_SET_SLOTS_LIKE_CPP];
         let mut appearances = [0_i32; EQUIPMENT_SET_SLOTS_LIKE_CPP];
         for i in 0..EQUIPMENT_SET_SLOTS_LIKE_CPP {
-            pieces[i] = pkt.read_guid()?;
+            pieces[i] = pkt.read_packed_guid()?;
             appearances[i] = pkt.read_int32()?;
         }
 
@@ -218,7 +219,7 @@ impl ClientPacket for UseEquipmentSet {
             slot: 0,
         }; EQUIPMENT_SET_SLOTS_LIKE_CPP];
         for item in &mut items {
-            item.item = pkt.read_guid()?;
+            item.item = pkt.read_packed_guid()?;
             item.container_slot = pkt.read_uint8()?;
             item.slot = pkt.read_uint8()?;
         }

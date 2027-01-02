@@ -370,19 +370,19 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
     };
 
     // No store: C++'s empty-store `EvaluateExpectedStat` fallback (`1.0`) gives
-    // `min(2000 / 2001, 0.85) = 0.85`, so `10000 * 0.85 / 100 = 85` blocked.
+    // `min(2000 / 2001, 0.85) * 100 = 85.0%`, so `10000 * 85 / 100 = 8500` blocked.
     let outcome = tick(&mut session, None);
     assert_eq!(
         outcome.commands.last().expect("command").damage,
-        10_000 - 85
+        10_000 - 8_500
     );
 
-    // A level-80 row with `ArmorConstant = 8000` gives `2000 / 10000 = 0.2`,
-    // so only `10000 * 0.2 / 100 = 20` is blocked.
+    // A level-80 row with `ArmorConstant = 8000` gives `2000 / 10000 * 100 = 20.0%`,
+    // so `10000 * 20 / 100 = 2000` is blocked.
     let outcome = tick(&mut session, Some(Arc::new(expected_stat(8_000.0))));
     assert_eq!(
         outcome.commands.last().expect("command").damage,
-        10_000 - 20
+        10_000 - 2_000
     );
 }
 

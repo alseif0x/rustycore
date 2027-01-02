@@ -345,6 +345,11 @@ fn setup_proc_session() -> (
             }],
         ),
     );
+    let mut no_miss = [0u32; 15];
+    no_miss[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    for sid in [CAST_DAMAGE_SPELL_ID, ENCHANT_PROC_SPELL_ID] {
+        spell_store.insert_spell_misc_attributes_for_difficulty_like_cpp(sid, 0, no_miss);
+    }
 
     let mut proc_store = SpellProcStoreLikeCpp::default();
     let mut put_proc = |id: i32, entry: SpellProcEntryLikeCpp| {

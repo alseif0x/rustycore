@@ -468,7 +468,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
 
     let build_pkt = |player: ObjectGuid, cases: [&str; 5]| {
         let mut w = WorldPacket::new_empty();
-        w.write_guid(&player);
+        w.write_packed_guid(&player);
         for case in cases {
             w.write_bits(case.len() as u32, 7);
         }
@@ -490,7 +490,7 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
             ServerOpcodes::SetPlayerDeclinedNamesResult as u16
         );
         let code = p.read_int32().unwrap();
-        let guid = p.read_guid().unwrap();
+        let guid = p.read_packed_guid().unwrap();
         (code, guid)
     };
 

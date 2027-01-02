@@ -92,7 +92,7 @@ pub(crate) async fn enum_characters(session: &mut WorldSession) {
 
 pub(crate) async fn char_customize(session: &mut WorldSession, request: CharCustomize) {
     let mut wire = WorldPacket::new_empty();
-    wire.write_guid(&request.guid);
+    wire.write_packed_guid(&request.guid);
     wire.write_uint8(request.sex_id);
     wire.write_uint32(request.customizations.len() as u32);
     for choice in &request.customizations {

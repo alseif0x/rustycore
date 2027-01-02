@@ -442,6 +442,214 @@ fn remove_expired_proc_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 }
 
+/// Dispatch C++ `Unit::ProcSkillsAndAuras` (`Unit.cpp:5382`) reactive victim-side
+/// hit/crit/block procs on a remote canonical PvP player target after a spell lands.
+///
+/// Acquires `canonical_map_manager` briefly to evaluate the victim player's auras and
+/// decrement/expire proc charges, then runs `OnProc` / `OnEffectProc` hooks strictly
+/// outside any map lock. Returns `(summary, expired_victim_aura_slots)`.
+#[allow(clippy::too_many_arguments)]
+pub fn dispatch_pvp_victim_spell_procs_like_cpp<H: crate::SpellEffectHostLikeCpp>(
+    host: &mut H,
+    map_id: u16,
+    instance_id: u32,
+    caster_guid: ObjectGuid,
+    victim_guid: ObjectGuid,
+    caster_level: u8,
+    spell_id: Option<i32>,
+    difficulty: u8,
+    dmg_class: Option<i8>,
+    school_mask: u32,
+    damage_amount: u32,
+    is_crit: bool,
+    is_blocked: bool,
+) -> (ProcDispatchSummaryLikeCpp, Vec<u8>) {
+    use crate::spell_crit_and_resist::{
+        SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP,
+    };
+
+    let mut summary = ProcDispatchSummaryLikeCpp::default();
+    let mut expired_slots = Vec::new();
+    let Some(manager) = host.core().canonical_map_manager.as_ref().cloned() else {
+        return (summary, expired_slots);
+    };
+    let take_flag = match dmg_class {
+        Some(SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP) => {
+            wow_data::spell::PROC_FLAG_TAKE_MELEE_ABILITY_LIKE_CPP
+        }
+        Some(SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP) => {
+            wow_data::spell::PROC_FLAG_TAKE_RANGED_ABILITY_LIKE_CPP
+        }
+        _ => wow_data::spell::PROC_FLAG_TAKE_HARMFUL_SPELL_LIKE_CPP,
+    };
+    let mut hit_mask = if is_crit {
+        wow_data::spell::PROC_HIT_CRITICAL_LIKE_CPP
+    } else {
+        wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP
+    };
+    if is_blocked {
+        hit_mask |= wow_data::spell::PROC_HIT_BLOCK_LIKE_CPP;
+    }
+    let event = ProcEventRuntimeInfoLikeCpp {
+        actor_guid: caster_guid,
+        action_target_guid: victim_guid,
+        type_mask_actor: [0, 0],
+        type_mask_action_target: [take_flag | PROC_FLAG_TAKE_ANY_DAMAGE_LIKE_CPP, 0],
+        spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_DAMAGE_LIKE_CPP,
+        spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP
+            | wow_data::spell::PROC_SPELL_PHASE_FINISH_LIKE_CPP,
+        hit_mask,
+        school_mask: (school_mask & 0xFF) as u8,
+        triggering_spell_id: spell_id,
+        triggering_spell_difficulty: difficulty,
+        damage_amount,
+        ..Default::default()
+    };
+
+    let (event_spell_attrs, event_spell_family) = {
+        let hub = host.hub_ref();
+        match spell_id {
+            Some(sid) => {
+                let attrs = spell_attrs_for_difficulty(hub.catalogs, sid, difficulty);
+                let family = hub
+                    .catalogs
+                    .spell_class_options_store()
+                    .and_then(|store| {
+                        resolve_spell_family(
+                            store.as_ref(),
+                            sid,
+                            difficulty,
+                            hub.catalogs.difficulty_store().map(AsRef::as_ref),
+                        )
+                        .ok()
+                    })
+                    .map(|(name, mask)| SpellProcEventSpellInfoLikeCpp {
+                        spell_family_name: u32::from(name),
+                        spell_family_mask: mask,
+                    });
+                (attrs, family)
+            }
+            None => ([0; 15], None),
+        }
+    };
+
+    let blocked = std::collections::HashSet::new();
+    let now = Instant::now();
+    let mut rng = rand::thread_rng();
+    let mut roller = |chance: f32| {
+        if chance <= 0.0 {
+            false
+        } else if chance >= 100.0 {
+            true
+        } else {
+            rng.gen_range(0.0_f32..100.0_f32) < chance
+        }
+    };
+
+    let planned = {
+        let hub = host.hub_ref();
+        let Ok(mut mgr) = manager.lock() else {
+            return (summary, expired_slots);
+        };
+        let Some(map_entry) = mgr.find_map_mut(u32::from(map_id), instance_id) else {
+            return (summary, expired_slots);
+        };
+        let Some(victim) = map_entry.map_mut().get_typed_player_mut(victim_guid) else {
+            return (summary, expired_slots);
+        };
+        let victim_level = victim.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8;
+        let auras = &mut victim.unit_mut().subsystems_mut().auras;
+        if auras.proc_chain_length >= PROC_CHAIN_HARD_LIMIT_LIKE_CPP {
+            return (summary, expired_slots);
+        }
+        let items = collect_and_prepare_unit_procs_like_cpp(
+            hub.catalogs,
+            auras,
+            true,
+            victim_guid,
+            victim_level,
+            caster_guid.is_player(),
+            caster_level.max(1),
+            event.type_mask_action_target,
+            caster_guid,
+            &event,
+            event_spell_attrs,
+            event_spell_family,
+            &blocked,
+            now,
+            &mut roller,
+        );
+        for item in &items {
+            let should_remove = if item.use_stacks_for_charges {
+                auras.mod_runtime_aura_stack_count_like_cpp(item.slot, -1) == Some(0)
+            } else {
+                item.consume_charges_after_proc
+            };
+            if should_remove
+                && auras
+                    .remove_runtime_application_like_cpp(item.slot)
+                    .is_some()
+            {
+                expired_slots.push(item.slot);
+            }
+        }
+        items
+    };
+
+    let script_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    for item in planned {
+        if !item.burn_charge_without_effects {
+            summary.triggered_auras += 1;
+            let _ = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                host.core(),
+                script_store.as_deref(),
+                crate::spell_scripts::AuraHookKindLikeCpp::OnProc,
+                item.aura_spell_id,
+                0,
+                item.aura_caster_guid,
+                item.owner_guid,
+                item.proc_target_guid,
+                item.proc_spell_id,
+                item.proc_damage,
+                item.proc_heal,
+                item.proc_hit_mask,
+                item.proc_type_mask,
+                item.remain_charges,
+                item.stack_amount,
+            );
+            for eff in &item.effects {
+                let _ = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                    host.core(),
+                    script_store.as_deref(),
+                    crate::spell_scripts::AuraHookKindLikeCpp::OnEffectProc,
+                    item.aura_spell_id,
+                    eff.effect_index,
+                    item.aura_caster_guid,
+                    item.owner_guid,
+                    item.proc_target_guid,
+                    item.proc_spell_id,
+                    item.proc_damage,
+                    item.proc_heal,
+                    item.proc_hit_mask,
+                    item.proc_type_mask,
+                    item.remain_charges,
+                    item.stack_amount,
+                );
+                if eff.trigger_spell_id > 0 {
+                    summary.triggered_spells.push(eff.trigger_spell_id);
+                }
+            }
+        }
+    }
+    summary.expired_slots = expired_slots.clone();
+    (summary, expired_slots)
+}
+
 /// Convenience helper for melee swing delivery (`session_commands.rs` /
 /// `ApplyPlayerMeleeResultLikeCpp` & `ApplyCreatureMeleeDamageLikeCpp`):
 /// skips silently when `creature_spawns` catalog is absent.

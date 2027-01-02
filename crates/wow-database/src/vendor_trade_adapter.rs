@@ -64,6 +64,33 @@ fn insert_inventory_link_like_cpp(
     statement
 }
 
+fn replace_inventory_link_like_cpp(
+    player_guid: u64,
+    bag_guid: u64,
+    inventory_slot: u8,
+    item_guid: u64,
+) -> PreparedStatement {
+    let mut statement = PreparedStatement::for_statement(CharStatements::REP_CHAR_INVENTORY_ITEM);
+    statement.set_u64(0, player_guid);
+    statement.set_u64(1, bag_guid);
+    statement.set_u8(2, inventory_slot);
+    statement.set_u64(3, item_guid);
+    statement
+}
+
+fn insert_inventory_link_in_bag_like_cpp(
+    player_guid: u64,
+    bag_guid: u64,
+    inventory_slot: u8,
+    item_guid: u64,
+) -> PreparedStatement {
+    if bag_guid == 0 {
+        insert_inventory_link_like_cpp(player_guid, inventory_slot, item_guid)
+    } else {
+        replace_inventory_link_like_cpp(player_guid, bag_guid, inventory_slot, item_guid)
+    }
+}
+
 fn append_item_turnins_like_cpp(
     statements: &mut Vec<PreparedStatement>,
     turnins: &[wow_persistence::VendorItemTurninPersistenceLikeCpp],
@@ -120,8 +147,9 @@ fn vendor_trade_statements_like_cpp(
                 insert.set_i32(7, stack.property_seed);
                 insert.set_u8(8, stack.context);
                 statements.push(insert);
-                statements.push(insert_inventory_link_like_cpp(
+                statements.push(insert_inventory_link_in_bag_like_cpp(
                     stack.owner_guid,
+                    stack.bag_guid,
                     stack.inventory_slot,
                     stack.item_guid,
                 ));
@@ -163,15 +191,25 @@ fn vendor_trade_statements_like_cpp(
                         new_count,
                     } => statements.push(update_count_like_cpp(item_guid, new_count)),
                     VendorBuybackDestinationPersistenceLikeCpp::Move {
+                        bag_guid,
                         inventory_slot,
                         item_guid,
                         new_count,
                     } => {
-                        statements.push(update_inventory_slot_like_cpp(
-                            request.player_guid,
-                            inventory_slot,
-                            item_guid,
-                        ));
+                        if bag_guid == 0 {
+                            statements.push(update_inventory_slot_like_cpp(
+                                request.player_guid,
+                                inventory_slot,
+                                item_guid,
+                            ));
+                        } else {
+                            statements.push(replace_inventory_link_like_cpp(
+                                request.player_guid,
+                                bag_guid,
+                                inventory_slot,
+                                item_guid,
+                            ));
+                        }
                         if let Some(new_count) = new_count {
                             statements.push(update_count_like_cpp(item_guid, new_count));
                         }
@@ -198,11 +236,23 @@ fn vendor_trade_statements_like_cpp(
                 VendorSaleItemPersistenceLikeCpp::FullStack {
                     item_guid,
                     buyback_slot,
-                } => statements.push(update_inventory_slot_like_cpp(
-                    request.player_guid,
-                    *buyback_slot,
-                    *item_guid,
-                )),
+                    from_bag,
+                } => {
+                    if *from_bag {
+                        statements.push(replace_inventory_link_like_cpp(
+                            request.player_guid,
+                            0,
+                            *buyback_slot,
+                            *item_guid,
+                        ));
+                    } else {
+                        statements.push(update_inventory_slot_like_cpp(
+                            request.player_guid,
+                            *buyback_slot,
+                            *item_guid,
+                        ));
+                    }
+                }
                 VendorSaleItemPersistenceLikeCpp::PartialStack {
                     source_item_guid,
                     source_count_after,
@@ -268,8 +318,9 @@ fn vendor_trade_statements_like_cpp(
                 insert.set_u32(3, stack.count);
                 insert.set_u32(4, stack.durability);
                 statements.push(insert);
-                statements.push(insert_inventory_link_like_cpp(
+                statements.push(insert_inventory_link_in_bag_like_cpp(
                     stack.owner_guid,
+                    stack.bag_guid,
                     stack.inventory_slot,
                     stack.item_guid,
                 ));
@@ -443,6 +494,7 @@ mod tests {
                     random_properties_id: 0,
                     property_seed: 0,
                     context: 5,
+                    bag_guid: 0,
                     inventory_slot: 24,
                 }],
                 refund_metadata: Some(VendorRefundMetadataPersistenceLikeCpp {
@@ -520,6 +572,7 @@ mod tests {
                         new_count: 4,
                     },
                     VendorBuybackDestinationPersistenceLikeCpp::Move {
+                        bag_guid: 0,
                         inventory_slot: 25,
                         item_guid: 32,
                         new_count: Some(1),
@@ -616,6 +669,7 @@ mod tests {
                     owner_guid: 7,
                     count: 2,
                     durability: 20,
+                    bag_guid: 0,
                     inventory_slot: 26,
                 }],
                 currency_save: currency_save(7),
@@ -642,6 +696,102 @@ mod tests {
             [
                 CharStatements::DEL_ITEM_REFUND_INSTANCE.sql().to_owned(),
                 CharStatements::UPD_ITEM_INSTANCE_FLAGS.sql().to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn equipped_bag_vendor_trade_uses_replace_inventory_link_with_bag_guid_like_cpp() {
+        let purchase = VendorTradePersistenceRequestLikeCpp::ItemPurchase(
+            VendorItemPurchasePersistenceLikeCpp {
+                player_guid: 7,
+                money_before: 500,
+                money_after: 400,
+                existing_stacks: Vec::new(),
+                new_stacks: vec![VendorPurchasedStackPersistenceLikeCpp {
+                    item_guid: 22,
+                    item_entry: 1000,
+                    owner_guid: 7,
+                    count: 1,
+                    durability: 50,
+                    flags: 0,
+                    random_properties_id: 0,
+                    property_seed: 0,
+                    context: 5,
+                    bag_guid: 777,
+                    inventory_slot: 3,
+                }],
+                refund_metadata: None,
+                item_turnins: Vec::new(),
+                currency_save: currency_save(7),
+            },
+        );
+        let stmts = vendor_trade_statements_like_cpp(&purchase);
+        assert_eq!(
+            stmts[2].sql(),
+            CharStatements::REP_CHAR_INVENTORY_ITEM.sql()
+        );
+        assert_eq!(
+            stmts[2].params(),
+            &[
+                SqlParam::U64(7),
+                SqlParam::U64(777),
+                SqlParam::U8(3),
+                SqlParam::U64(22),
+            ]
+        );
+
+        let bag_sale = VendorTradePersistenceRequestLikeCpp::Sale(VendorSalePersistenceLikeCpp {
+            player_guid: 7,
+            money_before: 100,
+            money_after: 200,
+            evicted_buyback_item_guid: None,
+            sold_item: VendorSaleItemPersistenceLikeCpp::FullStack {
+                item_guid: 22,
+                buyback_slot: 75,
+                from_bag: true,
+            },
+        });
+        let sale_stmts = vendor_trade_statements_like_cpp(&bag_sale);
+        assert_eq!(
+            sale_stmts[0].sql(),
+            CharStatements::REP_CHAR_INVENTORY_ITEM.sql()
+        );
+        assert_eq!(
+            sale_stmts[0].params(),
+            &[
+                SqlParam::U64(7),
+                SqlParam::U64(0),
+                SqlParam::U8(75),
+                SqlParam::U64(22),
+            ]
+        );
+
+        let bag_buyback =
+            VendorTradePersistenceRequestLikeCpp::Buyback(VendorBuybackPersistenceLikeCpp {
+                player_guid: 7,
+                money_before: 200,
+                money_after: 100,
+                destinations: vec![VendorBuybackDestinationPersistenceLikeCpp::Move {
+                    bag_guid: 777,
+                    inventory_slot: 4,
+                    item_guid: 22,
+                    new_count: None,
+                }],
+                delete_source_item_guid: None,
+            });
+        let bb_stmts = vendor_trade_statements_like_cpp(&bag_buyback);
+        assert_eq!(
+            bb_stmts[1].sql(),
+            CharStatements::REP_CHAR_INVENTORY_ITEM.sql()
+        );
+        assert_eq!(
+            bb_stmts[1].params(),
+            &[
+                SqlParam::U64(7),
+                SqlParam::U64(777),
+                SqlParam::U8(4),
+                SqlParam::U64(22),
             ]
         );
     }

@@ -811,3 +811,66 @@ async fn channel_join_say_list_and_leave_route_through_channel_registry_like_cpp
         ServerOpcodes::ChannelNotify as u16
     );
 }
+
+#[test]
+fn broadcast_raw_packet_routes_chat_over_realm_and_instance_opcodes_over_instance() {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::chat::ChatPkt;
+
+    let sender_guid = ObjectGuid::create_player(1, 501);
+    let listener_guid = ObjectGuid::create_player(1, 502);
+    let (mut host, player_registry, _sender_rx) = host_for_chat_routing_like_cpp(sender_guid);
+    let (listener_instance_tx, listener_instance_rx) = flume::unbounded();
+    let (listener_realm_tx, listener_realm_rx) = flume::unbounded();
+    let mut listener_reg = broadcast_info(listener_guid, listener_instance_tx);
+    listener_reg.realm_send_tx = listener_realm_tx;
+    player_registry.register_or_replace(listener_guid, listener_reg, Default::default());
+
+    let chat_bytes = ChatPkt {
+        msg_type: ChatMsg::Say,
+        language: 7,
+        sender_guid,
+        sender_name: "Player501".to_string(),
+        target_guid: ObjectGuid::EMPTY,
+        target_name: String::new(),
+        prefix: String::new(),
+        channel: String::new(),
+        text: "Realm chat".to_string(),
+        virtual_realm: 1,
+    }
+    .to_bytes();
+    let instance_bytes = wow_packet::packets::combat::AttackStart {
+        attacker: sender_guid,
+        victim: listener_guid,
+    }
+    .to_bytes();
+
+    let policy = host.chat_policy();
+    let cx = host.chat_cx_with_policy(&policy);
+    cx.broadcast_raw_packet(chat_bytes, 25.0);
+    cx.broadcast_raw_packet(instance_bytes, 25.0);
+
+    let realm_pkt = listener_realm_rx
+        .try_recv()
+        .expect("SMSG_CHAT must route over REALM socket");
+    assert_eq!(
+        u16::from_le_bytes([realm_pkt[0], realm_pkt[1]]),
+        ServerOpcodes::Chat as u16
+    );
+    assert!(
+        listener_realm_rx.try_recv().is_err(),
+        "INSTANCE opcode must not route over REALM socket"
+    );
+
+    let instance_pkt = listener_instance_rx
+        .try_recv()
+        .expect("INSTANCE opcode must route over INSTANCE socket");
+    assert_eq!(
+        u16::from_le_bytes([instance_pkt[0], instance_pkt[1]]),
+        ServerOpcodes::AttackStart as u16
+    );
+    assert!(
+        listener_instance_rx.try_recv().is_err(),
+        "SMSG_CHAT must not route over INSTANCE socket"
+    );
+}

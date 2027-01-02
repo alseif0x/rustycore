@@ -53,7 +53,7 @@ impl ClientPacket for DismissCritter {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            critter_guid: pkt.read_guid()?,
+            critter_guid: pkt.read_packed_guid()?,
         })
     }
 }
@@ -437,10 +437,10 @@ mod tests {
     use wow_core::guid::HighGuid;
 
     #[test]
-    fn dismiss_critter_reads_cpp_full_guid() {
+    fn dismiss_critter_reads_cpp_packed_guid() {
         let critter_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 88, 1);
         let mut pkt = WorldPacket::new_empty();
-        pkt.write_guid(&critter_guid);
+        pkt.write_packed_guid(&critter_guid);
         pkt.reset_read();
 
         let parsed = DismissCritter::read(&mut pkt).unwrap();

@@ -18,6 +18,8 @@ use wow_world_test_support::creature_ai::*;
 use wow_world_test_support::lifecycle::*;
 use wow_world_test_support::map_objects::*;
 
+#[path = "scenarios/ai_los_and_movement_w3_7.rs"]
+mod ai_los_and_movement_w3_7;
 #[path = "scenarios/f6_8d2_admitted_execution.rs"]
 mod f6_8d2_admitted_execution;
 #[path = "scenarios/respawn_relocation.rs"]

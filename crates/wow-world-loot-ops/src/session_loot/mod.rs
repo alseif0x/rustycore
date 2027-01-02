@@ -119,8 +119,7 @@ use std::sync::{
 use wow_constants::ItemFieldFlags;
 use wow_entities::{
     INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_END,
-    INVENTORY_SLOT_ITEM_START, ItemPosCount, MAX_MONEY_AMOUNT,
-    PlayerInventoryItem as InventoryItem, make_item_pos,
+    INVENTORY_SLOT_ITEM_START, MAX_MONEY_AMOUNT, PlayerInventoryItem as InventoryItem,
 };
 use wow_loot::{
     LOOT_METHOD_FREE_FOR_ALL_LIKE_CPP, LOOT_METHOD_GROUP_LIKE_CPP,
@@ -145,8 +144,8 @@ use wow_world_lifecycle::{
     DurableLootItemFanoutLikeCpp,
 };
 use wow_world_loot::storage_plans::{
-    PlannedDirectLootExistingStack, PlannedDisenchantExistingPush, PlannedDisenchantExistingStack,
-    PlannedDisenchantGrant, PlannedDisenchantNewPush, PlannedLootNewStack,
+    PlannedDisenchantExistingPush, PlannedDisenchantExistingStack, PlannedDisenchantGrant,
+    PlannedDisenchantNewPush, PlannedLootNewStack,
 };
 use wow_world_loot::{
     LOOT_ROLL_TIMEOUT_MS_LIKE_CPP, LOOT_SLOT_TYPE_ALLOW_LOOT_LIKE_CPP,

@@ -328,7 +328,7 @@ async fn reward_quest_applies_max_level_money_completed_bit_skill_title_and_next
     let quest_b_id = 41_202;
     let mut quest_a = quest_template(quest_a_id);
     quest_a.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest_a.reward_money_difficulty = 500;
+    quest_a.reward_money_difficulty = 3;
     quest_a.reward_bonus_money = 1_250; // C++ GetRewMoneyMaxLevel()
     quest_a.reward_skill_line_id = 333;
     quest_a.reward_skill_points = 10; // clamps 295 + 10 -> 300

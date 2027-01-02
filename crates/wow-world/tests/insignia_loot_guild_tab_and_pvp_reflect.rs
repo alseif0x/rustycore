@@ -26,7 +26,9 @@ use wow_constants::{ClientOpcodes, DeathState, ServerOpcodes};
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::map::{MAP_BATTLEGROUND, MAP_COMMON};
-use wow_data::spell::attributes::SPELL_ATTR7_REFLECTION_ONLY_DEFENDS;
+use wow_data::spell::attributes::{
+    SPELL_ATTR7_NO_ATTACK_MISS, SPELL_ATTR7_REFLECTION_ONLY_DEFENDS,
+};
 use wow_data::spell::aura_types::{
     SPELL_AURA_DEFLECT_SPELLS, SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE,
     SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, SPELL_AURA_MOD_DETAUNT, SPELL_AURA_REFLECT_SPELLS,
@@ -647,12 +649,14 @@ async fn p2_147_pvp_spell_reflect_charge_drop_deflect_and_secondary_combat_auras
 
     let mut only_defends_attrs = [0i32; 15];
     only_defends_attrs[7] = SPELL_ATTR7_REFLECTION_ONLY_DEFENDS as i32;
+    let mut no_miss_attrs = [0i32; 15];
+    no_miss_attrs[7] = SPELL_ATTR7_NO_ATTACK_MISS as i32;
 
     let (spell_store, misc_store) = build_spell_store(vec![
         (
             SPELL_FIREBALL,
             4,
-            [0; 15],
+            no_miss_attrs,
             db2_eff(20, SPELL_FIREBALL, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0, 6),
         ),
         (
@@ -672,7 +676,7 @@ async fn p2_147_pvp_spell_reflect_charge_drop_deflect_and_secondary_combat_auras
         (
             SPELL_AOE_FLAMESTRIKE,
             4,
-            [0; 15],
+            no_miss_attrs,
             db2_eff(
                 22,
                 SPELL_AOE_FLAMESTRIKE,
