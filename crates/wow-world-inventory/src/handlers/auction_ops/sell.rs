@@ -175,24 +175,25 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         let split_payload = if split_remaining == 0 {
             None
         } else {
-            let new_item_guid = if let Some(generator) = self
+            let mut new_item_guid: Option<ObjectGuid> = None;
+            #[cfg(any(test, feature = "test-fixtures"))]
+            if let Some(generator) = self
                 .hub
                 .shared()
                 .core
                 .item_guid_generator_like_cpp
                 .as_deref()
             {
-                self.hub
+                new_item_guid = self
+                    .hub
                     .shared()
                     .core
                     .allocate_item_instance_guids_with_generator_like_cpp(generator, 1)
                     .and_then(|mut allocated| allocated.pop())
-                    .map(|(_, guid)| guid)
-            } else if !mgr.has_persistence_port_like_cpp() {
-                Some(mgr.allocate_fallback_split_item_guid_like_cpp(owner_guid.realm_id()))
-            } else {
-                None
-            };
+                    .map(|(_, guid)| guid);
+            }
+            let new_item_guid = new_item_guid
+                .or_else(|| mgr.allocate_split_item_guid_like_cpp(owner_guid.realm_id()));
             let Some(new_item_guid) = new_item_guid else {
                 drop(money_guard);
                 self.send_auction_command_result_like_cpp(

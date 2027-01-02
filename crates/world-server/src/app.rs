@@ -624,6 +624,7 @@ async fn run_inner(
             ),
         ),
     )));
+    auction_house.set_item_guid_generator_like_cpp(Arc::clone(&item_guid_generator));
     let loaded_auctions = auction_house
         .load_from_persistence_like_cpp(realm_id)
         .await

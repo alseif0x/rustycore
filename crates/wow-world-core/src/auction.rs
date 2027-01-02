@@ -145,6 +145,7 @@ pub struct AuctionHouseMgrLikeCpp {
     fallback_auction_id: AtomicU32,
     fallback_mail_id: AtomicU64,
     fallback_split_item_id: AtomicU64,
+    item_guid_generator: std::sync::OnceLock<Arc<wow_core::ObjectGuidGenerator>>,
     mail_delivery_delay_secs: u64,
 }
 
@@ -177,8 +178,27 @@ impl AuctionHouseMgrLikeCpp {
             fallback_auction_id: AtomicU32::new(1),
             fallback_mail_id: AtomicU64::new(500_000_000),
             fallback_split_item_id: AtomicU64::new(900_000_000),
+            item_guid_generator: std::sync::OnceLock::new(),
             mail_delivery_delay_secs: MAIL_DEFAULT_DELIVERY_DELAY_SECS_LIKE_CPP,
         }
+    }
+
+    /// Install the DB-seeded canonical `HighGuid::Item` generator for production split-stack listings.
+    pub fn set_item_guid_generator_like_cpp(&self, generator: Arc<wow_core::ObjectGuidGenerator>) {
+        let _ = self.item_guid_generator.set(generator);
+    }
+
+    /// Allocate a fresh item GUID for split-stack auction listings.
+    #[must_use]
+    pub fn allocate_split_item_guid_like_cpp(&self, realm_id: u16) -> Option<ObjectGuid> {
+        if let Some(generator) = self.item_guid_generator.get() {
+            return Some(ObjectGuid::create_item(
+                realm_id,
+                generator.generate() as i64,
+            ));
+        }
+        (!self.has_persistence_port_like_cpp())
+            .then(|| self.allocate_fallback_split_item_guid_like_cpp(realm_id))
     }
 
     #[must_use]
