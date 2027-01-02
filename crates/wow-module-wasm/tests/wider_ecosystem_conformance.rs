@@ -613,3 +613,127 @@ fn four_executor_composition_and_restart_free_hot_reload_with_rollback_and_panic
         145
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn dynamic_native_load_from_bytes_uses_private_staging_and_enforces_message_limits() {
+    use std::os::unix::fs::MetadataExt;
+
+    let has_native_cc = tool_exists("clang") || tool_exists("cc");
+    if !has_native_cc {
+        return;
+    }
+
+    let tmp = TempDirGuard::new("dyn-native-sec");
+    let src_path = tmp.path.join("sec_check.c");
+    let so_path = tmp.path.join("libsec_check.so");
+    let include_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("include");
+
+    let c_src = r#"
+#include "rustycore_native_abi.h"
+#include <string.h>
+
+int32_t rustycore_native_abi_version(void) { return RUSTYCORE_NATIVE_ABI_VERSION; }
+int32_t rustycore_native_capabilities(void) { return RUSTYCORE_NATIVE_CAP_PLAYER_LOGIN; }
+
+int32_t rustycore_native_on_player_login(
+    const RustyCoreNativeHostV1* host,
+    int64_t player_guid,
+    int32_t level,
+    int32_t map_id,
+    int32_t first_login
+) {
+    (void)player_guid;
+    (void)level;
+    (void)map_id;
+    (void)first_login;
+    char overlong[256];
+    memset(overlong, 'x', sizeof(overlong));
+    if (host->emit_self_message(host->host_ctx, overlong, 256) != -1) {
+        return 10;
+    }
+    if (host->emit_self_message(host->host_ctx, "", 0) != -1) {
+        return 11;
+    }
+    if (host->emit_self_message(host->host_ctx, "bad\007bell", 8) != -4) {
+        return 12;
+    }
+    if (host->emit_self_message(host->host_ctx, "native\nok", 9) != 0) {
+        return 13;
+    }
+    return 0;
+}
+"#;
+    std::fs::write(&src_path, c_src).expect("write C test source");
+
+    let cc = if tool_exists("clang") { "clang" } else { "cc" };
+    assert!(
+        Command::new(cc)
+            .args(["-shared", "-fPIC", "-I"])
+            .arg(&include_dir)
+            .arg("-o")
+            .arg(&so_path)
+            .arg(&src_path)
+            .status()
+            .expect("compile dynamic native test .so")
+            .success()
+    );
+
+    let so_bytes = std::fs::read(&so_path).expect("read compiled .so bytes once");
+    let staging_dir = tmp.path.join(".rustycore-staging");
+
+    let staged_file_path = {
+        let mut registry = ModuleRegistry::new();
+        let runtime = Arc::clone(registry.runtime());
+        DynamicNativeLoadedModule::load_from_bytes(
+            desc("dyn.sec_check"),
+            &so_path,
+            &so_bytes,
+            runtime,
+            WasmExecutionLimits::default(),
+        )
+        .expect("load_from_bytes must succeed")
+        .register_into(&mut registry)
+        .expect("register dynamic native module");
+
+        let dir_meta = std::fs::symlink_metadata(&staging_dir).expect("private staging dir");
+        assert!(dir_meta.is_dir());
+        assert_eq!(dir_meta.mode() & 0o777, 0o700);
+
+        let staged_entries: Vec<PathBuf> = std::fs::read_dir(&staging_dir)
+            .expect("read staging dir")
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .collect();
+        assert_eq!(staged_entries.len(), 1);
+        let staged = staged_entries[0].clone();
+        let file_meta = std::fs::symlink_metadata(&staged).expect("staged .so metadata");
+        assert!(file_meta.is_file());
+        assert_eq!(file_meta.mode() & 0o777, 0o700);
+
+        let outcome = registry.dispatch_player_login_outcome(&PlayerLoginSnapshot {
+            guid: ObjectGuid::create_player(1, 77),
+            name: "NativeTester".to_owned(),
+            race: 1,
+            class: 1,
+            level: 80,
+            map_id: 571,
+            first_login: false,
+        });
+        assert!(outcome.disabled.is_empty());
+        assert!(outcome.rejected.is_empty());
+        let effects = outcome.effects.expect("valid self message");
+        let texts: Vec<&str> = effects
+            .iter()
+            .map(|(_, NotificationEffect::SendSystemMessageSelf { text })| text.as_str())
+            .collect();
+        assert_eq!(texts, vec!["native\nok"]);
+
+        staged
+    };
+
+    assert!(
+        !staged_file_path.exists(),
+        "staged .so must be removed when DynamicLibraryHandle drops"
+    );
+}

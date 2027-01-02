@@ -11,20 +11,19 @@
 /// is a valid GM command invocation, or `None` for normal chat (`"..."`,
 /// `"!!"`, `"."`, `". foo"`, `"hello"`).
 pub fn strip_gm_command_prefix_like_cpp(text: &str) -> Option<&str> {
-    let bytes = text.as_bytes();
-    if bytes.len() < 2 {
+    let (prefix, rest) = if let Some(rest) = text.strip_prefix('.') {
+        ('.', rest)
+    } else if let Some(rest) = text.strip_prefix('!') {
+        ('!', rest)
+    } else {
         return None;
-    }
-    let first = bytes[0];
-    if first != b'.' && first != b'!' {
-        return None;
-    }
-    let second = bytes[1];
+    };
+    let second = rest.chars().next()?;
     // Ignore repeated prefix (`..`, `!!`) or whitespace immediately after prefix (`. `).
-    if second == first || second == b' ' || second == b'\t' {
+    if second == prefix || second == ' ' || second == '\t' {
         return None;
     }
-    Some(&text[1..])
+    Some(rest)
 }
 
 /// Fast predicate used by chat ingress handlers to decide whether to route text
@@ -40,8 +39,8 @@ pub fn split_first_token_like_cpp(input: &str) -> Option<(&str, &str)> {
     if trimmed.is_empty() {
         return None;
     }
-    match trimmed.find(char::is_whitespace) {
-        Some(idx) => Some((&trimmed[..idx], trimmed[idx..].trim_start())),
+    match trimmed.split_once(char::is_whitespace) {
+        Some((token, rest)) => Some((token, rest.trim_start())),
         None => Some((trimmed, "")),
     }
 }
@@ -76,17 +75,22 @@ pub fn tokenize_gm_args_like_cpp(input: &str) -> Vec<String> {
         // Keep full WoW hyperlink (`|c...|H...|h[...]|h|r` or `|H...|h[...]|h`) intact.
         if chars[i] == '|' && i + 1 < chars.len() && matches!(chars[i + 1], 'c' | 'C' | 'H') {
             let start = i;
+            let mut saw_close_bracket = false;
             while i < chars.len() {
-                if chars[i] == '|' && i + 1 < chars.len() && chars[i + 1] == 'h' {
-                    // Check if we already passed `]` (closing `|h`), else continue through display text.
-                    let slice: String = chars[start..i].iter().collect();
-                    if slice.contains(']') {
+                if saw_close_bracket
+                    && chars[i] == '|'
+                    && i + 1 < chars.len()
+                    && chars[i + 1] == 'h'
+                {
+                    // Closing `|h` after `]`, plus optional trailing `|r`.
+                    i += 2;
+                    if i + 1 < chars.len() && chars[i] == '|' && chars[i + 1] == 'r' {
                         i += 2;
-                        if i + 1 < chars.len() && chars[i] == '|' && chars[i + 1] == 'r' {
-                            i += 2;
-                        }
-                        break;
                     }
+                    break;
+                }
+                if chars[i] == ']' {
+                    saw_close_bracket = true;
                 }
                 i += 1;
             }
@@ -111,8 +115,7 @@ pub fn parse_id_or_hyperlink_like_cpp(token: &str, expected_link_kind: &str) -> 
         return Some(direct);
     }
     let marker = format!("|H{expected_link_kind}:");
-    let idx = trimmed.find(&marker)?;
-    let rest = &trimmed[idx + marker.len()..];
+    let (_, rest) = trimmed.split_once(&marker)?;
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     if digits.is_empty() {
         return None;
@@ -376,5 +379,50 @@ mod tests {
         // Unauthorized command returns NotFound for stealth passthrough.
         let res = resolve_gm_command_like_cpp("tele dalaran", TEST_TABLE, |_| false);
         assert_eq!(res, GmCommandResolutionLikeCpp::NotFound);
+    }
+
+    #[test]
+    fn command_parser_handles_multibyte_utf8_and_malformed_hyperlinks_safely() {
+        assert_eq!(strip_gm_command_prefix_like_cpp(".привет"), Some("привет"));
+        assert_eq!(strip_gm_command_prefix_like_cpp("!ñ"), Some("ñ"));
+        assert_eq!(strip_gm_command_prefix_like_cpp(".😀"), Some("😀"));
+        assert_eq!(strip_gm_command_prefix_like_cpp(". привет"), None);
+        assert_eq!(strip_gm_command_prefix_like_cpp("привет"), None);
+
+        assert_eq!(
+            split_first_token_like_cpp("привет\u{00A0}мир"),
+            Some(("привет", "мир"))
+        );
+        assert_eq!(
+            split_first_token_like_cpp("español   texto"),
+            Some(("español", "texto"))
+        );
+        assert_eq!(split_first_token_like_cpp("😀"), Some(("😀", "")));
+
+        let tokens = tokenize_gm_args_like_cpp(
+            r#""Ciudad de Lunargenta" |cff71d5ff|Hspell:133|h[Огненный шар]|h|r |c1234567é"#,
+        );
+        assert_eq!(
+            tokens,
+            vec![
+                "Ciudad de Lunargenta",
+                "|cff71d5ff|Hspell:133|h[Огненный шар]|h|r",
+                "|c1234567é",
+            ]
+        );
+        assert_eq!(
+            parse_id_or_hyperlink_like_cpp(&tokens[1], "spell"),
+            Some(133)
+        );
+        assert_eq!(parse_id_or_hyperlink_like_cpp(&tokens[2], "spell"), None);
+        assert_eq!(parse_id_or_hyperlink_like_cpp("|Hspell:é", "spell"), None);
+        assert_eq!(
+            parse_id_or_hyperlink_like_cpp("|Hitem:49623:0|h[Agonía de Sombras]|h", "item"),
+            Some(49623)
+        );
+
+        // Repeated unclosed `|h` markers must terminate cleanly without panicking.
+        let malformed_tokens = tokenize_gm_args_like_cpp("|c|h|h|h|h |Hitem:1|h[é");
+        assert_eq!(malformed_tokens, vec!["|c|h|h|h|h |Hitem:1|h[é"]);
     }
 }

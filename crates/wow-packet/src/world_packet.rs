@@ -287,6 +287,55 @@ impl WorldPacket {
         Ok(())
     }
 
+    /// Read a wire-counted array after validating both the protocol maximum
+    /// and the remaining byte budget before allocating.
+    ///
+    /// When `min_elem_bytes > 0`, ensures `count * min_elem_bytes <= self.remaining()`
+    /// before calling `Vec::with_capacity(count)`. When `min_elem_bytes == 0`
+    /// (for bit-packed arrays), enforces `count <= max_count` and caps the
+    /// initial capacity reservation at `count.min(1024)`.
+    pub fn read_vec_bounded<T, F>(
+        &mut self,
+        count: usize,
+        max_count: usize,
+        min_elem_bytes: usize,
+        mut read_elem: F,
+    ) -> Result<Vec<T>, PacketError>
+    where
+        F: FnMut(&mut Self) -> Result<T, PacketError>,
+    {
+        if count > max_count {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: count,
+                max: max_count,
+            });
+        }
+
+        let capacity = if min_elem_bytes > 0 {
+            let Some(min_total_bytes) = count.checked_mul(min_elem_bytes) else {
+                return Err(PacketError::InvalidArrayCapacity {
+                    requested: count,
+                    max: max_count,
+                });
+            };
+            if min_total_bytes > self.remaining() {
+                return Err(PacketError::ReadPastEnd {
+                    wanted: min_total_bytes,
+                    available: self.remaining(),
+                });
+            }
+            count
+        } else {
+            count.min(1024)
+        };
+
+        let mut items = Vec::with_capacity(capacity);
+        for _ in 0..count {
+            items.push(read_elem(self)?);
+        }
+        Ok(items)
+    }
+
     // ── Primitive writes ──────────────────────────────────────────
 
     pub fn write_uint8(&mut self, v: u8) {
@@ -761,5 +810,62 @@ mod tests {
         pkt.reset_read();
         let read_back = pkt.read_packed_guid().unwrap();
         assert_eq!(read_back, guid);
+    }
+
+    #[test]
+    fn read_vec_bounded_rejects_over_max_and_truncated_payloads() {
+        let mut pkt = WorldPacket::from_bytes(&[1, 0, 0, 0]);
+        let err = pkt
+            .read_vec_bounded(u32::MAX as usize, 250, 4, WorldPacket::read_uint32)
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            PacketError::InvalidArrayCapacity {
+                requested,
+                max: 250
+            } if requested == u32::MAX as usize
+        ));
+
+        let err = pkt
+            .read_vec_bounded(2, 250, 4, WorldPacket::read_uint32)
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            PacketError::ReadPastEnd {
+                wanted: 8,
+                available: 4
+            }
+        ));
+
+        let values = pkt
+            .read_vec_bounded(1, 250, 4, WorldPacket::read_uint32)
+            .unwrap();
+        assert_eq!(values, vec![1]);
+    }
+
+    #[test]
+    fn read_vec_bounded_supports_bit_packed_zero_min_bytes() {
+        let mut pkt = WorldPacket::new_empty();
+        pkt.write_bit(true);
+        pkt.write_bit(false);
+        pkt.write_bit(true);
+        pkt.flush_bits();
+        pkt.reset_read();
+
+        let err = pkt
+            .read_vec_bounded(10, 8, 0, WorldPacket::read_bit)
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            PacketError::InvalidArrayCapacity {
+                requested: 10,
+                max: 8
+            }
+        ));
+
+        let bits = pkt
+            .read_vec_bounded(3, 8, 0, WorldPacket::read_bit)
+            .unwrap();
+        assert_eq!(bits, vec![true, false, true]);
     }
 }

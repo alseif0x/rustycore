@@ -6,8 +6,7 @@ use super::*;
 
 #[derive(Default)]
 pub struct RestConnectionState {
-    pub(super) bot_srp: Option<BotSrpState>,
-    pub(super) bnet_srp: Option<BnetRestSrpState>,
+    pub(super) bnet_srp_token: Option<String>,
 }
 
 pub(super) fn login_form_headers_like_cpp() -> Vec<(&'static str, String)> {
@@ -142,10 +141,14 @@ pub(super) fn extract_auth_ticket(headers: &HashMap<String, String>) -> Option<S
 }
 
 pub(super) fn make_login_ticket() -> String {
-    use rand::Rng;
     let mut bytes = [0u8; 20];
     rand::thread_rng().fill(&mut bytes);
     format!("TC-{}", hex_encode(&bytes))
+}
+
+pub(super) fn redact_login_ticket(ticket: &str) -> String {
+    let prefix: String = ticket.chars().take(7).collect();
+    format!("{prefix}*** (len={})", ticket.len())
 }
 
 pub(super) async fn create_login_ticket(
@@ -155,15 +158,15 @@ pub(super) async fn create_login_ticket(
     let ticket = make_login_ticket();
     store_login_ticket(state, account_id, &ticket).await?;
 
-    tracing::info!("Login ticket created for account_id={account_id}: {ticket}");
+    tracing::info!(
+        account_id,
+        ticket = %redact_login_ticket(&ticket),
+        "Login ticket created"
+    );
     Ok(ticket)
 }
 
-pub(super) async fn store_login_ticket(
-    state: &AppState,
-    account_id: u32,
-    ticket: &str,
-) -> anyhow::Result<()> {
+async fn store_login_ticket(state: &AppState, account_id: u32, ticket: &str) -> anyhow::Result<()> {
     let expiry = unix_timestamp() + state.ticket_duration;
 
     // UPD_BNET_AUTHENTICATION: SET LoginTicket = ?, LoginTicketExpiry = ? WHERE id = ?

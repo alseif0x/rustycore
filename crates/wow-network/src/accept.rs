@@ -7,6 +7,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::net::TcpListener;
 use tracing::{debug, error, info};
@@ -18,9 +19,28 @@ use wow_packet::packets::auth::{AuthContinuedSession, ConnectToKey, EnterEncrypt
 
 use crate::session_mgr::{InstanceLink, SessionManager};
 use crate::world_socket::{
-    AccountInfo, AccountLookup, SocketWriteFenceLikeCpp, WorldSocket, WorldSocketError,
-    sign_enable_encryption,
+    AccountInfo, AccountLookup, PRE_AUTH_TIMEOUT, SocketWriteFenceLikeCpp, WorldSocket,
+    WorldSocketError, sign_enable_encryption,
 };
+
+const ACCEPT_ERROR_BACKOFF: Duration = Duration::from_millis(50);
+
+fn is_pre_auth_scanner_error(err: &WorldSocketError) -> bool {
+    match err {
+        WorldSocketError::InvalidConnectionString
+        | WorldSocketError::PreAuthTimeout
+        | WorldSocketError::Closed => true,
+        WorldSocketError::Io(io_err) => matches!(
+            io_err.kind(),
+            std::io::ErrorKind::UnexpectedEof
+                | std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::ConnectionAborted
+                | std::io::ErrorKind::BrokenPipe
+                | std::io::ErrorKind::TimedOut
+        ),
+        _ => false,
+    }
+}
 
 /// C++ `SocketTimeOutTime{,Active}` represented in seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +147,7 @@ where
             Ok(conn) => conn,
             Err(e) => {
                 error!("Failed to accept connection: {e}");
+                tokio::time::sleep(ACCEPT_ERROR_BACKOFF).await;
                 continue;
             }
         };
@@ -142,13 +163,21 @@ where
 
             // Phase 1: Handshake (connection strings + auth challenge)
             if let Err(e) = socket.start().await {
-                error!("Handshake failed for {addr}: {e}");
+                if is_pre_auth_scanner_error(&e) {
+                    debug!("Handshake closed/rejected for {addr}: {e}");
+                } else {
+                    error!("Handshake failed for {addr}: {e}");
+                }
                 return;
             }
 
             // Phase 2: Authentication
             if let Err(e) = socket.authenticate(lookup.as_ref()).await {
-                error!("Authentication failed for {addr}: {e}");
+                if is_pre_auth_scanner_error(&e) {
+                    debug!("Pre-auth closed/timed out for {addr}: {e}");
+                } else {
+                    error!("Authentication failed for {addr}: {e}");
+                }
                 return;
             }
 
@@ -249,6 +278,7 @@ pub async fn start_instance_listener(
             Ok(conn) => conn,
             Err(e) => {
                 error!("Failed to accept instance connection: {e}");
+                tokio::time::sleep(ACCEPT_ERROR_BACKOFF).await;
                 continue;
             }
         };
@@ -257,13 +287,10 @@ pub async fn start_instance_listener(
 
         tokio::spawn(async move {
             if let Err(e) = handle_instance_connection(stream, addr, &mgr).await {
-                match e {
-                    WorldSocketError::Closed => {
-                        debug!("Instance client {addr} disconnected");
-                    }
-                    _ => {
-                        error!("Instance connection error for {addr}: {e}");
-                    }
+                if is_pre_auth_scanner_error(&e) {
+                    debug!("Instance client {addr} disconnected/rejected: {e}");
+                } else {
+                    error!("Instance connection error for {addr}: {e}");
                 }
             }
         });
@@ -283,7 +310,9 @@ async fn handle_instance_connection(
     socket.start().await?;
 
     // Phase 2: Read AuthContinuedSession (unencrypted)
-    let pkt = socket.read_unencrypted_packet().await?;
+    let pkt = tokio::time::timeout(PRE_AUTH_TIMEOUT, socket.read_unencrypted_packet())
+        .await
+        .map_err(|_| WorldSocketError::PreAuthTimeout)??;
     let opcode = pkt.opcode_raw();
 
     if opcode != ClientOpcodes::AuthContinuedSession as u16 {
@@ -308,90 +337,31 @@ async fn handle_instance_connection(
     let account_id = key.account_id;
     info!("Instance AuthContinuedSession from account {account_id} at {addr}");
 
-    // Phase 4: Validate against SessionManager
-    let validated = session_mgr
-        .validate_and_take(account_id, auth.key)
-        .map_err(|e| WorldSocketError::AuthFailed(format!("session manager: {e}")))?;
-
-    let session_key = &validated.session_key;
     let server_challenge = *socket.server_challenge();
 
-    // Phase 5: Validate HMAC-SHA256 digest
+    // Phase 4 & 5: Validate ConnectToKey + AuthContinuedSession HMAC-SHA256 digest
+    // atomically BEFORE removing the pending entry so unauthenticated probes
+    // cannot evict a legitimate player's ConnectTo handoff.
     // NOTE: AuthContinuedSession uses session_key DIRECTLY as HMAC key,
     // unlike AuthSession which uses SHA256(session_key).
     // C# ref: WorldSocket.cs HandleAuthContinuedSessionCallback line 777.
+    let validated = session_mgr
+        .validate_and_take_if(account_id, auth.key, |session_key| {
+            let mut hmac = HmacSha256::new(session_key);
+            hmac.update(&auth.key.to_le_bytes());
+            hmac.update(&auth.local_challenge);
+            hmac.update(&server_challenge);
+            hmac.update(&CONTINUED_SESSION_SEED);
+            let server_digest = hmac.finalize();
+            let diff = server_digest[..24]
+                .iter()
+                .zip(auth.digest.iter())
+                .fold(0u8, |acc, (&a, &b)| acc | (a ^ b));
+            diff == 0
+        })
+        .map_err(|e| WorldSocketError::AuthFailed(format!("session manager: {e}")))?;
 
-    // DEBUG: Log all HMAC inputs for comparison with C# server
-    info!(
-        "[DEBUG-HMAC] sessionKey({}): {}",
-        session_key.len(),
-        session_key
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-    info!(
-        "[DEBUG-HMAC] authKey(i64): {} bytes: {}",
-        auth.key,
-        auth.key
-            .to_le_bytes()
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-    info!(
-        "[DEBUG-HMAC] localChallenge({}): {}",
-        auth.local_challenge.len(),
-        auth.local_challenge
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-    info!(
-        "[DEBUG-HMAC] serverChallenge({}): {}",
-        server_challenge.len(),
-        server_challenge
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-    info!(
-        "[DEBUG-HMAC] continuedSeed: {}",
-        CONTINUED_SESSION_SEED
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-
-    let mut hmac = HmacSha256::new(session_key);
-    hmac.update(&auth.key.to_le_bytes());
-    hmac.update(&auth.local_challenge);
-    hmac.update(&server_challenge);
-    hmac.update(&CONTINUED_SESSION_SEED);
-    let server_digest = hmac.finalize();
-
-    info!(
-        "[DEBUG-HMAC] serverDigest: {}",
-        server_digest
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-    info!(
-        "[DEBUG-HMAC] clientDigest({}): {}",
-        auth.digest.len(),
-        auth.digest
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect::<String>()
-    );
-
-    if server_digest[..24] != auth.digest {
-        return Err(WorldSocketError::AuthFailed(
-            "AuthContinuedSession HMAC digest mismatch".into(),
-        ));
-    }
-
+    let session_key = &validated.session_key;
     debug!("Instance HMAC validated for account {account_id}");
 
     // Phase 6: Derive encryption key
@@ -412,10 +382,17 @@ async fn handle_instance_connection(
         signature,
         enabled: true,
     };
-    socket.send_unencrypted_packet(&enter_encrypted).await?;
+    tokio::time::timeout(
+        PRE_AUTH_TIMEOUT,
+        socket.send_unencrypted_packet(&enter_encrypted),
+    )
+    .await
+    .map_err(|_| WorldSocketError::PreAuthTimeout)??;
 
     // Phase 8: Wait for EnterEncryptedModeAck
-    let ack_pkt = socket.read_unencrypted_packet().await?;
+    let ack_pkt = tokio::time::timeout(PRE_AUTH_TIMEOUT, socket.read_unencrypted_packet())
+        .await
+        .map_err(|_| WorldSocketError::PreAuthTimeout)??;
     let ack_opcode = ack_pkt.opcode_raw();
     if ack_opcode != ClientOpcodes::EnterEncryptedModeAck as u16 {
         return Err(WorldSocketError::AuthFailed(format!(

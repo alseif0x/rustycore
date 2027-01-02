@@ -81,15 +81,14 @@ impl ClientPacket for ReorderCharacters {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = pkt.read_bits(9)? as usize;
-        let mut entries = Vec::with_capacity(count.min(200));
-        for _ in 0..count {
-            let player_guid = pkt.read_packed_guid()?;
-            let new_position = pkt.read_uint8()?;
-            entries.push(ReorderCharacterInfo {
+        let entries = pkt.read_vec_bounded(count, 200, 3, |p| {
+            let player_guid = p.read_packed_guid()?;
+            let new_position = p.read_uint8()?;
+            Ok(ReorderCharacterInfo {
                 player_guid,
                 new_position,
-            });
-        }
+            })
+        })?;
         Ok(Self { entries })
     }
 }
@@ -195,14 +194,24 @@ impl ClientPacket for CharRaceOrFactionChange {
         let race_id = pkt.read_uint8()?;
         let initial_race_id = pkt.read_uint8()?;
         let cust_count = pkt.read_uint32()? as usize;
-        let name = pkt.read_string(name_len)?;
-        let mut customizations = Vec::with_capacity(cust_count.min(256));
-        for _ in 0..cust_count {
-            customizations.push(ChrCustomizationChoice {
-                option_id: pkt.read_int32()?,
-                choice_id: pkt.read_int32()?,
+        if cust_count > crate::packets::character::MAX_CHR_CUSTOMIZATIONS_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: cust_count,
+                max: crate::packets::character::MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
             });
         }
+        let name = pkt.read_string(name_len)?;
+        let mut customizations = pkt.read_vec_bounded(
+            cust_count,
+            crate::packets::character::MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            8,
+            |p| {
+                Ok(ChrCustomizationChoice {
+                    option_id: p.read_int32()?,
+                    choice_id: p.read_int32()?,
+                })
+            },
+        )?;
         customizations.sort_by_key(|c| c.option_id);
         Ok(Self {
             faction_change,

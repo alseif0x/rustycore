@@ -133,25 +133,23 @@ impl ClientPacket for AuctionListItemsRequest {
         };
 
         // 0x140750211..0x1407502e2: class_filters array.
-        let mut class_filters = Vec::with_capacity(class_filters_len);
-        for _ in 0..class_filters_len {
-            let item_class = pkt.read_int32()?;
-            let sub_count = pkt.read_bits(5)? as usize;
-            pkt.reset_bits();
-            let mut sub_class_filters = Vec::with_capacity(sub_count);
-            for _ in 0..sub_count {
-                let inv_type_mask = pkt.read_uint64()?;
-                let item_subclass = pkt.read_int32()?;
-                sub_class_filters.push(AuctionListFilterSubClass {
+        let class_filters = pkt.read_vec_bounded(class_filters_len, 7, 5, |p| {
+            let item_class = p.read_int32()?;
+            let sub_count = p.read_bits(5)? as usize;
+            p.reset_bits();
+            let sub_class_filters = p.read_vec_bounded(sub_count, 31, 12, |p2| {
+                let inv_type_mask = p2.read_uint64()?;
+                let item_subclass = p2.read_int32()?;
+                Ok(AuctionListFilterSubClass {
                     inv_type_mask,
                     item_subclass,
-                });
-            }
-            class_filters.push(AuctionListFilterClass {
+                })
+            })?;
+            Ok(AuctionListFilterClass {
                 item_class,
                 sub_class_filters,
-            });
-        }
+            })
+        })?;
 
         // 0x1407502ef..0x14075030f: trailing sort data length + raw bytes.
         let data_len = pkt.read_uint32()? as usize;
@@ -236,10 +234,7 @@ impl ClientPacket for AuctionListBidderItemsRequest {
         } else {
             None
         };
-        let mut outbid_ids = Vec::with_capacity(outbid_count);
-        for _ in 0..outbid_count {
-            outbid_ids.push(pkt.read_uint32()?);
-        }
+        let outbid_ids = pkt.read_vec_bounded(outbid_count, 127, 4, WorldPacket::read_uint32)?;
 
         Ok(Self {
             auctioneer,
@@ -374,10 +369,7 @@ impl ClientPacket for AuctionSellItem {
         } else {
             None
         };
-        let mut items = Vec::with_capacity(item_count);
-        for _ in 0..item_count {
-            items.push(AuctionItemForSale::read(pkt)?);
-        }
+        let items = pkt.read_vec_bounded(item_count, 63, 6, AuctionItemForSale::read)?;
 
         Ok(Self {
             auctioneer,

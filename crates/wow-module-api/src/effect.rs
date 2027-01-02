@@ -3,11 +3,12 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Typed hook effects and their all-or-nothing validation.
+//! Typed hook effects and their per-module all-or-nothing validation.
 //!
 //! Every hook family returns its effects as one batch, recorded per module in
-//! dispatch order. The owner validates the whole batch before applying any of
-//! it, so one invalid effect discards the batch instead of half-applying it.
+//! dispatch order. Each module's queued effects are validated atomically before
+//! being merged into the shared batch, so one invalid effect discards only the
+//! offending module's effects instead of dropping healthy sibling modules.
 
 use std::fmt;
 
@@ -16,7 +17,17 @@ use crate::registry::ModuleId;
 /// C++ `ChatHandler::PSendSysMessage` carries one line at a time; the server
 /// splits on newline before sending. Keep the limit well inside that so a
 /// module cannot smuggle a multi-kilobyte packet through the hook.
-pub(crate) const MAX_SYSTEM_MESSAGE_BYTES: usize = 255;
+pub const MAX_SYSTEM_MESSAGE_BYTES: usize = 255;
+
+/// Whether `text` satisfies the bounded system-message rules: non-empty, at
+/// most [`MAX_SYSTEM_MESSAGE_BYTES`] UTF-8 bytes, and no control characters
+/// other than `'\n'` (which C++ splits into lines before sending).
+#[must_use]
+pub fn is_valid_system_message_text(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= MAX_SYSTEM_MESSAGE_BYTES
+        && !text.chars().any(|c| c.is_control() && c != '\n')
+}
 
 /// A notification effect: what a confirmed-result hook may request.
 ///
@@ -125,10 +136,9 @@ impl<E> EffectBatch<E> {
         self.entries.push((module, effect));
     }
 
-    /// Drop everything recorded after `len`: the effects a failed callback
-    /// queued before it panicked.
-    pub(crate) fn truncate(&mut self, len: usize) {
-        self.entries.truncate(len);
+    /// Merge a validated per-module scratch batch into the dispatch batch.
+    pub(crate) fn extend(&mut self, other: Self) {
+        self.entries.extend(other.entries);
     }
 
     #[must_use]
@@ -180,13 +190,36 @@ impl<'a> ScopedEffects<'a> {
 
 /// What one dispatch returns to the owner.
 ///
-/// `effects` is the validated batch, or the first validation error, in which
-/// case nothing may be applied. `disabled` names every module whose callback
-/// panicked during this dispatch: the effects it queued in that callback were
-/// discarded and the registry disabled it for the rest of the process.
+/// Each module's queued effects are validated independently: valid per-module
+/// batches are merged into `effects`, while an invalid module batch is
+/// discarded and recorded in `rejected` without dropping healthy sibling
+/// modules' effects. When no valid effects were produced and at least one
+/// module batch failed validation, `effects` returns `Err` with the first
+/// rejection so single-module callers still observe the error directly.
+/// `disabled` names every module whose callback panicked during this dispatch:
+/// its effects were discarded and the registry disabled it for the rest of the
+/// process.
 #[derive(Debug)]
 #[must_use]
 pub struct HookOutcome<E> {
     pub effects: Result<EffectBatch<E>, ModuleEffectError>,
     pub disabled: Vec<ModuleId>,
+    pub rejected: Vec<ModuleEffectError>,
+}
+
+pub(crate) fn finish_dispatch<E>(
+    batch: EffectBatch<E>,
+    disabled: Vec<ModuleId>,
+    rejected: Vec<ModuleEffectError>,
+) -> HookOutcome<E> {
+    let effects = if batch.is_empty() && !rejected.is_empty() {
+        Err(rejected[0].clone())
+    } else {
+        Ok(batch)
+    };
+    HookOutcome {
+        effects,
+        disabled,
+        rejected,
+    }
 }

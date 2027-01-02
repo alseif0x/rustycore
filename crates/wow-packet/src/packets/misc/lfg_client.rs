@@ -37,10 +37,7 @@ impl ClientPacket for DfJoin {
         } else {
             None
         };
-        let mut slots = Vec::with_capacity(count);
-        for _ in 0..count {
-            slots.push(pkt.read_uint32()?);
-        }
+        let slots = pkt.read_vec_bounded(count, 50, 4, WorldPacket::read_uint32)?;
         Ok(Self {
             queue_as_group,
             unknown,

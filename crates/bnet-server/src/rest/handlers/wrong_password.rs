@@ -10,13 +10,13 @@ pub(super) async fn apply_wrong_password_policy_like_cpp(
     email: &str,
     failed_logins: u32,
     is_banned: bool,
-    headers: &HashMap<String, String>,
+    remote_ip: IpAddr,
 ) {
     if is_banned {
         return;
     }
 
-    let remote_ip = wrong_password_remote_ip_like_cpp(state, headers);
+    let remote_ip = wrong_password_remote_ip_like_cpp(remote_ip);
     if state.wrong_pass_logging {
         tracing::debug!(
             "[{}, Account {}, Id {}] Attempted to connect with wrong password!",
@@ -72,22 +72,6 @@ pub(super) async fn apply_wrong_password_policy_like_cpp(
     }
 }
 
-fn wrong_password_remote_ip_like_cpp(
-    state: &AppState,
-    headers: &HashMap<String, String>,
-) -> String {
-    wrong_password_remote_ip_from_headers_like_cpp(headers, &state.external_address)
-}
-
-pub(super) fn wrong_password_remote_ip_from_headers_like_cpp(
-    headers: &HashMap<String, String>,
-    fallback: &str,
-) -> String {
-    headers
-        .get("x-forwarded-for")
-        .and_then(|value| value.split(',').next())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or(fallback)
-        .to_string()
+pub(super) fn wrong_password_remote_ip_like_cpp(remote_ip: IpAddr) -> String {
+    remote_ip.to_string()
 }

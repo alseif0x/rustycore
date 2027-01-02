@@ -10,7 +10,7 @@ pub(super) fn json_response<T: serde::Serialize>(value: T) -> HttpResponse {
     json_response_with_content_type(value, "application/json;charset=utf-8")
 }
 
-pub(super) fn json_response_with_content_type<T: serde::Serialize>(
+fn json_response_with_content_type<T: serde::Serialize>(
     value: T,
     content_type: &'static str,
 ) -> HttpResponse {
@@ -36,7 +36,7 @@ pub(super) fn json_error_response(
     )
 }
 
-pub(super) fn json_error_response_with_content_type(
+fn json_error_response_with_content_type(
     status_code: u16,
     status_text: &'static str,
     error: &str,
@@ -48,15 +48,6 @@ pub(super) fn json_error_response_with_content_type(
         status_text,
         headers: vec![("Content-Type", content_type.to_string())],
         body,
-    }
-}
-
-pub(super) fn empty_response(status_code: u16, status_text: &'static str) -> HttpResponse {
-    HttpResponse {
-        status_code,
-        status_text,
-        headers: vec![],
-        body: String::new(),
     }
 }
 

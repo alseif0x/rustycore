@@ -48,8 +48,8 @@ pub use creature::{
 };
 pub use decision::ChatDecision;
 pub use effect::{
-    EffectBatch, HookOutcome, ModuleEffectError, NotificationEffect, PlayerLoginEffect,
-    PlayerLoginEffects, ScopedEffects,
+    EffectBatch, HookOutcome, MAX_SYSTEM_MESSAGE_BYTES, ModuleEffectError, NotificationEffect,
+    PlayerLoginEffect, PlayerLoginEffects, ScopedEffects, is_valid_system_message_text,
 };
 pub use encounter::{
     EncounterActionError, EncounterCommittedEffect, EncounterHost, EncounterId,

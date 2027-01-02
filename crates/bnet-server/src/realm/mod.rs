@@ -496,11 +496,15 @@ pub async fn init_realm_manager(state: Arc<AppState>, update_interval_secs: u64)
     // Initial realm load
     update_realms(&state).await?;
 
+    let Some(update_interval) = realm_update_interval_duration(update_interval_secs) else {
+        tracing::info!("RealmsStateUpdateDelay is 0; periodic realm list updates disabled");
+        return Ok(());
+    };
+
     // Start periodic update timer
     let state_clone = Arc::clone(&state);
     tokio::spawn(async move {
-        let mut interval =
-            tokio::time::interval(std::time::Duration::from_secs(update_interval_secs));
+        let mut interval = tokio::time::interval(update_interval);
         loop {
             interval.tick().await;
             if let Err(e) = update_realms(&state_clone).await {
@@ -510,6 +514,14 @@ pub async fn init_realm_manager(state: Arc<AppState>, update_interval_secs: u64)
     });
 
     Ok(())
+}
+
+fn realm_update_interval_duration(interval_secs: u64) -> Option<std::time::Duration> {
+    if interval_secs == 0 {
+        None
+    } else {
+        Some(std::time::Duration::from_secs(interval_secs))
+    }
 }
 
 async fn load_build_info(state: &AppState) -> Result<()> {
@@ -696,7 +708,7 @@ fn parse_hotfix_version_like_cpp(hotfix: &str) -> [u8; 4] {
 
 fn parse_auth_seed_like_cpp(hex: &str) -> [u8; 16] {
     let mut bytes = [0; 16];
-    if hex.len() != bytes.len() * 2 {
+    if hex.len() != bytes.len() * 2 || !hex.is_ascii() {
         return bytes;
     }
 

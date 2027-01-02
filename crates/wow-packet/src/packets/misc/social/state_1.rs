@@ -246,6 +246,9 @@ impl SupportTicketChatLine {
     }
 }
 
+/// C++ `Array<SupportTicketChatLine, 255>` / `Array<SupportTicketHorusChatLine, 255>` cap (`TicketPackets.h:119,145`).
+pub const MAX_SUPPORT_TICKET_CHAT_LINES_LIKE_CPP: usize = 255;
+
 /// C++ `WorldPackets::Ticket::SupportTicketChatLog`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SupportTicketChatLog {
@@ -256,12 +259,20 @@ pub struct SupportTicketChatLog {
 impl SupportTicketChatLog {
     pub(in crate::packets::misc) fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let lines_count = pkt.read_uint32()? as usize;
+        if lines_count > MAX_SUPPORT_TICKET_CHAT_LINES_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: lines_count,
+                max: MAX_SUPPORT_TICKET_CHAT_LINES_LIKE_CPP,
+            });
+        }
         let has_report_line_index = pkt.read_bit()?;
         pkt.reset_bits();
-        let mut lines = Vec::with_capacity(lines_count);
-        for _ in 0..lines_count {
-            lines.push(SupportTicketChatLine::read(pkt)?);
-        }
+        let lines = pkt.read_vec_bounded(
+            lines_count,
+            MAX_SUPPORT_TICKET_CHAT_LINES_LIKE_CPP,
+            10,
+            SupportTicketChatLine::read,
+        )?;
         let report_line_index = if has_report_line_index {
             Some(pkt.read_uint32()?)
         } else {
@@ -351,10 +362,12 @@ pub struct SupportTicketHorusChatLog {
 impl SupportTicketHorusChatLog {
     pub(in crate::packets::misc) fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let lines_count = pkt.read_uint32()? as usize;
-        let mut lines = Vec::with_capacity(lines_count);
-        for _ in 0..lines_count {
-            lines.push(SupportTicketHorusChatLine::read(pkt)?);
-        }
+        let lines = pkt.read_vec_bounded(
+            lines_count,
+            MAX_SUPPORT_TICKET_CHAT_LINES_LIKE_CPP,
+            12,
+            SupportTicketHorusChatLine::read,
+        )?;
         Ok(Self { lines })
     }
 }

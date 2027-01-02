@@ -203,7 +203,7 @@ impl PlayerLoginModule for Invalid {
 }
 
 #[test]
-fn an_invalid_batch_applies_nothing_and_the_login_continues() {
+fn an_invalid_module_batch_is_discarded_without_blocking_healthy_siblings() {
     let (mut session, send_rx) = make_session();
     let (good, probes) = probe("ok", None);
     let mut registry = ModuleRegistry::new();
@@ -214,9 +214,10 @@ fn an_invalid_batch_applies_nothing_and_the_login_continues() {
     session.player_login_hook_like_cpp(&event(false));
 
     assert_eq!(probes.calls.load(Ordering::SeqCst), 1);
-    assert!(
-        send_rx.is_empty(),
-        "one invalid effect discards the whole batch, the good one included"
+    assert_eq!(
+        system_texts(&send_rx, &session),
+        vec!["ok"],
+        "an invalid module batch must be rejected in isolation without dropping healthy sibling effects"
     );
 }
 

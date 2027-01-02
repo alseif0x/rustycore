@@ -5,7 +5,10 @@
 
 //! Core Wasm Module ABI v1 constants, capability validation, and wire decoding (#583 M4).
 
-use wow_module_api::{ChatKind, XpGainSource, XpPolicyContribution};
+use wow_module_api::{
+    ChatKind, MAX_SYSTEM_MESSAGE_BYTES, XpGainSource, XpPolicyContribution,
+    is_valid_system_message_text,
+};
 
 /// Supported Core Wasm ABI version (`rustycore_abi_version()`).
 pub const CORE_WASM_ABI_VERSION: i32 = 1;
@@ -106,4 +109,22 @@ pub(crate) fn encode_chat_kind(kind: ChatKind) -> i32 {
         ChatKind::Whisper => 7,
         _ => 255,
     }
+}
+
+/// Validate a guest-emitted self-directed system message against the effective
+/// byte limit (`min(max_message_bytes, MAX_SYSTEM_MESSAGE_BYTES)`) and
+/// `wow-module-api`'s empty / control-character rules (`'\n'` allowed).
+///
+/// Returns negative error codes matching the host-call ABI:
+/// - `-1`: empty or exceeds the byte limit
+/// - `-4`: contains forbidden control characters
+pub(crate) fn validate_guest_self_message(text: &str, max_message_bytes: usize) -> Result<(), i32> {
+    let effective_max = max_message_bytes.min(MAX_SYSTEM_MESSAGE_BYTES);
+    if text.is_empty() || text.len() > effective_max {
+        return Err(-1);
+    }
+    if !is_valid_system_message_text(text) {
+        return Err(-4);
+    }
+    Ok(())
 }

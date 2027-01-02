@@ -27,7 +27,7 @@ use wow_module_api::{
 
 use crate::abi::{
     CORE_WASM_ABI_VERSION, WasmCapabilities, decode_xp_contribution, encode_chat_kind,
-    encode_xp_source,
+    encode_xp_source, validate_guest_self_message,
 };
 use crate::{WasmExecutionLimits, WasmModuleError};
 
@@ -158,8 +158,9 @@ fn build_component_linker(
             if !state.consume_action() {
                 return Ok((-2,));
             }
-            if message.len() > state.limits.max_message_bytes {
-                return Ok((-1,));
+            if let Err(code) = validate_guest_self_message(&message, state.limits.max_message_bytes)
+            {
+                return Ok((code,));
             }
             state.pending_messages.push(message);
             Ok((0,))
@@ -473,5 +474,112 @@ impl WasmComponentLoadedModule {
     ) -> Result<(), ModuleRegistrationError> {
         let (descriptor, hooks) = self.into_hooks();
         registry.register_module(descriptor, hooks)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wow_module_api::{MAX_SYSTEM_MESSAGE_BYTES, ModuleVersion, NotificationEffect, ObjectGuid};
+
+    #[test]
+    fn wit_host_rejects_overlong_empty_and_control_char_messages_at_boundary() {
+        let overlong = "b".repeat(MAX_SYSTEM_MESSAGE_BYTES + 1);
+        let wat = format!(
+            r#"
+            (component
+              (import "rustycore:module/host@0.1.0"
+                (instance $host
+                  (export "emit-self-message" (func (param "message" string) (result s32)))
+                )
+              )
+              (core module $mem_mod
+                (memory (export "memory") 1)
+                (data (i32.const 0) "{overlong}")
+                (data (i32.const 300) "bad\07bell")
+                (data (i32.const 320) "wit\0aok")
+                (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32)
+                  (i32.const 1024))
+              )
+              (core instance $mem_inst (instantiate $mem_mod))
+              (alias core export $mem_inst "memory" (core memory $mem))
+              (alias export $host "emit-self-message" (func $host_emit_fn))
+              (core func $host_emit
+                (canon lower (func $host_emit_fn) (memory $mem) string-encoding=utf8)
+              )
+              (core module $logic
+                (import "env" "emit" (func $emit (param i32 i32) (result i32)))
+                (func (export "abi-version") (result i32) (i32.const 1))
+                (func (export "capabilities") (result i32) (i32.const 2))
+                (func (export "on-player-login") (param i64 i32 i32 i32) (result i32)
+                  (if (i32.ne (call $emit (i32.const 0) (i32.const 256)) (i32.const -1))
+                    (then (return (i32.const 20))))
+                  (if (i32.ne (call $emit (i32.const 0) (i32.const 0)) (i32.const -1))
+                    (then (return (i32.const 21))))
+                  (if (i32.ne (call $emit (i32.const 300) (i32.const 8)) (i32.const -4))
+                    (then (return (i32.const 22))))
+                  (if (i32.ne (call $emit (i32.const 320) (i32.const 6)) (i32.const 0))
+                    (then (return (i32.const 23))))
+                  (i32.const 0))
+              )
+              (core instance $logic_inst
+                (instantiate $logic
+                  (with "env" (instance (export "emit" (func $host_emit))))
+                )
+              )
+              (func (export "abi-version") (result u32)
+                (canon lift (core func $logic_inst "abi-version")))
+              (func (export "capabilities") (result u32)
+                (canon lift (core func $logic_inst "capabilities")))
+              (func (export "on-player-login")
+                (param "player-guid" u64)
+                (param "level" u8)
+                (param "map-id" u32)
+                (param "first-login" bool)
+                (result s32)
+                (canon lift (core func $logic_inst "on-player-login")))
+            )
+            "#
+        );
+
+        let mut registry = ModuleRegistry::new();
+        let runtime = Arc::clone(registry.runtime());
+        let descriptor = ModuleDescriptor::new(
+            "wit.msg_bounds",
+            ModuleVersion {
+                major: 1,
+                minor: 0,
+                patch: 0,
+            },
+            "WIT Message Bounds",
+        )
+        .expect("descriptor");
+        WasmComponentLoadedModule::load(
+            descriptor,
+            wat.as_bytes(),
+            runtime,
+            WasmExecutionLimits::default(),
+        )
+        .expect("load wit component")
+        .register_into(&mut registry)
+        .expect("register");
+
+        let outcome = registry.dispatch_player_login_outcome(&PlayerLoginSnapshot {
+            guid: ObjectGuid::create_player(1, 12),
+            name: "WitTester".to_owned(),
+            race: 1,
+            class: 1,
+            level: 10,
+            map_id: 0,
+            first_login: false,
+        });
+        assert!(outcome.disabled.is_empty());
+        assert!(outcome.rejected.is_empty());
+        let effects = outcome.effects.expect("valid messages only");
+        let texts: Vec<&str> = effects
+            .iter()
+            .map(|(_, NotificationEffect::SendSystemMessageSelf { text })| text.as_str())
+            .collect();
+        assert_eq!(texts, vec!["wit\nok"]);
     }
 }

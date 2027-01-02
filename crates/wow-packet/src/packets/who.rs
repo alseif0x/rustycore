@@ -104,13 +104,12 @@ impl ClientPacket for WhoRequestPkt {
         let has_server_info = pkt.read_bit()?;
         pkt.reset_bits();
 
-        let mut words = Vec::with_capacity(words_count);
-        for _ in 0..words_count {
-            let wlen = pkt.read_bits(7)? as usize;
-            let word = pkt.read_string(wlen)?;
-            pkt.reset_bits();
-            words.push(word);
-        }
+        let words = pkt.read_vec_bounded(words_count, 7, 1, |p| {
+            let wlen = p.read_bits(7)? as usize;
+            let word = p.read_string(wlen)?;
+            p.reset_bits();
+            Ok(word)
+        })?;
 
         let name = pkt.read_string(name_len)?;
         let virtual_realm_name = pkt.read_string(virtual_realm_name_len)?;
@@ -130,10 +129,7 @@ impl ClientPacket for WhoRequestPkt {
         let request_id = pkt.read_uint32()?;
         let origin = pkt.read_int32()?;
 
-        let mut areas = Vec::with_capacity(areas_count);
-        for _ in 0..areas_count {
-            areas.push(pkt.read_int32()?);
-        }
+        let areas = pkt.read_vec_bounded(areas_count, 15, 4, WorldPacket::read_int32)?;
 
         Ok(Self {
             areas,

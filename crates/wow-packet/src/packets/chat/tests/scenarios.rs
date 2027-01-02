@@ -573,3 +573,19 @@ fn chat_pkt_to_bytes_with_achievement_sets_guild_and_achievement_id() {
     assert_eq!(r.read_string(9).unwrap(), "earned %s");
     assert!(r.is_empty());
 }
+
+#[test]
+fn chat_register_addon_prefixes_rejects_oversized_count_with_invalid_array_capacity() {
+    for bad_count in [ChatRegisterAddonPrefixes::MAX_PREFIXES as u32 + 1, u32::MAX] {
+        let mut writer = WorldPacket::new_empty();
+        writer.write_uint32(bad_count);
+
+        let mut reader = WorldPacket::from_bytes(writer.data());
+        let err = ChatRegisterAddonPrefixes::read(&mut reader).unwrap_err();
+        assert!(matches!(
+            err,
+            PacketError::InvalidArrayCapacity { requested, max }
+                if requested == bad_count as usize && max == ChatRegisterAddonPrefixes::MAX_PREFIXES
+        ));
+    }
+}

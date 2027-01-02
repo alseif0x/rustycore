@@ -111,7 +111,7 @@ fn the_world_family_dispatches_each_hook_with_typed_world_effects() {
 }
 
 #[test]
-fn an_invalid_world_announcement_rejects_the_whole_batch() {
+fn an_invalid_world_announcement_discards_only_the_offending_module() {
     struct Bad;
     impl WorldModule for Bad {
         fn on_startup(&self, _s: &WorldStartupSnapshot, e: &mut WorldEffects<'_>) {
@@ -124,10 +124,17 @@ fn an_invalid_world_announcement_rejects_the_whole_batch() {
         ("zulu.bad", std::sync::Arc::new(Bad) as _),
     ]);
     let outcome = registry.dispatch_world_startup(&WorldStartupSnapshot::new("RustyCore", 1, 2));
-    let error = outcome
+    assert_eq!(outcome.rejected.len(), 1);
+    assert!(
+        outcome.rejected[0].to_string().contains("zulu.bad"),
+        "{}",
+        outcome.rejected[0]
+    );
+    let effects = outcome
         .effects
-        .expect_err("an over-long announcement rejects the batch");
-    assert!(error.to_string().contains("zulu.bad"), "{error}");
+        .expect("healthy sibling world effects must be preserved");
+    let authors: Vec<_> = effects.iter().map(|(m, _)| m.as_str()).collect();
+    assert_eq!(authors, vec!["alpha.world"]);
 }
 
 #[test]

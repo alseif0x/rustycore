@@ -377,6 +377,9 @@ impl ClientPacket for EnumCharacters {
 
 // ── Client: CreateCharacter (CMSG 0x3645) ───────────────────────────
 
+/// C++ `Array<ChrCustomizationChoice, 250>` cap (`CharacterPackets.h`).
+pub const MAX_CHR_CUSTOMIZATIONS_LIKE_CPP: usize = 250;
+
 /// Customization choice for character creation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChrCustomizationChoice {
@@ -398,16 +401,26 @@ impl ClientPacket for AlterAppearance {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let customization_count = pkt.read_uint32()? as usize;
+        if customization_count > MAX_CHR_CUSTOMIZATIONS_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: customization_count,
+                max: MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            });
+        }
         let new_sex = pkt.read_uint8()?;
         let customized_race = pkt.read_int32()?;
         let customized_chr_model_id = pkt.read_int32()?;
-        let mut customizations = Vec::with_capacity(customization_count);
-        for _ in 0..customization_count {
-            customizations.push(ChrCustomizationChoice {
-                option_id: pkt.read_int32()?,
-                choice_id: pkt.read_int32()?,
-            });
-        }
+        let mut customizations = pkt.read_vec_bounded(
+            customization_count,
+            MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            8,
+            |p| {
+                Ok(ChrCustomizationChoice {
+                    option_id: p.read_int32()?,
+                    choice_id: p.read_int32()?,
+                })
+            },
+        )?;
         customizations.sort_by_key(|choice| choice.option_id);
 
         Ok(Self {
@@ -430,13 +443,17 @@ impl ClientPacket for ConfirmBarbersChoice {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let customization_count = pkt.read_uint32()? as usize;
-        let mut customizations = Vec::with_capacity(customization_count);
-        for _ in 0..customization_count {
-            customizations.push(ChrCustomizationChoice {
-                option_id: pkt.read_uint32()? as i32,
-                choice_id: pkt.read_uint32()? as i32,
-            });
-        }
+        let customizations = pkt.read_vec_bounded(
+            customization_count,
+            MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            8,
+            |p| {
+                Ok(ChrCustomizationChoice {
+                    option_id: p.read_uint32()? as i32,
+                    choice_id: p.read_uint32()? as i32,
+                })
+            },
+        )?;
 
         Ok(Self { customizations })
     }
@@ -543,6 +560,12 @@ impl ClientPacket for CreateCharacter {
         let class = packet.read_uint8()?;
         let sex = packet.read_int8()?;
         let customization_count = packet.read_uint32()? as usize;
+        if customization_count > MAX_CHR_CUSTOMIZATIONS_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: customization_count,
+                max: MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            });
+        }
 
         let name = packet.read_string(name_len)?;
 
@@ -552,13 +575,17 @@ impl ClientPacket for CreateCharacter {
             None
         };
 
-        let mut customizations = Vec::with_capacity(customization_count);
-        for _ in 0..customization_count {
-            customizations.push(ChrCustomizationChoice {
-                option_id: packet.read_int32()?,
-                choice_id: packet.read_int32()?,
-            });
-        }
+        let mut customizations = packet.read_vec_bounded(
+            customization_count,
+            MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            8,
+            |p| {
+                Ok(ChrCustomizationChoice {
+                    option_id: p.read_int32()?,
+                    choice_id: p.read_int32()?,
+                })
+            },
+        )?;
         customizations.sort_by_key(|choice| choice.option_id);
 
         Ok(CreateCharacter {
@@ -667,13 +694,17 @@ impl ClientPacket for CharCustomize {
         let guid = packet.read_guid()?;
         let sex_id = packet.read_uint8()?;
         let customization_count = packet.read_uint32()? as usize;
-        let mut customizations = Vec::with_capacity(customization_count);
-        for _ in 0..customization_count {
-            customizations.push(ChrCustomizationChoice {
-                option_id: packet.read_int32()?,
-                choice_id: packet.read_int32()?,
-            });
-        }
+        let mut customizations = packet.read_vec_bounded(
+            customization_count,
+            MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            8,
+            |p| {
+                Ok(ChrCustomizationChoice {
+                    option_id: p.read_int32()?,
+                    choice_id: p.read_int32()?,
+                })
+            },
+        )?;
         customizations.sort_by_key(|choice| choice.option_id);
         let name_len = packet.read_bits(6)? as usize;
         let name = packet.read_string(name_len)?;

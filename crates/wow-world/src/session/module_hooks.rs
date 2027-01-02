@@ -354,8 +354,9 @@ fn log_disabled_like_cpp(hook: &'static str, disabled: &[wow_module_api::ModuleI
 
 /// Apply a validated notification batch to the session's own player.
 ///
-/// The batch is all or nothing: a validation error applies none of it. A
-/// module a panic disabled is logged once, here, with the hook that hit it.
+/// Each module's batch is validated atomically in isolation so an invalid
+/// sibling never blocks healthy modules. Disabled and rejected modules are
+/// logged here with the hook that hit them.
 fn apply_notifications_like_cpp(
     publication: PacketPublicationAccessLikeCpp<'_>,
     hook: &'static str,
@@ -364,6 +365,9 @@ fn apply_notifications_like_cpp(
     log_disabled_like_cpp(hook, &outcome.disabled);
     match outcome.effects {
         Ok(effects) => {
+            for error in &outcome.rejected {
+                warn!(%error, hook, "module effect batch rejected; healthy sibling effects preserved");
+            }
             for (module, effect) in effects.iter() {
                 match effect {
                     NotificationEffect::SendSystemMessageSelf { text } => {

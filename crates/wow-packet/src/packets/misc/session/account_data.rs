@@ -213,31 +213,30 @@ impl ClientPacket for SaveCufProfiles {
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         pkt.skip_opcode();
         let count = pkt.read_uint32()? as usize;
-        let mut profiles = Vec::with_capacity(count);
-        for _ in 0..count {
-            let name_len = pkt.read_bits(7)? as usize;
+        let profiles = pkt.read_vec_bounded(count, MAX_CUF_PROFILES_LIKE_CPP, 19, |p| {
+            let name_len = p.read_bits(7)? as usize;
             let mut bool_options = 0u32;
             for option in 0..CUF_BOOL_OPTIONS_COUNT_LIKE_CPP {
-                if pkt.read_bit()? {
+                if p.read_bit()? {
                     bool_options |= 1 << option;
                 }
             }
 
-            profiles.push(CufProfile {
-                frame_height: pkt.read_uint16()?,
-                frame_width: pkt.read_uint16()?,
-                sort_by: pkt.read_uint8()?,
-                health_text: pkt.read_uint8()?,
-                top_point: pkt.read_uint8()?,
-                bottom_point: pkt.read_uint8()?,
-                left_point: pkt.read_uint8()?,
-                top_offset: pkt.read_uint16()?,
-                bottom_offset: pkt.read_uint16()?,
-                left_offset: pkt.read_uint16()?,
-                profile_name: pkt.read_string(name_len)?,
+            Ok(CufProfile {
+                frame_height: p.read_uint16()?,
+                frame_width: p.read_uint16()?,
+                sort_by: p.read_uint8()?,
+                health_text: p.read_uint8()?,
+                top_point: p.read_uint8()?,
+                bottom_point: p.read_uint8()?,
+                left_point: p.read_uint8()?,
+                top_offset: p.read_uint16()?,
+                bottom_offset: p.read_uint16()?,
+                left_offset: p.read_uint16()?,
+                profile_name: p.read_string(name_len)?,
                 bool_options,
-            });
-        }
+            })
+        })?;
 
         Ok(Self { profiles })
     }
@@ -285,5 +284,51 @@ impl ServerPacket for LoadCufProfiles {
             pkt.write_uint16(profile.left_offset);
             pkt.write_string(&profile.profile_name);
         }
+    }
+}
+
+#[cfg(test)]
+mod account_data_security_tests {
+    use std::io::Write;
+
+    use flate2::{Compression, write::ZlibEncoder};
+
+    use super::*;
+
+    #[test]
+    fn save_cuf_profiles_rejects_oversized_count_with_invalid_array_capacity() {
+        for bad_count in [MAX_CUF_PROFILES_LIKE_CPP as u32 + 1, u32::MAX] {
+            let mut pkt = WorldPacket::new_empty();
+            pkt.write_uint16(ClientOpcodes::SaveCufProfiles as u16);
+            pkt.write_uint32(bad_count);
+
+            let mut reader = WorldPacket::from_bytes(pkt.data());
+            let err = SaveCufProfiles::read(&mut reader).unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    PacketError::InvalidArrayCapacity {
+                        requested,
+                        max
+                    } if requested == bad_count as usize && max == MAX_CUF_PROFILES_LIKE_CPP
+                ),
+                "expected InvalidArrayCapacity for count {bad_count}, got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn decompress_account_data_rejects_zlib_bomb_without_full_inflation() {
+        // Compress a 1 MiB all-zero payload into a tiny zlib stream (< 2 KiB).
+        let bomb_plain = vec![b'A'; 1024 * 1024];
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        encoder.write_all(&bomb_plain).unwrap();
+        let compressed = encoder.finish().unwrap();
+
+        // Both a tiny declared size and the maximum C++ declared size must reject.
+        assert!(decompress_account_data_like_cpp(&compressed, 64).is_err());
+        assert!(
+            decompress_account_data_like_cpp(&compressed, MAX_ACCOUNT_DATA_SIZE_LIKE_CPP).is_err()
+        );
     }
 }

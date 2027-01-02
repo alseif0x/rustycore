@@ -236,3 +236,12 @@ fn bnet_full_version_contains_package_version_like_cpp_banner() {
     assert!(version.contains("RustyCore BNet Server"));
     assert!(version.contains(env!("CARGO_PKG_VERSION")));
 }
+
+#[test]
+fn ban_expiry_interval_guards_zero_duration_against_tokio_interval_panic() {
+    assert_eq!(ban_expiry_interval_duration(0), None);
+    assert_eq!(
+        ban_expiry_interval_duration(60),
+        Some(std::time::Duration::from_secs(60))
+    );
+}

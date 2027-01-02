@@ -90,8 +90,18 @@ pub struct BnetSrpChallenge {
 pub struct BnetSrpProof {
     /// Server evidence M2 as `BigUint`.
     pub server_evidence: BigUint,
+    /// Full-width big-endian server evidence M2 bytes (zero-padded to digest length:
+    /// 32 bytes for SHA-256, 64 bytes for SHA-512).
+    pub server_evidence_bytes: Vec<u8>,
     /// Session secret S (raw, not interleaved like GruntSRP6).
     pub session_key: BigUint,
+}
+
+impl BnetSrpProof {
+    /// Return server evidence M2 zero-padded to the full digest width.
+    pub fn server_evidence_bytes_be(&self) -> &[u8] {
+        &self.server_evidence_bytes
+    }
 }
 
 /// BNet SRP6 server-side state.
@@ -175,16 +185,36 @@ impl BnetSrp6 {
         client_a: &[u8],
         client_m1: &[u8],
     ) -> Option<BnetSrpProof> {
-        let a = BigUint::from_bytes_be(client_a);
-        let m1 = BigUint::from_bytes_be(client_m1);
+        let operand_len = srp_fixed_operand_len(self.version);
+        let digest_len = srp_digest_len(self.hash_fn);
+        if client_a.is_empty()
+            || client_a.len() > operand_len + 1
+            || client_m1.is_empty()
+            || client_m1.len() > digest_len + 1
+        {
+            return None;
+        }
 
-        // Validate A != 0 mod N
-        if (&a % &self.n).is_zero() {
+        let a_trimmed = strip_leading_zeros(client_a);
+        let m1_trimmed = strip_leading_zeros(client_m1);
+        if a_trimmed.is_empty()
+            || a_trimmed.len() > operand_len
+            || m1_trimmed.is_empty()
+            || m1_trimmed.len() > digest_len
+        {
+            return None;
+        }
+
+        let a = BigUint::from_bytes_be(a_trimmed);
+        let m1 = BigUint::from_bytes_be(m1_trimmed);
+
+        // Validate 0 < A < N and A != 0 mod N
+        if a.is_zero() || a >= self.n || (&a % &self.n).is_zero() {
             return None;
         }
 
         // C++ CalculateU hashes fixed-width A and B operands.
-        let u = compute_u(self.version, self.hash_fn, &a, &self.big_b);
+        let u = compute_u(self.version, self.hash_fn, &a, &self.big_b)?;
         if (&u % &self.n).is_zero() {
             return None;
         }
@@ -200,11 +230,13 @@ impl BnetSrp6 {
             return None;
         }
 
-        // M2 = H(A || M1 || S)
-        let m2 = compute_evidence(self.hash_fn, &[&a, &m1, &s]);
+        // M2 = H(A || M1 || S), retaining full digest width (32 bytes for SHA-256)
+        let m2_bytes = compute_evidence_bytes(self.hash_fn, &[&a, &m1, &s]);
+        let m2 = BigUint::from_bytes_be(&m2_bytes);
 
         Some(BnetSrpProof {
             server_evidence: m2,
+            server_evidence_bytes: m2_bytes,
             session_key: s,
         })
     }
@@ -326,6 +358,20 @@ pub fn compute_bnet_v1_verifier_from_legacy_sha_hash(
     g.modpow(&x, &n).to_bytes_le()
 }
 
+/// Zero-pad big-endian server evidence `M2` to the full digest width
+/// (32 bytes for SHA-256, 64 bytes for SHA-512).
+pub fn pad_server_evidence_m2_be(m2: &BigUint, hash_fn: SrpHashFunction) -> Vec<u8> {
+    let digest_len = srp_digest_len(hash_fn);
+    let bytes = m2.to_bytes_be();
+    if bytes.len() >= digest_len {
+        return bytes;
+    }
+
+    let mut padded = vec![0u8; digest_len - bytes.len()];
+    padded.extend_from_slice(&bytes);
+    padded
+}
+
 // ── Private Helpers ─────────────────────────────────────────────────────────
 
 fn parse_modulus(version: SrpVersion) -> BigUint {
@@ -338,8 +384,11 @@ fn parse_modulus(version: SrpVersion) -> BigUint {
 
 fn compute_k(version: SrpVersion, hash_fn: SrpHashFunction, n: &BigUint, g: &BigUint) -> BigUint {
     let operand_len = srp_fixed_operand_len(version);
-    let mut data = biguint_to_fixed_be(n, operand_len);
-    data.extend_from_slice(&biguint_to_fixed_be(g, operand_len));
+    let mut data =
+        try_biguint_to_fixed_be(n, operand_len).expect("SRP modulus fits fixed operand length");
+    data.extend_from_slice(
+        &try_biguint_to_fixed_be(g, operand_len).expect("SRP generator fits fixed operand length"),
+    );
 
     match hash_fn {
         SrpHashFunction::Sha256 => BigUint::from_bytes_be(&Sha256::digest(&data)),
@@ -402,17 +451,23 @@ fn compute_public_b(n: &BigUint, g: &BigUint, k: &BigUint, v: &BigUint, b: &BigU
     (gb + kv) % n
 }
 
-fn compute_u(version: SrpVersion, hash_fn: SrpHashFunction, a: &BigUint, b: &BigUint) -> BigUint {
+fn compute_u(
+    version: SrpVersion,
+    hash_fn: SrpHashFunction,
+    a: &BigUint,
+    b: &BigUint,
+) -> Option<BigUint> {
     let operand_len = srp_fixed_operand_len(version);
-    let a_bytes = biguint_to_fixed_be(a, operand_len);
-    let b_bytes = biguint_to_fixed_be(b, operand_len);
+    let a_bytes = try_biguint_to_fixed_be(a, operand_len)?;
+    let b_bytes = try_biguint_to_fixed_be(b, operand_len)?;
     let mut data = a_bytes;
     data.extend_from_slice(&b_bytes);
 
-    match hash_fn {
+    let digest = match hash_fn {
         SrpHashFunction::Sha256 => BigUint::from_bytes_be(&Sha256::digest(&data)),
         SrpHashFunction::Sha512 => BigUint::from_bytes_be(&Sha512::digest(&data)),
-    }
+    };
+    Some(digest)
 }
 
 fn srp_fixed_operand_len(version: SrpVersion) -> usize {
@@ -422,30 +477,45 @@ fn srp_fixed_operand_len(version: SrpVersion) -> usize {
     }
 }
 
-fn biguint_to_fixed_be(value: &BigUint, len: usize) -> Vec<u8> {
+fn srp_digest_len(hash_fn: SrpHashFunction) -> usize {
+    match hash_fn {
+        SrpHashFunction::Sha256 => 32,
+        SrpHashFunction::Sha512 => 64,
+    }
+}
+
+fn strip_leading_zeros(bytes: &[u8]) -> &[u8] {
+    let first_nonzero = bytes.iter().position(|&b| b != 0).unwrap_or(bytes.len());
+    &bytes[first_nonzero..]
+}
+
+fn try_biguint_to_fixed_be(value: &BigUint, len: usize) -> Option<Vec<u8>> {
     let bytes = value.to_bytes_be();
-    assert!(
-        bytes.len() <= len,
-        "bignum is too large for fixed-width SRP operand"
-    );
+    if bytes.len() > len {
+        return None;
+    }
 
     let mut padded = vec![0u8; len - bytes.len()];
     padded.extend_from_slice(&bytes);
-    padded
+    Some(padded)
 }
 
 /// Compute evidence using "broken evidence vector" padding.
 ///
 /// `M = H(BrokenPad(a) || BrokenPad(b) || BrokenPad(c))`
 fn compute_evidence(hash_fn: SrpHashFunction, values: &[&BigUint]) -> BigUint {
+    BigUint::from_bytes_be(&compute_evidence_bytes(hash_fn, values))
+}
+
+fn compute_evidence_bytes(hash_fn: SrpHashFunction, values: &[&BigUint]) -> Vec<u8> {
     let mut data = Vec::new();
     for val in values {
         data.extend_from_slice(&broken_evidence_vector(val));
     }
 
     match hash_fn {
-        SrpHashFunction::Sha256 => BigUint::from_bytes_be(&Sha256::digest(&data)),
-        SrpHashFunction::Sha512 => BigUint::from_bytes_be(&Sha512::digest(&data)),
+        SrpHashFunction::Sha256 => Sha256::digest(&data).to_vec(),
+        SrpHashFunction::Sha512 => Sha512::digest(&data).to_vec(),
     }
 }
 
@@ -560,7 +630,8 @@ mod tests {
         let unpadded =
             BigUint::from_bytes_be(&Sha256::digest([&[0x01, 0x02][..], &[0x03][..]].concat()));
 
-        let actual = compute_u(SrpVersion::V1, SrpHashFunction::Sha256, &a, &b);
+        let actual =
+            compute_u(SrpVersion::V1, SrpHashFunction::Sha256, &a, &b).expect("valid v1 operands");
         assert_eq!(actual, expected);
         assert_ne!(actual, unpadded);
     }
@@ -579,7 +650,8 @@ mod tests {
         let unpadded =
             BigUint::from_bytes_be(&Sha512::digest([&[0xAA][..], &[0xBB, 0xCC][..]].concat()));
 
-        let actual = compute_u(SrpVersion::V2, SrpHashFunction::Sha512, &a, &b);
+        let actual =
+            compute_u(SrpVersion::V2, SrpHashFunction::Sha512, &a, &b).expect("valid v2 operands");
         assert_eq!(actual, expected);
         assert_ne!(actual, unpadded);
     }
@@ -677,5 +749,120 @@ mod tests {
         assert_eq!(challenge.modulus.len(), 128);
         assert!(!challenge.public_b.is_empty());
         assert_eq!(challenge.username, username);
+    }
+
+    #[test]
+    fn verify_client_evidence_rejects_zero_empty_and_oversized_client_a_without_panicking() {
+        let email = "player@example.com";
+        let username = srp_username(email);
+        let salt = [0x42u8; 32];
+        let verifier = compute_bnet_verifier(SrpVersion::V1, &username, "PASSWORD", &salt);
+        let srp_v1 = BnetSrp6::new(
+            SrpVersion::V1,
+            SrpHashFunction::Sha256,
+            &username,
+            &salt,
+            &verifier,
+        );
+        let valid_m1 = [0xAAu8; 32];
+
+        assert!(srp_v1.verify_client_evidence(&[], &valid_m1).is_none());
+        assert!(
+            srp_v1
+                .verify_client_evidence(&[0u8; 128], &valid_m1)
+                .is_none()
+        );
+        assert!(
+            srp_v1
+                .verify_client_evidence(&parse_modulus(SrpVersion::V1).to_bytes_be(), &valid_m1)
+                .is_none()
+        );
+        let oversized_a = vec![0xFFu8; 129];
+        assert!(
+            srp_v1
+                .verify_client_evidence(&oversized_a, &valid_m1)
+                .is_none()
+        );
+        let huge_a = vec![0x01u8; 1024];
+        assert!(srp_v1.verify_client_evidence(&huge_a, &valid_m1).is_none());
+        assert!(srp_v1.verify_client_evidence(&[0x01u8; 16], &[]).is_none());
+        assert!(
+            srp_v1
+                .verify_client_evidence(&[0x01u8; 16], &[0xBBu8; 33])
+                .is_none()
+        );
+
+        let verifier_v2 = compute_bnet_verifier(SrpVersion::V2, &username, "Password", &salt);
+        let srp_v2 = BnetSrp6::new(
+            SrpVersion::V2,
+            SrpHashFunction::Sha256,
+            &username,
+            &salt,
+            &verifier_v2,
+        );
+        let oversized_v2_a = vec![0xFFu8; 257];
+        assert!(
+            srp_v2
+                .verify_client_evidence(&oversized_v2_a, &valid_m1)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn verify_client_evidence_roundtrip_returns_full_32_byte_m2() {
+        let email = "player@example.com";
+        let username = srp_username(email);
+        let password = "TEST_PASSWORD";
+        let salt = [0x11u8; 32];
+        let verifier = compute_bnet_verifier(SrpVersion::V1, &username, password, &salt);
+        let srp = BnetSrp6::new(
+            SrpVersion::V1,
+            SrpHashFunction::Sha256,
+            &username,
+            &salt,
+            &verifier,
+        );
+        let challenge = srp.challenge(email);
+
+        let n = BigUint::from_bytes_be(&challenge.modulus);
+        let g = BigUint::from_bytes_be(&challenge.generator);
+        let big_b = BigUint::from_bytes_be(&challenge.public_b);
+        let k = compute_k(SrpVersion::V1, SrpHashFunction::Sha256, &n, &g);
+
+        let a_secret = BigUint::from(0x1234_5678u64);
+        let big_a = g.modpow(&a_secret, &n);
+        let u =
+            compute_u(SrpVersion::V1, SrpHashFunction::Sha256, &big_a, &big_b).expect("valid u");
+        let x = compute_x(SrpVersion::V1, &username, password, &salt);
+        let gx = g.modpow(&x, &n);
+        let kgx = (&k * &gx) % &n;
+        let base = (&big_b + &n - &kgx) % &n;
+        let client_s = base.modpow(&(&a_secret + &u * &x), &n);
+        let client_m1 = compute_evidence(SrpHashFunction::Sha256, &[&big_a, &big_b, &client_s]);
+
+        let proof = srp
+            .verify_client_evidence(&big_a.to_bytes_be(), &client_m1.to_bytes_be())
+            .expect("valid SRP proof");
+        assert_eq!(proof.session_key, client_s);
+        assert_eq!(proof.server_evidence_bytes_be().len(), 32);
+        assert_eq!(
+            proof.server_evidence_bytes_be(),
+            pad_server_evidence_m2_be(&proof.server_evidence, SrpHashFunction::Sha256).as_slice()
+        );
+    }
+
+    #[test]
+    fn pad_server_evidence_m2_be_zero_pads_leading_zero_bytes_to_digest_len() {
+        let short_m2 = BigUint::from(0x0102u32);
+
+        let padded_sha256 = pad_server_evidence_m2_be(&short_m2, SrpHashFunction::Sha256);
+        assert_eq!(padded_sha256.len(), 32);
+        assert!(padded_sha256[..30].iter().all(|&b| b == 0));
+        assert_eq!(&padded_sha256[30..], &[0x01, 0x02]);
+
+        let padded_sha512 = pad_server_evidence_m2_be(&short_m2, SrpHashFunction::Sha512);
+        assert_eq!(padded_sha512.len(), 64);
+        assert!(padded_sha512[..62].iter().all(|&b| b == 0));
+        assert_eq!(&padded_sha512[62..], &[0x01, 0x02]);
     }
 }

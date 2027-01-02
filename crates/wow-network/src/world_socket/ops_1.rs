@@ -69,25 +69,29 @@ impl WorldSocket {
     pub async fn start(&mut self) -> Result<(), WorldSocketError> {
         info!("WorldSocket: new connection from {}", self.addr);
 
-        // Step 1: Send server connection string
-        self.stream.write_all(SERVER_CONNECTION_INIT).await?;
-        self.state = SocketState::ConnectionStringSent;
-        debug!("Sent server connection string to {}", self.addr);
+        tokio::time::timeout(PRE_AUTH_TIMEOUT, async {
+            // Step 1: Send server connection string
+            self.stream.write_all(SERVER_CONNECTION_INIT).await?;
+            self.state = SocketState::ConnectionStringSent;
+            debug!("Sent server connection string to {}", self.addr);
 
-        // Step 2: Read client connection string
-        let mut buf = vec![0u8; CLIENT_CONNECTION_INIT.len()];
-        self.stream.read_exact(&mut buf).await?;
+            // Step 2: Read client connection string
+            let mut buf = vec![0u8; CLIENT_CONNECTION_INIT.len()];
+            self.stream.read_exact(&mut buf).await?;
 
-        if buf != CLIENT_CONNECTION_INIT {
-            warn!("Invalid connection string from {}", self.addr);
-            return Err(WorldSocketError::InvalidConnectionString);
-        }
-        debug!("Received valid client connection string from {}", self.addr);
+            if buf != CLIENT_CONNECTION_INIT {
+                debug!("Invalid connection string from {}", self.addr);
+                return Err(WorldSocketError::InvalidConnectionString);
+            }
+            debug!("Received valid client connection string from {}", self.addr);
 
-        // Step 3: Send AuthChallenge
-        self.send_auth_challenge().await?;
+            // Step 3: Send AuthChallenge
+            self.send_auth_challenge().await?;
 
-        Ok(())
+            Ok(())
+        })
+        .await
+        .map_err(|_| WorldSocketError::PreAuthTimeout)?
     }
     /// Send SMSG_AUTH_CHALLENGE to the client.
     pub(super) async fn send_auth_challenge(&mut self) -> Result<(), WorldSocketError> {
@@ -138,7 +142,9 @@ impl WorldSocket {
         account: &AccountInfo,
         account_lookup: Option<&dyn AccountLookup>,
     ) -> Result<(), WorldSocketError> {
-        let key_data = hex_to_bytes(&account.session_key_hex);
+        let key_data = hex_to_bytes(&account.session_key_hex).ok_or_else(|| {
+            WorldSocketError::AuthFailed("malformed session_key_hex for account".into())
+        })?;
 
         // Step 1: Hash(KeyData || PlatformAuthSeed) — SHA256 with build-specific seed
         // C#: digestKeyHash.Process(KeyData, len); digestKeyHash.Finish(Win64AuthSeed);
@@ -529,7 +535,9 @@ impl WorldSocket {
         account_lookup: &dyn AccountLookup,
     ) -> Result<(), WorldSocketError> {
         // Phase 1: Wait for AuthSession (unencrypted)
-        let pkt = self.read_unencrypted_packet().await?;
+        let pkt = tokio::time::timeout(PRE_AUTH_TIMEOUT, self.read_unencrypted_packet())
+            .await
+            .map_err(|_| WorldSocketError::PreAuthTimeout)??;
         let opcode = pkt.opcode_raw();
 
         if opcode != ClientOpcodes::AuthSession as u16 {
@@ -569,10 +577,14 @@ impl WorldSocket {
 
         // Send EnterEncryptedMode only — AuthResponse is sent later as an
         // encrypted packet from the WorldSession (matches C# flow).
-        self.send_enter_encrypted_mode().await?;
+        tokio::time::timeout(PRE_AUTH_TIMEOUT, self.send_enter_encrypted_mode())
+            .await
+            .map_err(|_| WorldSocketError::PreAuthTimeout)??;
 
         // Phase 2: Wait for EnterEncryptedModeAck (unencrypted)
-        let pkt = self.read_unencrypted_packet().await?;
+        let pkt = tokio::time::timeout(PRE_AUTH_TIMEOUT, self.read_unencrypted_packet())
+            .await
+            .map_err(|_| WorldSocketError::PreAuthTimeout)??;
         let opcode = pkt.opcode_raw();
 
         if opcode != ClientOpcodes::EnterEncryptedModeAck as u16 {

@@ -96,16 +96,12 @@ impl ClientPacket for QueryPlayerNames {
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = packet.read_uint32()? as usize;
         // C++ `QueryPackets.h:116`: `Array<ObjectGuid, 50> Players`.
-        if count > MAX_QUERY_PLAYER_NAMES_LIKE_CPP {
-            return Err(PacketError::InvalidArrayCapacity {
-                requested: count,
-                max: MAX_QUERY_PLAYER_NAMES_LIKE_CPP,
-            });
-        }
-        let mut players = Vec::with_capacity(count);
-        for _ in 0..count {
-            players.push(packet.read_packed_guid()?);
-        }
+        let players = packet.read_vec_bounded(
+            count,
+            MAX_QUERY_PLAYER_NAMES_LIKE_CPP,
+            2,
+            WorldPacket::read_packed_guid,
+        )?;
         Ok(Self { players })
     }
 }

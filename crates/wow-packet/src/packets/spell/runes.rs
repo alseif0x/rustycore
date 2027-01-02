@@ -228,16 +228,12 @@ pub struct RuneRegenDebugPkt {
 impl RuneRegenDebugPkt {
     pub fn read_body(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = pkt.read_uint32()? as usize;
-        if count > MAX_RUNE_REGEN_DEBUG_ENTRIES_WIRE_LIKE_CPP {
-            return Err(PacketError::InvalidArrayCapacity {
-                requested: count,
-                max: MAX_RUNE_REGEN_DEBUG_ENTRIES_WIRE_LIKE_CPP,
-            });
-        }
-        let mut rune_regen = Vec::with_capacity(count);
-        for _ in 0..count {
-            rune_regen.push(pkt.read_int32()?);
-        }
+        let rune_regen = pkt.read_vec_bounded(
+            count,
+            MAX_RUNE_REGEN_DEBUG_ENTRIES_WIRE_LIKE_CPP,
+            4,
+            WorldPacket::read_int32,
+        )?;
         Ok(Self { rune_regen })
     }
 }

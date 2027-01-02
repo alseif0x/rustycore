@@ -11,15 +11,15 @@ use thiserror::Error;
 use tracing::warn;
 use wasmtime::{Caller, Config, Engine, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 use wow_module_api::{
-    ChatDecision, ChatMessageSnapshot, ChatModule, ExecutorKind, ModuleDescriptor, ModuleHooks,
-    ModuleId, ModuleRegistrationError, ModuleRegistry, ModuleRuntimeHost, PlayerLoginModule,
-    PlayerLoginSnapshot, ScopedEffects, StateKey, StateScope, StateValue, XpGainSnapshot,
-    XpPolicyContribution, XpPolicyModule,
+    ChatDecision, ChatMessageSnapshot, ChatModule, ExecutorKind, MAX_SYSTEM_MESSAGE_BYTES,
+    ModuleDescriptor, ModuleHooks, ModuleId, ModuleRegistrationError, ModuleRegistry,
+    ModuleRuntimeHost, PlayerLoginModule, PlayerLoginSnapshot, ScopedEffects, StateKey, StateScope,
+    StateValue, XpGainSnapshot, XpPolicyContribution, XpPolicyModule,
 };
 
 use crate::abi::{
     ALLOWED_HOST_IMPORTS, CORE_WASM_ABI_VERSION, HOST_IMPORT_MODULE, WasmCapabilities,
-    decode_xp_contribution, encode_chat_kind, encode_xp_source,
+    decode_xp_contribution, encode_chat_kind, encode_xp_source, validate_guest_self_message,
 };
 
 /// Resource limits enforced on every Core Wasm guest invocation.
@@ -41,7 +41,7 @@ impl Default for WasmExecutionLimits {
             fuel_per_call: 50_000,
             max_memory_bytes: 4 * 1024 * 1024,
             max_actions_per_call: 16,
-            max_message_bytes: 512,
+            max_message_bytes: MAX_SYSTEM_MESSAGE_BYTES,
         }
     }
 }
@@ -137,7 +137,11 @@ fn build_linker(engine: &Engine) -> Result<Linker<InvocationState>, WasmModuleEr
             HOST_IMPORT_MODULE,
             "host_emit_self_message",
             |mut caller: Caller<'_, InvocationState>, ptr: i32, len: i32| -> i32 {
-                let max_bytes = caller.data().limits.max_message_bytes;
+                let max_bytes = caller
+                    .data()
+                    .limits
+                    .max_message_bytes
+                    .min(MAX_SYSTEM_MESSAGE_BYTES);
                 if !caller.data_mut().consume_action() {
                     return -2;
                 }
@@ -147,6 +151,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<InvocationState>, WasmModuleEr
                 let Ok(text) = String::from_utf8(bytes) else {
                     return -3;
                 };
+                if let Err(code) = validate_guest_self_message(&text, max_bytes) {
+                    return code;
+                }
                 caller.data_mut().pending_messages.push(text);
                 0
             },
@@ -491,5 +498,91 @@ impl WasmLoadedModule {
     ) -> Result<(), ModuleRegistrationError> {
         let (descriptor, hooks) = self.into_hooks();
         registry.register_module(descriptor, hooks)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wow_module_api::{ModuleVersion, NotificationEffect, ObjectGuid};
+
+    #[test]
+    fn default_message_limit_matches_module_api_and_host_rejects_invalid_messages() {
+        assert_eq!(
+            WasmExecutionLimits::default().max_message_bytes,
+            MAX_SYSTEM_MESSAGE_BYTES
+        );
+
+        let overlong = "a".repeat(MAX_SYSTEM_MESSAGE_BYTES + 1);
+        let wat = format!(
+            r#"
+            (module
+              (import "rustycore" "host_emit_self_message" (func $emit (param i32 i32) (result i32)))
+              (memory (export "memory") 1)
+              (data (i32.const 0) "{overlong}")
+              (data (i32.const 300) "bad\07bell")
+              (data (i32.const 320) "ok\0aline")
+              (func (export "rustycore_abi_version") (result i32) (i32.const 1))
+              (func (export "rustycore_capabilities") (result i32) (i32.const 2))
+              (func (export "rustycore_on_player_login") (param i64 i32 i32 i32) (result i32)
+                ;; 256-byte payload must be rejected at host boundary with -1.
+                (if (i32.ne (call $emit (i32.const 0) (i32.const 256)) (i32.const -1))
+                  (then (return (i32.const 10))))
+                ;; Empty payload must be rejected at host boundary with -1.
+                (if (i32.ne (call $emit (i32.const 0) (i32.const 0)) (i32.const -1))
+                  (then (return (i32.const 11))))
+                ;; Control-char payload (BEL) must be rejected at host boundary with -4.
+                (if (i32.ne (call $emit (i32.const 300) (i32.const 8)) (i32.const -4))
+                  (then (return (i32.const 12))))
+                ;; 255-byte payload and newline-containing payload must succeed with 0.
+                (if (i32.ne (call $emit (i32.const 0) (i32.const 255)) (i32.const 0))
+                  (then (return (i32.const 13))))
+                (if (i32.ne (call $emit (i32.const 320) (i32.const 7)) (i32.const 0))
+                  (then (return (i32.const 14))))
+                (i32.const 0))
+            )
+            "#
+        );
+
+        let mut registry = ModuleRegistry::new();
+        let runtime = Arc::clone(registry.runtime());
+        let descriptor = ModuleDescriptor::new(
+            "wasm.msg_bounds",
+            ModuleVersion {
+                major: 1,
+                minor: 0,
+                patch: 0,
+            },
+            "Message Bounds",
+        )
+        .expect("descriptor");
+        // Even if a caller configures a larger limit, the host clamps to MAX_SYSTEM_MESSAGE_BYTES.
+        let oversized_cfg = WasmExecutionLimits {
+            max_message_bytes: 512,
+            ..WasmExecutionLimits::default()
+        };
+        WasmLoadedModule::load(descriptor, wat.as_bytes(), runtime, oversized_cfg)
+            .expect("load core wasm")
+            .register_into(&mut registry)
+            .expect("register");
+
+        let outcome = registry.dispatch_player_login_outcome(&PlayerLoginSnapshot {
+            guid: ObjectGuid::create_player(1, 11),
+            name: "Tester".to_owned(),
+            race: 1,
+            class: 1,
+            level: 10,
+            map_id: 0,
+            first_login: true,
+        });
+        assert!(outcome.disabled.is_empty());
+        assert!(outcome.rejected.is_empty());
+        let effects = outcome.effects.expect("valid messages only");
+        let texts: Vec<&str> = effects
+            .iter()
+            .map(|(_, NotificationEffect::SendSystemMessageSelf { text })| text.as_str())
+            .collect();
+        let expected_max = "a".repeat(MAX_SYSTEM_MESSAGE_BYTES);
+        assert_eq!(texts, vec![expected_max.as_str(), "ok\nline"]);
     }
 }

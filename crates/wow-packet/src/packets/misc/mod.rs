@@ -246,13 +246,13 @@ pub fn decompress_account_data_like_cpp(
         )));
     }
 
-    let mut decoder = ZlibDecoder::new(compressed_data);
-    let mut decompressed = Vec::new();
+    let expected = decompressed_size as usize;
+    let mut decoder = ZlibDecoder::new(compressed_data).take(u64::from(decompressed_size) + 1);
+    let mut decompressed = Vec::with_capacity(expected.min(4096));
     decoder
         .read_to_end(&mut decompressed)
         .map_err(|e| PacketError::StringError(e.to_string()))?;
 
-    let expected = decompressed_size as usize;
     if decompressed.len() > expected {
         return Err(PacketError::StringError(format!(
             "account data inflated to {} bytes, exceeds declared size {expected}",
@@ -448,10 +448,7 @@ impl ClientPacket for DbQueryBulk {
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let table_hash = packet.read_uint32()?;
         let count = packet.read_bits(13)? as usize;
-        let mut queries = Vec::with_capacity(count.min(8192));
-        for _ in 0..count {
-            queries.push(packet.read_int32()?);
-        }
+        let queries = packet.read_vec_bounded(count, 8191, 4, WorldPacket::read_int32)?;
         Ok(Self {
             table_hash,
             queries,

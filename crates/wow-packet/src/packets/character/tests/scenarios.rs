@@ -499,3 +499,66 @@ fn enum_characters_with_one_character() {
     // Should be a reasonably sized packet
     assert!(bytes.len() > 50);
 }
+
+#[test]
+fn create_character_rejects_oversized_customization_count_with_invalid_array_capacity() {
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_bits(4, 6); // name_len
+    pkt.write_bit(false); // has_template_set
+    pkt.write_bit(false); // is_trial_boost
+    pkt.write_bit(false); // use_npe
+    pkt.flush_bits();
+    pkt.write_uint8(1); // race
+    pkt.write_uint8(1); // class
+    pkt.write_int8(0); // sex
+    pkt.write_uint32(u32::MAX); // malicious customization_count
+    pkt.write_string("Test");
+
+    let mut reader = WorldPacket::from_bytes(pkt.data());
+    let err = CreateCharacter::read(&mut reader).unwrap_err();
+    assert!(matches!(
+        err,
+        PacketError::InvalidArrayCapacity {
+            requested,
+            max
+        } if requested == u32::MAX as usize && max == MAX_CHR_CUSTOMIZATIONS_LIKE_CPP
+    ));
+}
+
+#[test]
+fn alter_appearance_barber_and_customize_reject_oversized_customization_counts() {
+    let mut alter = WorldPacket::new_empty();
+    alter.write_uint32(u32::MAX);
+    let mut reader = WorldPacket::from_bytes(alter.data());
+    assert!(matches!(
+        AlterAppearance::read(&mut reader),
+        Err(PacketError::InvalidArrayCapacity {
+            max: MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            ..
+        })
+    ));
+
+    let mut barber = WorldPacket::new_empty();
+    barber.write_uint32(MAX_CHR_CUSTOMIZATIONS_LIKE_CPP as u32 + 1);
+    let mut reader = WorldPacket::from_bytes(barber.data());
+    assert!(matches!(
+        ConfirmBarbersChoice::read(&mut reader),
+        Err(PacketError::InvalidArrayCapacity {
+            max: MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            ..
+        })
+    ));
+
+    let mut customize = WorldPacket::new_empty();
+    customize.write_guid(&ObjectGuid::create_player(1, 7));
+    customize.write_uint8(0);
+    customize.write_uint32(u32::MAX);
+    let mut reader = WorldPacket::from_bytes(customize.data());
+    assert!(matches!(
+        CharCustomize::read(&mut reader),
+        Err(PacketError::InvalidArrayCapacity {
+            max: MAX_CHR_CUSTOMIZATIONS_LIKE_CPP,
+            ..
+        })
+    ));
+}

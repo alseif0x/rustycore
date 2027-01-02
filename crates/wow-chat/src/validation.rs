@@ -77,4 +77,18 @@ mod tests {
         assert!(validate_message_like_cpp(&mut text, true));
         assert_eq!(text, "a b c");
     }
+
+    #[test]
+    fn validates_multibyte_utf8_with_newlines_and_control_bytes_safely() {
+        let mut text = "¡Hola!  привет\nскрыто".to_string();
+        assert!(validate_message_like_cpp(&mut text, true));
+        assert_eq!(text, "¡Hola! привет");
+
+        let mut emoji_tab = "😀\tмир   тест".to_string();
+        assert!(validate_message_like_cpp(&mut emoji_tab, true));
+        assert_eq!(emoji_tab, "😀\tмир тест");
+
+        let mut bad = "привет\u{1f}плохо".to_string();
+        assert!(!validate_message_like_cpp(&mut bad, false));
+    }
 }

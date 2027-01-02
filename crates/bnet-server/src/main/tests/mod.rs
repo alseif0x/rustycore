@@ -3,8 +3,8 @@
 //! Separated from main.rs under #685.
 
 use super::{
-    BnetCliLikeCpp, bnet_cli_help_like_cpp, bnet_full_version_like_cpp,
-    bnet_thread_config_from_values_like_cpp, create_pid_file_like_cpp,
+    BnetCliLikeCpp, ban_expiry_interval_duration, bnet_cli_help_like_cpp,
+    bnet_full_version_like_cpp, bnet_thread_config_from_values_like_cpp, create_pid_file_like_cpp,
     db_keep_alive_interval_duration_like_cpp, decrypt_pkcs8_private_key_pem_like_cpp,
     first_ipv4_address_like_cpp, listener_task_exit_like_cpp, load_bnet_config_from,
     load_private_key_like_cpp,

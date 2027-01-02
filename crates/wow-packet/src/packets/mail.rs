@@ -259,15 +259,14 @@ impl ClientPacket for SendMail {
         let subject = pkt.read_string(subject_len)?;
         let body = pkt.read_string(body_len)?;
 
-        let mut attachments = Vec::with_capacity(att_count);
-        for _ in 0..att_count {
-            let attach_position = pkt.read_uint8()?;
-            let item_guid = pkt.read_packed_guid()?;
-            attachments.push(SendMailAttachment {
+        let attachments = pkt.read_vec_bounded(att_count, 31, 3, |p| {
+            let attach_position = p.read_uint8()?;
+            let item_guid = p.read_packed_guid()?;
+            Ok(SendMailAttachment {
                 attach_position,
                 item_guid,
-            });
-        }
+            })
+        })?;
 
         Ok(Self {
             mailbox,

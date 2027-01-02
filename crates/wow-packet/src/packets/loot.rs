@@ -59,6 +59,9 @@ impl ClientPacket for LootUnit {
 
 // ── LootItemPkt (CMSG_LOOT_ITEM) ─────────────────────────────────
 
+/// C++ `Array<LootRequest, 1000>` cap (`LootPackets.h:94,105`).
+pub const MAX_LOOT_REQUESTS_LIKE_CPP: usize = 1000;
+
 /// Client requests to take a specific item from a loot window.
 #[derive(Debug, Clone)]
 pub struct LootItemPkt {
@@ -76,16 +79,15 @@ impl ClientPacket for LootItemPkt {
     const OPCODE: ClientOpcodes = ClientOpcodes::LootItem;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let count = pkt.read_uint32()?;
-        let mut requests = Vec::with_capacity(count as usize);
-        for _ in 0..count {
-            let object = pkt.read_packed_guid()?;
-            let loot_list_id = pkt.read_uint8()?;
-            requests.push(LootItemRequest {
+        let count = pkt.read_uint32()? as usize;
+        let requests = pkt.read_vec_bounded(count, MAX_LOOT_REQUESTS_LIKE_CPP, 3, |p| {
+            let object = p.read_packed_guid()?;
+            let loot_list_id = p.read_uint8()?;
+            Ok(LootItemRequest {
                 object,
                 loot_list_id,
-            });
-        }
+            })
+        })?;
         let is_soft_interact = pkt.has_bit()?;
         Ok(Self {
             requests,
@@ -166,17 +168,22 @@ impl ClientPacket for MasterLootItem {
     const OPCODE: ClientOpcodes = ClientOpcodes::MasterLootItem;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let count = pkt.read_uint32()?;
-        let target = pkt.read_packed_guid()?;
-        let mut loot = Vec::with_capacity(count as usize);
-        for _ in 0..count {
-            let object = pkt.read_packed_guid()?;
-            let loot_list_id = pkt.read_uint8()?;
-            loot.push(LootItemRequest {
-                object,
-                loot_list_id,
+        let count = pkt.read_uint32()? as usize;
+        if count > MAX_LOOT_REQUESTS_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: count,
+                max: MAX_LOOT_REQUESTS_LIKE_CPP,
             });
         }
+        let target = pkt.read_packed_guid()?;
+        let loot = pkt.read_vec_bounded(count, MAX_LOOT_REQUESTS_LIKE_CPP, 3, |p| {
+            let object = p.read_packed_guid()?;
+            let loot_list_id = p.read_uint8()?;
+            Ok(LootItemRequest {
+                object,
+                loot_list_id,
+            })
+        })?;
         Ok(Self { target, loot })
     }
 }

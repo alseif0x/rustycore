@@ -367,12 +367,11 @@ impl InvUpdate {
     pub fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = packet.read_bits(2)? as usize;
         // ResetBitPos happens automatically when read_uint8 is called
-        let mut items = Vec::with_capacity(count);
-        for _ in 0..count {
-            let container_slot = packet.read_uint8()?;
-            let slot = packet.read_uint8()?;
-            items.push((container_slot, slot));
-        }
+        let items = packet.read_vec_bounded(count, 3, 2, |p| {
+            let container_slot = p.read_uint8()?;
+            let slot = p.read_uint8()?;
+            Ok((container_slot, slot))
+        })?;
         Ok(Self { items })
     }
 }
