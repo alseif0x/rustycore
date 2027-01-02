@@ -635,6 +635,7 @@ mod tests {
             .world_mut()
             .object_mut()
             .create(player_guid);
+        player.set_inventory_slot_count(16);
 
         // Equip a helmet in Head slot 0 and place a partial stack of Linen Cloth in backpack slot 23.
         let head_guid = ObjectGuid::create_item(1, 1001);
@@ -708,6 +709,7 @@ mod tests {
             .world_mut()
             .object_mut()
             .create(player_guid);
+        player.set_inventory_slot_count(16);
 
         let head_guid = ObjectGuid::create_item(1, 2001);
         assert!(player.trade_store_item_like_cpp(
