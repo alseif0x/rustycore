@@ -77,13 +77,11 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         )>,
         (),
     > {
-        let Some(tracker) = self
-            .hub
-            .shared()
-            .core
-            .player_registry
-            .as_ref()
-            .and_then(|registry| registry.player_money_persistence_tracker_like_cpp(player_guid))
+        let Some(tracker) =
+            wow_world_core::session::directory::player_money_persistence_tracker_from_core_like_cpp(
+                self.hub.shared().core,
+                player_guid,
+            )
         else {
             return Ok(None);
         };

@@ -589,7 +589,8 @@ pub use mail::{
     PendingPhaseFilteredPacketLikeCpp, deliver_online_mail_from_core_like_cpp,
     guild_invite_target_by_name_from_core_like_cpp,
     online_mail_recipient_by_name_from_core_like_cpp, online_who_players_from_core_like_cpp,
-    send_online_packet_from_core_like_cpp, send_realm_packet_to_guids_from_core_like_cpp,
+    player_money_persistence_tracker_from_core_like_cpp, send_online_packet_from_core_like_cpp,
+    send_realm_packet_to_guids_from_core_like_cpp,
 };
 pub use name_query::PlayerNameQuerySnapshotLikeCpp;
 

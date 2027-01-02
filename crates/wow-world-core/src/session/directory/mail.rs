@@ -567,6 +567,14 @@ pub fn online_who_players_from_core_like_cpp(
         .unwrap_or_default()
 }
 
+pub fn player_money_persistence_tracker_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    player_guid: ObjectGuid,
+) -> Option<std::sync::Arc<crate::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp>> {
+    core.player_registry()?
+        .player_money_persistence_tracker_like_cpp(player_guid)
+}
+
 /// One pre-serialized packet targeted to nearby in-world same-phase players on a map,
 /// routing over `CONNECTION_TYPE_REALM` (`realm_connection = true`) or `INSTANCE` (`false`).
 #[derive(Debug, Clone)]
