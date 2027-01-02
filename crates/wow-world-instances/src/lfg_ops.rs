@@ -386,6 +386,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let (outcome, matched_proposal, contexts) = {
             let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|p| p.into_inner());
             mgr.sync_social_ignore_snapshots_like_cpp(ignore_snapshots);
+            mgr.sync_player_teams_like_cpp(member_snapshots.iter().map(|(&g, m)| (g, m.team)));
             let outcome = mgr.join_lfg_with_selected_dungeons_like_cpp(
                 player_guid,
                 group_guid,

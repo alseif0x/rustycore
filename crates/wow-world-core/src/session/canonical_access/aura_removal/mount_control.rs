@@ -533,10 +533,7 @@ impl AuraMountControlAccessLikeCpp<'_> {
         };
         use wow_packet::packets::update::{UnitDataValuesDeltaUpdate, UpdateObject};
         let mut data = UnitDataValuesDeltaUpdate::default();
-        data.unit_data_mask[1] |= 1 << (41 - 32);
-        data.unit_data_mask[1] |= 1 << (51 - 32);
-        data.flags = unit_flags.bits();
-        data.mount_display_id = display_id;
+        data.set_flags_and_mount_display_id_like_cpp(unit_flags.bits(), display_id);
         self.core.send_packet(&UpdateObject::unit_values_update(
             player_guid,
             self.core.player_map_id_like_cpp(),

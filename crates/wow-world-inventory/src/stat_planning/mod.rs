@@ -273,7 +273,7 @@ mod tests {
         );
         let mut gear = RepresentedPlayerGearStatsLikeCpp::default();
         gear.stats[0] = 50; // Strength: 50 * 120% = 60 + create(100) + aura(25 - 5) = 180; pos_buff = 85, neg_buff = -5
-        gear.combat_ratings[5] = 100; // (100 + 50) * 1.2 = 180 rating -> 18.0% hit + 7.5% base = 25.5%
+        gear.combat_ratings[5] = 100; // (100 + 50) * 1.2 = 180 rating -> 18.0% hit (WotLK 0% base)
         gear.armor = 100; // BASE_VALUE = 100 + 200 = 300; * 1.5 = 450; + agi(50 - 5 = 45)*2 = 540; * 1.1 = 594.
         gear.shield_block_value = 200;
         gear.shield_block_base_mod = 50; // (200 + 50) * 1.3 * 1.1 = 357.5 -> 357.
@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(computed.projection.stats[1], 45);
         assert_eq!(computed.effective.combat_ratings[5], 180);
         assert!(
-            (computed.effective.melee_hit_chance_pct - 25.5_f32).abs() < 1e-4,
+            (computed.effective.melee_hit_chance_pct - 18.0_f32).abs() < 1e-4,
             "got {}",
             computed.effective.melee_hit_chance_pct
         );
@@ -294,5 +294,134 @@ mod tests {
         assert_eq!(computed.projection.armor, 594);
         assert_eq!(computed.effective.armor, 594);
         assert_eq!(computed.effective.shield_block, 357);
+    }
+
+    #[test]
+    fn offhand_weapon_damage_pct_matches_wotlk_multiplier_not_zero_or_2500_pct() {
+        use wow_data::player::PlayerDamagePctOperation;
+        use wow_data::spell::aura_types::SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT;
+
+        let mut player = Player::new(Some(1), false);
+        let guid = ObjectGuid::create_player(1, 115_002);
+        player.unit_mut().world_mut().object_mut().create(guid);
+        player.unit_mut().set_race(1);
+        player.unit_mut().set_class(1);
+        player.unit_mut().set_level(80);
+
+        let mut spells = SpellStore::new();
+        spells.insert(
+            23_588,
+            SpellInfo {
+                spell_id: 23_588,
+                cast_time_ms: 0,
+                cooldown_ms: 0,
+                recovery_time_ms: 0,
+                effect_type: SPELL_EFFECT_APPLY_AURA,
+                effect_base_points: 25,
+                effect_bonus_coefficient: 0.0,
+                aura_type: Some(SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT),
+                display_flags: 0,
+                requires_spell_focus: 0,
+                power_costs: Vec::new(),
+                effects: vec![SpellEffectInfo {
+                    effect_index: 0,
+                    effect: SPELL_EFFECT_APPLY_AURA,
+                    effect_aura: SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT,
+                    effect_misc_value_1: 0,
+                    effect_base_points: 25,
+                    ..Default::default()
+                }],
+            },
+        );
+        let stats_store = PlayerStatsStore::from_entries([(
+            (1, 1, 80),
+            PlayerLevelStats {
+                strength: 174,
+                agility: 113,
+                stamina: 159,
+                intellect: 36,
+                spirit: 59,
+                base_mana: 0,
+            },
+        )]);
+        let classes = ChrClassesStore::from_entries([ChrClassesEntry {
+            id: 1,
+            name: String::new(),
+            filename: String::new(),
+            name_male: String::new(),
+            name_female: String::new(),
+            pet_name_token: String::new(),
+            create_screen_file_data_id: 0,
+            select_screen_file_data_id: 0,
+            icon_file_data_id: 0,
+            low_res_screen_file_data_id: 0,
+            flags: 0,
+            starting_level: 1,
+            armor_type_mask: 0,
+            cinematic_sequence_id: 0,
+            default_spec: 0,
+            has_strength_attack_bonus: 1,
+            primary_stat_priority: 0,
+            display_power: 1,
+            ranged_attack_power_per_agility: 1,
+            attack_power_per_agility: 0,
+            attack_power_per_strength: 2,
+            spell_class_set: 0,
+            roles_mask: 0,
+            damage_bonus_stat: 0,
+            has_relic_slot: 0,
+        }]);
+        let races = wow_data::character_progression::ChrRacesStore::from_entries([]);
+        let aura_catalogs =
+            PlayerStatAuraCatalogs::new(&spells, None, Some(&races), None, None, None);
+        let catalogs = PlayerStatCatalogs::from_refs(
+            Some(&stats_store),
+            Some(&classes),
+            None,
+            None,
+            Some(aura_catalogs),
+            None,
+            None,
+            None,
+            None,
+            None,
+            StatsLimitsLikeCpp::default(),
+        );
+        let gear = RepresentedPlayerGearStatsLikeCpp::default();
+        let req = PlayerStatComputationRequest::new(None, Some(&gear))
+            .with_damage_pct_operation(PlayerDamagePctOperation::AllAttacks);
+
+        // Without Dual Wield Specialization, off-hand factor is base 0.5 (not 0.0!).
+        let facts_no_talent = PlayerStatFacts::from_player(&player, aura_catalogs).expect("facts");
+        let no_talent = plan_player_stats(&facts_no_talent, &catalogs, &req).expect("stats");
+        assert!((no_talent.effective.weapon_damage_pct[0] - 1.0).abs() < 1e-5);
+        assert!((no_talent.effective.weapon_damage_pct[1] - 0.5).abs() < 1e-5);
+
+        // With +25% Dual Wield Specialization, off-hand factor is 0.5 * 1.25 = 0.625 (not 12.5!).
+        player.insert_player_visible_aura_like_cpp(AuraApplicationLikeCpp {
+            spell_id: 23_588,
+            difficulty_id: 0,
+            caster_guid: guid,
+            slot: 0,
+            duration_total: -1,
+            duration_remaining: -1,
+            stack_count: 1,
+            aura_flags: 1,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 25,
+            represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp {
+                effect_index: 0,
+                amount: 25,
+            }],
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: Instant::now(),
+        });
+        let facts_talent = PlayerStatFacts::from_player(&player, aura_catalogs).expect("facts");
+        let with_talent = plan_player_stats(&facts_talent, &catalogs, &req).expect("stats");
+        assert!((with_talent.effective.weapon_damage_pct[1] - 0.625).abs() < 1e-5);
     }
 }

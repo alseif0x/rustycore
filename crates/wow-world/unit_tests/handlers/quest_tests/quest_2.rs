@@ -813,7 +813,7 @@ async fn quest_giver_choose_reward_removes_currency_objective_before_rewards_lik
     let currency_id = 394;
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 37;
+    quest.reward_money_difficulty = 1;
     quest.objectives.push(QuestObjective {
         id: 1,
         quest_id,

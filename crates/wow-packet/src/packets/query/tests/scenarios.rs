@@ -224,21 +224,27 @@ fn query_page_text_response_writes_pages_like_cpp() {
 }
 
 #[test]
-fn item_text_query_reads_cpp_raw_item_guid() {
+fn item_text_query_reads_cpp_packed_item_guid() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Item, 0, 1, 0, 0, 7, 9);
-    let mut data = (ClientOpcodes::ItemTextQuery as u16).to_le_bytes().to_vec();
-    data.extend_from_slice(&guid.to_raw_bytes());
-    let mut pkt = WorldPacket::from_bytes(&data);
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_uint16(ClientOpcodes::ItemTextQuery as u16);
+    pkt.write_packed_guid(&guid);
+    pkt.reset_read();
     pkt.skip_opcode();
 
     let query = ItemTextQuery::read(&mut pkt).unwrap();
     assert_eq!(query.id, guid);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
 fn query_item_text_response_writes_cpp_invalid_shape() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Item, 0, 1, 0, 0, 7, 9);
     let bytes = QueryItemTextResponse::invalid_like_cpp(guid).to_bytes();
+
+    let mut expected_guid = WorldPacket::new_empty();
+    expected_guid.write_packed_guid(&guid);
+    let expected_guid_bytes = expected_guid.data();
 
     assert_eq!(
         bytes[0..2],
@@ -247,14 +253,22 @@ fn query_item_text_response_writes_cpp_invalid_shape() {
     assert_eq!(bytes[2], 0x00);
     assert_eq!(bytes[3], 0x00);
     assert_eq!(bytes[4], 0x00);
-    assert_eq!(&bytes[5..21], &guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 21);
+    assert_eq!(&bytes[5..], expected_guid_bytes);
+    assert_eq!(bytes.len(), 5 + expected_guid_bytes.len());
+
+    let mut pkt = WorldPacket::from_bytes(&bytes[5..]);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
 fn query_item_text_response_writes_cpp_valid_text_then_id() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Item, 0, 1, 0, 0, 7, 9);
     let bytes = QueryItemTextResponse::valid_like_cpp(guid, "abc").to_bytes();
+
+    let mut expected_guid = WorldPacket::new_empty();
+    expected_guid.write_packed_guid(&guid);
+    let expected_guid_bytes = expected_guid.data();
 
     assert_eq!(
         bytes[0..2],
@@ -264,8 +278,12 @@ fn query_item_text_response_writes_cpp_valid_text_then_id() {
     assert_eq!(bytes[3], 0x00);
     assert_eq!(bytes[4], 0x18);
     assert_eq!(&bytes[5..8], b"abc");
-    assert_eq!(&bytes[8..24], &guid.to_raw_bytes());
-    assert_eq!(bytes.len(), 24);
+    assert_eq!(&bytes[8..], expected_guid_bytes);
+    assert_eq!(bytes.len(), 8 + expected_guid_bytes.len());
+
+    let mut pkt = WorldPacket::from_bytes(&bytes[8..]);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]

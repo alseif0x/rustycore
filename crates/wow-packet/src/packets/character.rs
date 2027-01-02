@@ -498,7 +498,7 @@ impl ClientPacket for SetPlayerDeclinedNames {
     const OPCODE: ClientOpcodes = ClientOpcodes::SetPlayerDeclinedNames;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let player = pkt.read_guid()?;
+        let player = pkt.read_packed_guid()?;
         let mut lengths = [0usize; MAX_DECLINED_NAME_CASES_LIKE_CPP];
         for length in &mut lengths {
             *length = pkt.read_bits(7)? as usize;
@@ -530,7 +530,7 @@ impl ServerPacket for SetPlayerDeclinedNamesResult {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_int32(self.result_code);
-        pkt.write_guid(&self.player);
+        pkt.write_packed_guid(&self.player);
     }
 }
 
@@ -646,7 +646,7 @@ impl ClientPacket for CharacterRenameRequest {
     const OPCODE: ClientOpcodes = ClientOpcodes::CharacterRenameRequest;
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
-        let guid = packet.read_guid()?;
+        let guid = packet.read_packed_guid()?;
         let new_name_len = packet.read_bits(6)? as usize;
         let new_name = packet.read_string(new_name_len)?;
         Ok(Self { guid, new_name })
@@ -671,7 +671,7 @@ impl ServerPacket for CharacterRenameResult {
         pkt.flush_bits();
 
         if let Some(guid) = self.guid {
-            pkt.write_guid(&guid);
+            pkt.write_packed_guid(&guid);
         }
 
         pkt.write_string(&self.name);
@@ -691,7 +691,7 @@ impl ClientPacket for CharCustomize {
     const OPCODE: ClientOpcodes = ClientOpcodes::CharCustomize;
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
-        let guid = packet.read_guid()?;
+        let guid = packet.read_packed_guid()?;
         let sex_id = packet.read_uint8()?;
         let customization_count = packet.read_uint32()? as usize;
         let mut customizations = packet.read_vec_bounded(
@@ -731,7 +731,7 @@ impl ServerPacket for CharCustomizeSuccess {
     const OPCODE: ServerOpcodes = ServerOpcodes::CharCustomizeSuccess;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_guid(&self.guid);
+        pkt.write_packed_guid(&self.guid);
         pkt.write_uint8(self.sex_id);
         pkt.write_uint32(self.customizations.len() as u32);
         for customization in &self.customizations {
@@ -756,7 +756,7 @@ impl ServerPacket for CharCustomizeFailure {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_uint8(self.result);
-        pkt.write_guid(&self.guid);
+        pkt.write_packed_guid(&self.guid);
     }
 }
 

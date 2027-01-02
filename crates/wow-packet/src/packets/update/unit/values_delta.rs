@@ -277,6 +277,31 @@ impl Default for UnitDataValuesDeltaUpdate {
     }
 }
 
+impl UnitDataValuesDeltaUpdate {
+    /// Set `UnitData::Health` (bit 5) and `UnitData::MaxHealth` (bit 6) with
+    /// block-0 parent bit 0 (`UpdateFields.cpp:952-959`).
+    pub fn set_health_and_max_health_like_cpp(&mut self, health: i64, max_health: i64) {
+        self.unit_data_mask[0] |= (1 << 0) | (1 << 5) | (1 << 6);
+        self.health = health;
+        self.max_health = max_health;
+    }
+
+    /// Set `UnitData::Level` (bit 30) with block-0 parent bit 0
+    /// (`UpdateFields.cpp:1049-1052`).
+    pub fn set_level_like_cpp(&mut self, level: i32) {
+        self.unit_data_mask[0] |= (1 << 0) | (1 << 30);
+        self.level = level;
+    }
+
+    /// Set `UnitData::Flags` (bit 41) and `UnitData::MountDisplayID` (bit 51)
+    /// with block-1 parent bit 32 (`UpdateFields.cpp:1058, 1094-1097, 1134-1137`).
+    pub fn set_flags_and_mount_display_id_like_cpp(&mut self, flags: u32, mount_display_id: i32) {
+        self.unit_data_mask[1] |= (1 << (32 - 32)) | (1 << (41 - 32)) | (1 << (51 - 32));
+        self.flags = flags;
+        self.mount_display_id = mount_display_id;
+    }
+}
+
 pub(super) fn unit_mask_has(data: &UnitDataValuesDeltaUpdate, bit: usize) -> bool {
     let block = bit / 32;
     let offset = bit % 32;

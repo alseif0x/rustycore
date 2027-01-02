@@ -288,7 +288,7 @@ async fn a_money_reward_reports_money_then_the_reward_with_committed_balances_li
     let (mut session, _send_rx) = complete_quest_session_like_cpp(quest_id, 0);
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
-    quest.reward_money_difficulty = 250;
+    quest.reward_money_difficulty = 2;
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     set_player_gold(&mut session, 100);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();

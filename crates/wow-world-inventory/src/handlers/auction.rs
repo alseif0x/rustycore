@@ -327,7 +327,7 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         let item_list_rejected = packet.items.len() != 1;
         let use_count_rejected = packet.items.len() == 1
             && first_item
-                .map(|item| item.use_count != 1)
+                .map(|item| item.use_count == 0)
                 .unwrap_or_default();
         let no_price_rejected = packet.min_bid == 0 && packet.buyout_price == 0;
         let max_money_rejected =

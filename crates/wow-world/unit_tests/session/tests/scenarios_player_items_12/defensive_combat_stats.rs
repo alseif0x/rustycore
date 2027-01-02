@@ -200,7 +200,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
 
     let _ = session.send_stat_update();
     let before = stats(&session);
-    assert_eq!(before.dodge_pct, 0.0);
+    assert!((before.dodge_pct - 3.782_261).abs() < 1e-4);
     assert_eq!(before.parry_pct, 5.0);
     assert_eq!(before.block_pct, 5.0);
 
@@ -210,14 +210,14 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     }
     let _ = session.send_stat_update();
     let with_auras = stats(&session);
-    assert_eq!(with_auras.dodge_pct, 10.0);
+    assert!((with_auras.dodge_pct - (before.dodge_pct + 10.0)).abs() < 1e-4);
     assert_eq!(with_auras.parry_pct, 8.0);
     assert_eq!(with_auras.block_pct, 12.0);
 
     let dodge_slot = visible_aura_slot_for_spell(&session, 90_501).expect("dodge aura slot");
     remove_aura(&mut session, dodge_slot).expect("remove dodge aura");
     let _ = session.send_stat_update();
-    assert_eq!(stats(&session).dodge_pct, 0.0);
+    assert!((stats(&session).dodge_pct - before.dodge_pct).abs() < 1e-4);
 }
 
 #[tokio::test]
@@ -331,14 +331,13 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
         canonical_effective_combat_stats(&session).expect("crit projection")
     };
 
-    // Without a weapon the item-dependent aura is rejected, so only the
-    // item-neutral `MOD_WEAPON_CRIT_PERCENT` (2) and `MOD_CRIT_PCT` (1) apply.
+    // Unarmed: neutral auras (+3%) on top of L80 Warrior base melee crit (~3.3491%).
     let _ = session.send_stat_update();
     let unarmed = stats(&session);
-    assert_eq!(unarmed.crit_pct, 8.0);
-    assert_eq!(unarmed.offhand_crit_pct, 8.0);
-    assert_eq!(unarmed.ranged_crit_pct, 8.0);
-    assert_eq!(unarmed.spell_crit_pct, [10.0; 7]);
+    assert!((unarmed.crit_pct - 6.349_1).abs() < 1e-4);
+    assert!((unarmed.offhand_crit_pct - 6.349_1).abs() < 1e-4);
+    assert!((unarmed.ranged_crit_pct - 6.349_1).abs() < 1e-4);
+    assert_eq!(unarmed.spell_crit_pct, [0.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]);
 
     // Equipping the sword enables the sword-only aura for the mainhand only.
     let weapon = make_inv_item_obj(
@@ -364,7 +363,7 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
     );
     let _ = session.send_stat_update();
     let armed = stats(&session);
-    assert_eq!(armed.crit_pct, 13.0);
-    assert_eq!(armed.offhand_crit_pct, 8.0);
-    assert_eq!(armed.ranged_crit_pct, 8.0);
+    assert!((armed.crit_pct - (unarmed.crit_pct + 5.0)).abs() < 1e-4);
+    assert_eq!(armed.offhand_crit_pct, unarmed.offhand_crit_pct);
+    assert_eq!(armed.ranged_crit_pct, unarmed.ranged_crit_pct);
 }

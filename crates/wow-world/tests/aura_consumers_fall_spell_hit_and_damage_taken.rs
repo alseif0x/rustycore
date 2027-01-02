@@ -158,10 +158,10 @@ fn drain_spell_miss_reasons(rx: &flume::Receiver<Vec<u8>>) -> Vec<(i32, u8)> {
         }
         let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
         let spell_id = pkt.read_int32().unwrap();
-        let _caster = pkt.read_guid().unwrap();
+        let _caster = pkt.read_packed_guid().unwrap();
         let count = pkt.read_uint32().unwrap();
         for _ in 0..count {
-            let _victim = pkt.read_guid().unwrap();
+            let _victim = pkt.read_packed_guid().unwrap();
             let reason = pkt.read_uint8().unwrap();
             let _has_debug = pkt.read_bit().unwrap();
             out.push((spell_id, reason));

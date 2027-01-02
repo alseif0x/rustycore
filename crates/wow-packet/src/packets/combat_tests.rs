@@ -856,9 +856,9 @@ fn spell_miss_log_writes_cpp_field_order_like_cpp() {
         ServerOpcodes::SpellMissLog as u16
     );
     assert_eq!(pkt.read_int32().expect("spell id"), 91_364);
-    assert_eq!(pkt.read_guid().expect("caster"), caster);
+    assert_eq!(pkt.read_packed_guid().expect("caster"), caster);
     assert_eq!(pkt.read_uint32().expect("entry count"), 1);
-    assert_eq!(pkt.read_guid().expect("victim"), victim);
+    assert_eq!(pkt.read_packed_guid().expect("victim"), victim);
     assert_eq!(pkt.read_uint8().expect("miss reason"), 7);
     assert!(!pkt.has_bit().expect("debug absent"));
     assert!(pkt.is_empty());

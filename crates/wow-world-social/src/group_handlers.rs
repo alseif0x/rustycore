@@ -557,13 +557,14 @@ impl<'a> SocialGroupHandlerCxLikeCpp<'a> {
         }
         .to_bytes();
 
-        // C++ BroadcastPacket(packet, true, -1, GetPlayer()->GetGUID()) excludes sender.
+        // C++ BroadcastPacket(packet, true, -1, GetPlayer()->GetGUID()) excludes sender;
+        // SMSG_MINIMAP_PING is CONNECTION_TYPE_REALM (`Opcodes.cpp:1687`).
         for member_guid in &group.members {
             if *member_guid == sender_guid {
                 continue;
             }
             if let Some(member) = registry.group_presence(*member_guid) {
-                let _ = registry.send_current_packet(member.registration, bytes.clone());
+                let _ = registry.send_current_realm_packet(member.registration, bytes.clone());
             }
         }
     }

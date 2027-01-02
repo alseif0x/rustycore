@@ -9,8 +9,9 @@ use tracing::{debug, warn};
 use wow_constants::{BuyResult, InventoryResult, SellResult};
 use wow_core::ObjectGuid;
 use wow_entities::{
-    BUYBACK_SLOT_START, INVENTORY_SLOT_BAG_0, NULL_BAG, NULL_SLOT,
-    PlayerInventoryItem as InventoryItem,
+    BUYBACK_SLOT_START, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START,
+    ItemObjectUpdateLikeCpp, NULL_BAG, NULL_SLOT, PlayerInventoryItem as InventoryItem,
+    item_can_go_into_bag,
 };
 use wow_packet::packets::misc::BuyBackItem;
 
@@ -193,14 +194,49 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
         return;
     }
 
+    let item_template = host
+        .hub_ref()
+        .catalogs
+        .item_storage_template(buyback_item.entry_id);
     let mut existing_updates = Vec::new();
     let mut persistence_destinations = Vec::new();
-    let mut moved_slot = None;
+    let mut moved_dest: Option<(u8, u8, ObjectGuid)> = None;
     let mut moved_count = 0u32;
     for dest in &store_dest {
         let bag = (dest.pos >> 8) as u8;
         let slot = (dest.pos & 0x00FF) as u8;
-        if bag != u8::from(INVENTORY_SLOT_BAG_0) {
+        let (bag_db_guid, contained_in) = if bag == INVENTORY_SLOT_BAG_0 {
+            (0u64, player_guid)
+        } else if (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&bag) {
+            let resolved_bag = {
+                let (state, hub) = host.split_inventory_ref();
+                state
+                    .resolved_inventory_item_like_cpp(hub, bag)
+                    .and_then(|bag_item| {
+                        let bag_template = hub.catalogs.item_storage_template(bag_item.entry_id)?;
+                        if slot >= bag_template.container_slots {
+                            return None;
+                        }
+                        if let Some(proto) = item_template.as_ref()
+                            && !item_can_go_into_bag(proto, &bag_template)
+                        {
+                            return None;
+                        }
+                        Some((bag_item.db_guid, bag_item.guid))
+                    })
+            };
+            let Some(resolved) = resolved_bag else {
+                host.core().send_equip_error(
+                    InventoryResult::WrongBagType,
+                    Some(buyback_item.guid),
+                    None,
+                    0,
+                    0,
+                );
+                return;
+            };
+            resolved
+        } else {
             host.core().send_equip_error(
                 InventoryResult::WrongBagType,
                 Some(buyback_item.guid),
@@ -209,11 +245,11 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
                 0,
             );
             return;
-        }
+        };
 
         if let Some(inv_item) = {
             let (state, hub) = host.split_inventory_ref();
-            state.resolved_inventory_item_like_cpp(hub, slot)
+            state.get_inventory_item_by_pos(hub, bag, slot)
         } {
             let Some(existing_item) = ({
                 let (state, hub) = host.split_inventory_ref();
@@ -232,7 +268,7 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
                 },
             );
         } else {
-            if moved_slot.is_some() {
+            if moved_dest.is_some() {
                 host.core().send_equip_error(
                     InventoryResult::NoSlotAvailable,
                     Some(buyback_item.guid),
@@ -244,12 +280,13 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
             }
             persistence_destinations.push(
                 wow_persistence::VendorBuybackDestinationPersistenceLikeCpp::Move {
+                    bag_guid: bag_db_guid,
                     inventory_slot: slot,
                     item_guid: buyback_item.db_guid,
                     new_count: (runtime_item.count() != dest.count).then_some(dest.count),
                 },
             );
-            moved_slot = Some(slot);
+            moved_dest = Some((bag, slot, contained_in));
             moved_count = dest.count;
         }
     }
@@ -260,7 +297,7 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
             money_before: old_gold,
             money_after: new_gold,
             destinations: persistence_destinations,
-            delete_source_item_guid: moved_slot.is_none().then_some(buyback_item.db_guid),
+            delete_source_item_guid: moved_dest.is_none().then_some(buyback_item.db_guid),
         },
     );
     let Some(money_persistence) = host
@@ -323,29 +360,46 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
     }
 
     let mut inv_slot_changes = vec![(buyback_slot, ObjectGuid::EMPTY)];
-    if let Some(slot) = moved_slot {
-        host.insert_inventory_item_like_cpp(
-            slot,
-            InventoryItem {
-                guid: buyback_item.guid,
-                entry_id: buyback_item.entry_id,
-                db_guid: buyback_item.db_guid,
-                inventory_type: buyback_item.inventory_type,
-            },
-        );
-        {
+    if let Some((bag, slot, contained_in)) = moved_dest {
+        if bag == INVENTORY_SLOT_BAG_0 {
+            host.insert_inventory_item_like_cpp(
+                slot,
+                InventoryItem {
+                    guid: buyback_item.guid,
+                    entry_id: buyback_item.entry_id,
+                    db_guid: buyback_item.db_guid,
+                    inventory_type: buyback_item.inventory_type,
+                },
+            );
+            {
+                let (state, mut hub) = host.split_inventory_mut();
+                state.set_inventory_item_object_slot(&mut hub, buyback_item.guid, slot)
+            };
+            let _ = {
+                let (state, mut hub) = host.split_inventory_mut();
+                state.apply_inventory_item_object_updates_like_cpp(
+                    &mut hub,
+                    buyback_item.guid,
+                    &[ItemObjectUpdateLikeCpp::SetCount(moved_count)],
+                )
+            };
+            inv_slot_changes.push((slot, buyback_item.guid));
+        } else {
             let (state, mut hub) = host.split_inventory_mut();
-            state.set_inventory_item_object_slot(&mut hub, buyback_item.guid, slot)
-        };
-        let _ = {
-            let (state, mut hub) = host.split_inventory_mut();
-            state.apply_inventory_item_object_updates_like_cpp(
+            let _ = state.apply_inventory_item_object_updates_like_cpp(
                 &mut hub,
                 buyback_item.guid,
-                &[wow_entities::ItemObjectUpdateLikeCpp::SetCount(moved_count)],
-            )
-        };
-        inv_slot_changes.push((slot, buyback_item.guid));
+                &[
+                    ItemObjectUpdateLikeCpp::SetContainedIn(contained_in),
+                    ItemObjectUpdateLikeCpp::SetContainerGuidAndSlot(contained_in, bag),
+                    ItemObjectUpdateLikeCpp::SetSlot(slot),
+                    ItemObjectUpdateLikeCpp::SetCount(moved_count),
+                ],
+            );
+            let _ = hub.core.mutate_canonical_player_like_cpp(|player| {
+                let _ = player.store_bag_item(bag, slot, buyback_item.guid);
+            });
+        }
     } else {
         {
             let (state, mut hub) = host.split_inventory_mut();
@@ -362,7 +416,7 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
             item_guid, map_id, new_count,
         ));
     }
-    if moved_slot.is_some() && moved_count != runtime_item.count() {
+    if moved_dest.is_some() && moved_count != runtime_item.count() {
         host.send_packet(&UpdateObject::item_stack_count_update(
             buyback_item.guid,
             map_id,
@@ -376,4 +430,10 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
         &[(buyback_slot, 0, 0)],
         Some(new_gold),
     );
+    if let Some((bag, slot, _)) = moved_dest
+        && bag != INVENTORY_SLOT_BAG_0
+    {
+        let (state, hub) = host.split_inventory_ref();
+        state.send_bag_slot_values_update_like_cpp(hub, bag, slot);
+    }
 }

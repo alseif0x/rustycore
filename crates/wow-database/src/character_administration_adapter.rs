@@ -17,11 +17,34 @@ use crate::{
 };
 use crate::{CharacterIdentityCacheEntryLikeCpp, CharacterIdentityCacheLikeCpp};
 
+const CLASS_DEATH_KNIGHT_LIKE_CPP: u8 = 6;
+const DEFAULT_START_PLAYER_LEVEL_LIKE_CPP: u8 = 1;
+const DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP: u8 = 55;
+
+/// C++ `Player::GetStartLevel` (`Player.cpp:22993-23027`): Death Knights spawn
+/// at `CONFIG_START_DEATH_KNIGHT_PLAYER_LEVEL` (`StartHeroicPlayerLevel`, default 55),
+/// while non-heroic WotLK classes spawn at level 1.
+pub(crate) const fn starting_level_for_class_like_cpp(
+    class: u8,
+    start_heroic_player_level: u8,
+) -> u8 {
+    if class == CLASS_DEATH_KNIGHT_LIKE_CPP {
+        if start_heroic_player_level == 0 {
+            DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP
+        } else {
+            start_heroic_player_level
+        }
+    } else {
+        DEFAULT_START_PLAYER_LEVEL_LIKE_CPP
+    }
+}
+
 pub struct MariaDbCharacterAdministrationPersistenceAdapterLikeCpp {
     character_db: Arc<CharacterDatabase>,
     world_db: Arc<WorldDatabase>,
     login_db: Option<Arc<LoginDatabase>>,
     identity_cache: Arc<CharacterIdentityCacheLikeCpp>,
+    start_heroic_player_level: u8,
 }
 
 impl MariaDbCharacterAdministrationPersistenceAdapterLikeCpp {
@@ -35,7 +58,14 @@ impl MariaDbCharacterAdministrationPersistenceAdapterLikeCpp {
             world_db,
             login_db: None,
             identity_cache,
+            start_heroic_player_level: DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP,
         }
+    }
+
+    #[must_use]
+    pub fn with_start_heroic_player_level_like_cpp(mut self, level: u8) -> Self {
+        self.start_heroic_player_level = level.max(1);
+        self
     }
 
     #[must_use]
@@ -88,6 +118,8 @@ impl CharacterAdministrationPersistencePortLikeCpp
         request: CharacterCreatePersistenceRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, MutationOutcome> {
         Box::pin(async move {
+            let start_level =
+                starting_level_for_class_like_cpp(request.class, self.start_heroic_player_level);
             let mut statement = self.character_db.prepare(CharStatements::INS_CHARACTER);
             statement.set_u64(0, request.guid);
             statement.set_u32(1, request.account_id);
@@ -95,7 +127,7 @@ impl CharacterAdministrationPersistencePortLikeCpp
             statement.set_u8(3, request.race);
             statement.set_u8(4, request.class);
             statement.set_u8(5, request.sex);
-            statement.set_u8(6, 1);
+            statement.set_u8(6, start_level);
             statement.set_u64(7, 0);
             statement.set_u64(8, 0);
             statement.set_u32(9, 16);
@@ -247,7 +279,7 @@ impl CharacterAdministrationPersistencePortLikeCpp
                     race: request.race,
                     class: request.class,
                     sex: request.sex,
-                    level: 1,
+                    level: start_level,
                     is_deleted: false,
                 });
             MutationOutcome::Applied
@@ -718,5 +750,42 @@ impl CharacterAdministrationPersistencePortLikeCpp
                 },
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        CLASS_DEATH_KNIGHT_LIKE_CPP, DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP,
+        DEFAULT_START_PLAYER_LEVEL_LIKE_CPP, starting_level_for_class_like_cpp,
+    };
+
+    #[test]
+    fn death_knight_uses_start_heroic_player_level_and_other_classes_start_at_one_like_cpp() {
+        assert_eq!(
+            starting_level_for_class_like_cpp(
+                CLASS_DEATH_KNIGHT_LIKE_CPP,
+                DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP,
+            ),
+            55
+        );
+        assert_eq!(
+            starting_level_for_class_like_cpp(CLASS_DEATH_KNIGHT_LIKE_CPP, 58),
+            58
+        );
+        assert_eq!(
+            starting_level_for_class_like_cpp(CLASS_DEATH_KNIGHT_LIKE_CPP, 0),
+            55
+        );
+        for class in [1u8, 2, 3, 4, 5, 7, 8, 9, 11] {
+            assert_eq!(
+                starting_level_for_class_like_cpp(
+                    class,
+                    DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP,
+                ),
+                DEFAULT_START_PLAYER_LEVEL_LIKE_CPP,
+                "non-heroic class {class} must start at level 1"
+            );
+        }
     }
 }

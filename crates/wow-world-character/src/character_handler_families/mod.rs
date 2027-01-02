@@ -17,6 +17,8 @@ mod char_delete;
 mod cinematic;
 mod connect_to_failed;
 mod creation;
+#[cfg(test)]
+pub(crate) use creation::build_starting_items_like_cpp;
 mod customize;
 mod declined_names;
 mod enumeration;

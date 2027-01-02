@@ -801,3 +801,41 @@ fn vendor_required_reputation_fails_closed_until_reputation_mgr_exists() {
         None
     );
 }
+
+#[test]
+fn vendor_required_reputation_enforces_real_player_rank_threshold_like_cpp() {
+    // Required Honored (rank 5) for Stormwind (faction 72):
+    // Neutral (3) and Friendly (4) are rejected; Honored (5) and Revered (6) pass.
+    assert_eq!(
+        vendor_buy_required_reputation_block_result(Some(72), Some(5), 3),
+        Some(BuyResult::ReputationRequire)
+    );
+    assert_eq!(
+        vendor_buy_required_reputation_block_result(Some(72), Some(5), 4),
+        Some(BuyResult::ReputationRequire)
+    );
+    assert_eq!(
+        vendor_buy_required_reputation_block_result(Some(72), Some(5), 5),
+        None
+    );
+    assert_eq!(
+        vendor_buy_required_reputation_block_result(Some(72), Some(5), 6),
+        None
+    );
+}
+
+#[test]
+fn vendor_buy_direct_store_accepts_equipped_bags_30_to_33_like_cpp() {
+    for bag in wow_entities::INVENTORY_SLOT_BAG_START..wow_entities::INVENTORY_SLOT_BAG_END {
+        assert_eq!(
+            vendor_buy_direct_store_block_result(bag, 0, 1),
+            None,
+            "equipped bag slot {bag} must be allowed for vendor direct buy"
+        );
+        assert_eq!(
+            vendor_buy_direct_store_block_result(bag, 15, 1),
+            None,
+            "equipped bag slot {bag} interior slot 15 must be allowed"
+        );
+    }
+}

@@ -28,8 +28,9 @@ use wow_packet::packets::quest::QuestGiverOfferReward;
 use wow_world_core::session::HubRef;
 
 use crate::{
-    RepresentedQuestCompleteDialogLikeCpp, represented_quest_complete_dialog_like_cpp,
-    represented_quest_rewards_block_like_cpp,
+    RepresentedQuestCompleteDialogLikeCpp, quest_money_reward_for_hub_like_cpp,
+    represented_quest_complete_dialog_like_cpp,
+    represented_quest_rewards_block_with_money_like_cpp,
 };
 
 /// C++ `QUEST_FLAGS_AUTO_COMPLETE` (`SharedDefines.h`); the World handler module
@@ -237,8 +238,15 @@ where
             );
         }
         RepresentedQuestCompleteDialogLikeCpp::OfferReward { auto_launched } => {
-            host.complete_quest_hub_ref_like_cpp()
-                .core
+            let hub = host.complete_quest_hub_ref_like_cpp();
+            let max_level_bonus_money = if hub.player_is_max_level_like_cpp() {
+                quest.reward_bonus_money
+            } else {
+                0
+            };
+            let reward_money = quest_money_reward_for_hub_like_cpp(hub, quest)
+                .saturating_add(max_level_bonus_money) as i32;
+            hub.core
                 .packet_publication_access_like_cpp()
                 .send_packet(&QuestGiverOfferReward {
                     giver_guid: guid,
@@ -246,7 +254,10 @@ where
                     quest_id,
                     quest_flags: [quest.flags, quest.flags_ex, quest.flags_ex2],
                     suggested_party_members: quest.suggested_group_num,
-                    rewards: represented_quest_rewards_block_like_cpp(quest),
+                    rewards: represented_quest_rewards_block_with_money_like_cpp(
+                        quest,
+                        reward_money,
+                    ),
                     title: quest.log_title.clone(),
                     reward_text: quest.quest_completion_log.clone(),
                     auto_launched,

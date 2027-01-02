@@ -90,6 +90,11 @@ pub const SPELL_LK_VILE_SPIRITS_LIKE_CPP: u32 = 70_498;
 pub const SPELL_LK_HARVEST_SOUL_NORMAL_LIKE_CPP: u32 = 68_980;
 pub const SPELL_LK_HARVEST_SOULS_HEROIC_LIKE_CPP: u32 = 73_654;
 pub const SPELL_LK_FURY_OF_FROSTMOURNE_LIKE_CPP: u32 = 72_350;
+pub const SPELL_LK_FURY_OF_FROSTMOURNE_NO_REZ_LIKE_CPP: u32 = 72_351;
+pub const SPELL_LK_RAISE_DEAD_LIKE_CPP: u32 = 71_769;
+pub const SPELL_LK_SUMMON_BROKEN_FROSTMOURNE_3_LIKE_CPP: u32 = 73_017;
+pub const SPELL_LK_SOUL_BARRAGE_LIKE_CPP: u32 = 72_305;
+pub const SPELL_LK_MASS_RESURRECTION_LIKE_CPP: u32 = 72_429;
 
 // ── Sartharion (Obsidian Sanctum, DATA_SARTHARION = 0) ───────────────────────
 
@@ -320,6 +325,17 @@ impl WotlkBossEncounterLikeCpp {
         out
     }
 
+    /// True while The Lich King's Phase 6 Frostmourne outro is actively playing
+    /// (`boss_the_lich_king.cpp:587, 873`): prevents Fury of Frostmourne's scripted raid kill
+    /// from prematurely evading and soft-locking the encounter before Terenas casts Mass Resurrection.
+    #[must_use]
+    pub const fn blocks_evade_like_cpp(&self) -> bool {
+        self.creature_entry == NPC_THE_LICH_KING_LIKE_CPP
+            && self.engaged
+            && self.phase == 6
+            && !self.flag_b
+    }
+
     /// Evade/wipe reset (`BossAI::EnterEvadeMode`), marking `InstanceScript` boss state `Fail`.
     pub fn on_evade_like_cpp(&mut self) -> Vec<BossEncounterActionLikeCpp> {
         self.clear_timers();
@@ -450,6 +466,18 @@ impl WotlkBossEncounterLikeCpp {
                         target: BossSpellTargetLikeCpp::SelfUnit,
                         triggered: true,
                     });
+                    // C++ `boss_the_lich_king.cpp:698-706, 1068-1120, 1761`: schedule Phase 6
+                    // outro dialogue, Frostmourne shatter, Soul Barrage, and Terenas Mass Resurrection
+                    // so the encounter finishes cleanly instead of soft-locking.
+                    let outro_bit = 1u8 << 5;
+                    self.schedule(50, 2_600, None, outro_bit); // Outro Talk 1 + No-Rez aura
+                    self.schedule(51, 34_600, None, outro_bit); // Outro Talk 2
+                    self.schedule(52, 43_600, None, outro_bit); // Outro Talk 3
+                    self.schedule(53, 70_000, None, outro_bit); // Outro Talk 4 + Raise Dead
+                    self.schedule(54, 99_000, None, outro_bit); // Outro Talk 5 -> Tirion frees self
+                    self.schedule(55, 125_000, None, outro_bit); // Outro Talk 6 + Shatter + Soul Barrage
+                    self.schedule(56, 135_000, None, outro_bit); // Terenas Mass Resurrection + Talk 7
+                    self.schedule(57, 145_000, None, outro_bit); // Outro Talk 8 -> outro finished
                 }
             }
             NPC_SARTHARION_LIKE_CPP => {
@@ -740,6 +768,50 @@ impl WotlkBossEncounterLikeCpp {
                         target: BossSpellTargetLikeCpp::RandomPlayer,
                         triggered: false,
                     });
+                }
+                50 => {
+                    out.push(BossEncounterActionLikeCpp::Talk { text_id: 8 });
+                    out.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LK_FURY_OF_FROSTMOURNE_NO_REZ_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: true,
+                    });
+                }
+                51 => out.push(BossEncounterActionLikeCpp::Talk { text_id: 9 }),
+                52 => out.push(BossEncounterActionLikeCpp::Talk { text_id: 10 }),
+                53 => {
+                    out.push(BossEncounterActionLikeCpp::Talk { text_id: 11 });
+                    out.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LK_RAISE_DEAD_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    });
+                }
+                54 => out.push(BossEncounterActionLikeCpp::Talk { text_id: 12 }),
+                55 => {
+                    out.push(BossEncounterActionLikeCpp::Talk { text_id: 13 });
+                    out.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LK_SUMMON_BROKEN_FROSTMOURNE_3_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: true,
+                    });
+                    out.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LK_SOUL_BARRAGE_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: true,
+                    });
+                }
+                56 => {
+                    out.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LK_MASS_RESURRECTION_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: true,
+                    });
+                    out.push(BossEncounterActionLikeCpp::Talk { text_id: 15 });
+                }
+                57 => {
+                    self.flag_b = true;
+                    out.push(BossEncounterActionLikeCpp::Talk { text_id: 16 });
                 }
                 99 => out.push(BossEncounterActionLikeCpp::CastSpell {
                     spell_id: SPELL_ICC_BERSERK_LIKE_CPP,

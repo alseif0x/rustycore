@@ -706,6 +706,9 @@ async fn missile_travel_time_defers_impact_and_publishes_nonzero_trajectory_time
     }];
     store.insert(MISSILE_SPELL_ID, missile_spell);
     store.insert_spell_speed_and_launch_delay_like_cpp(MISSILE_SPELL_ID, 0, 20.0, 0.0);
+    let mut no_miss = [0u32; 15];
+    no_miss[7] = attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    store.insert_spell_misc_attributes_like_cpp(MISSILE_SPELL_ID, no_miss);
     session.set_spell_store(Arc::new(store));
     set_known_spells(&mut session, vec![MISSILE_SPELL_ID]);
 

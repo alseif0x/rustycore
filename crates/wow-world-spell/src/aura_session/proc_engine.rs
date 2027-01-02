@@ -985,7 +985,7 @@ mod execution;
 pub mod weapon_enchant_proc;
 use execution::execute_planned_proc_batch_like_cpp;
 pub use execution::{
-    melee_hit_mask_from_hit_info_like_cpp, trigger_creature_melee_taken_proc_like_cpp,
-    trigger_melee_proc_on_player_session_like_cpp, trigger_player_jump_proc_like_cpp,
-    trigger_player_melee_swings_proc_like_cpp,
+    dispatch_pvp_victim_spell_procs_like_cpp, melee_hit_mask_from_hit_info_like_cpp,
+    trigger_creature_melee_taken_proc_like_cpp, trigger_melee_proc_on_player_session_like_cpp,
+    trigger_player_jump_proc_like_cpp, trigger_player_melee_swings_proc_like_cpp,
 };

@@ -245,10 +245,10 @@ fn collect_spell_miss_codes(rx: &flume::Receiver<Vec<u8>>, expected_spell: i32) 
         }
         let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
         let spell_id = pkt.read_int32().unwrap();
-        let _caster = pkt.read_guid().unwrap();
+        let _caster = pkt.read_packed_guid().unwrap();
         let count = pkt.read_uint32().unwrap();
         for _ in 0..count {
-            let _victim = pkt.read_guid().unwrap();
+            let _victim = pkt.read_packed_guid().unwrap();
             let reason = pkt.read_uint8().unwrap();
             let _has_debug = pkt.read_bit().unwrap();
             if spell_id == expected_spell {
@@ -1124,7 +1124,7 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
                 AURA_54_HIT,
                 6,
                 SPELL_AURA_MOD_HIT_CHANCE,
-                120,
+                125,
                 [0, 0],
                 0,
                 0,
@@ -1300,17 +1300,12 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
         vec![SPELL_MISS_RESIST_LIKE_CPP]
     );
 
-    // 5. Victim `287` deflects `SPELL_RANGED`, NOT `SPELL_MELEE`, NOT `NO_ACTIVE_DEFENSE`,
-    //    and `185` (-120) causes `SPELL_RANGED` to miss even when `CONTROLLED`.
+    // 5. Victim `287` deflects `SPELL_RANGED`, NOT `SPELL_MELEE`, NOT `NO_ACTIVE_DEFENSE`
+    //    (keeping caster `54` active for deterministic 0% base miss), and removing `54` +
+    //    applying `185` (-120) causes `SPELL_RANGED` to miss even when `CONTROLLED`.
     {
         let mut mgr = manager.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
-        map.get_typed_player_mut(player_guid)
-            .unwrap()
-            .unit_mut()
-            .subsystems_mut()
-            .auras
-            .remove_runtime_application_like_cpp(0);
         let c = map.get_typed_creature_mut(target_guid).unwrap();
         let auras = &mut c.unit_mut().subsystems_mut().auras;
         auras.remove_runtime_application_like_cpp(0);
@@ -1368,12 +1363,14 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
 
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr
-            .find_map_mut(0, 0)
+        let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
+        map.get_typed_player_mut(player_guid)
             .unwrap()
-            .map_mut()
-            .get_typed_creature_mut(target_guid)
-            .unwrap();
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
+        let c = map.get_typed_creature_mut(target_guid).unwrap();
         c.unit_mut().add_unit_state(UnitState::CONTROLLED.bits());
         c.unit_mut()
             .subsystems_mut()

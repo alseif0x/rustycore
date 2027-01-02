@@ -720,7 +720,9 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
     .await;
 
     // Officer self-delivers synchronously (filter disabled by default -> IsAddonRegistered == true).
-    let officer_pkts = drain_packets(&officer.inst_rx);
+    // C++ `Opcodes.cpp:1243`: `SMSG_CHAT` uses `CONNECTION_TYPE_REALM`.
+    let officer_pkts = drain_packets(&officer.realm_rx);
+    assert!(drain_packets(&officer.inst_rx).is_empty());
     assert_eq!(officer_pkts.len(), 1);
     let self_chat = decode_smsg_chat(&officer_pkts[0].1);
     assert_eq!(self_chat.slash_cmd, ChatMsg::Guild as u8);
@@ -743,6 +745,7 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         encode_chat_addon_pkt(ChatMsg::Officer, "OADD", "denied", false),
     )
     .await;
+    assert!(drain_packets(&regular.realm_rx).is_empty());
     assert!(drain_packets(&regular.inst_rx).is_empty());
     assert!(drain_addon_commands(&leader.cmd_rx).is_empty());
     assert!(drain_addon_commands(&officer.cmd_rx).is_empty());
@@ -755,7 +758,8 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         encode_chat_addon_pkt(ChatMsg::Officer, "OADD", "ready", false),
     )
     .await;
-    let leader_self = drain_packets(&leader.inst_rx);
+    let leader_self = drain_packets(&leader.realm_rx);
+    assert!(drain_packets(&leader.inst_rx).is_empty());
     assert_eq!(leader_self.len(), 1);
     let off_cmds = drain_addon_commands(&officer.cmd_rx);
     assert_eq!(off_cmds.len(), 1);
@@ -805,6 +809,7 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         ))
         .await;
     }
+    let _ = drain_packets(&officer.realm_rx);
     let _ = drain_packets(&officer.inst_rx);
     let leader_ch_cmds = drain_addon_commands(&leader.cmd_rx);
     assert_eq!(leader_ch_cmds.len(), 1);
@@ -833,6 +838,7 @@ async fn guild_officer_and_channel_addon_routing_like_cpp() {
         ))
         .await;
     }
+    let _ = drain_packets(&leader.realm_rx);
     let _ = drain_packets(&leader.inst_rx);
     let _ = drain_addon_commands(&officer.cmd_rx);
     let reg_cmds = drain_addon_commands(&regular.cmd_rx);

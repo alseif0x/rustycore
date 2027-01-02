@@ -373,10 +373,62 @@ fn melee_crushing_band_preserves_cpp_expression_and_gates() {
 
 #[test]
 fn player_block_percent_matches_get_block_percent_like_cpp() {
-    use wow_combat::player_block_percent_like_cpp as percent;
-    // C++ `Player::GetBlockPercent` (`Player.cpp:25288-25298`): a fraction
-    // capped at `0.85`, and `0` when both inputs are zero.
-    assert_eq!(percent(2_000, 1.0), 0.85);
-    assert_eq!(percent(2_000, 8_000.0), 0.2);
+    use wow_combat::{
+        RepresentedMeleeOutcomeLikeCpp as Outcome, melee_outcome_damage_with_block_crit_like_cpp,
+        melee_special_block_damage_like_cpp, player_block_percent_like_cpp as percent,
+    };
+    // Normalized percentage points (`0.0..=85.0`) so `CalculatePct(damage, pct)` blocks
+    // up to 85% instead of 0.85%.
+    assert_eq!(percent(2_000, 1.0), 85.0);
+    assert_eq!(percent(2_000, 8_000.0), 20.0);
     assert_eq!(percent(0, 0.0), 0.0);
+
+    // 20% block on 1000 damage blocks 200 (400 on critical block).
+    assert_eq!(
+        melee_outcome_damage_with_block_crit_like_cpp(
+            Outcome::Block,
+            1_000,
+            80,
+            80,
+            1.0,
+            20.0,
+            false
+        ),
+        (800, 200, 1_000)
+    );
+    assert_eq!(
+        melee_outcome_damage_with_block_crit_like_cpp(
+            Outcome::Block,
+            1_000,
+            80,
+            80,
+            1.0,
+            20.0,
+            true
+        ),
+        (600, 400, 1_000)
+    );
+
+    // Physical special block: player flat Shield Block Value (doubled on critical block),
+    // creature 30% base (doubled to 60% on critical block), capped at incoming damage.
+    assert_eq!(
+        melee_special_block_damage_like_cpp(1_000, true, 350, false),
+        (650, 350)
+    );
+    assert_eq!(
+        melee_special_block_damage_like_cpp(1_000, true, 350, true),
+        (300, 700)
+    );
+    assert_eq!(
+        melee_special_block_damage_like_cpp(500, true, 350, true),
+        (0, 500)
+    );
+    assert_eq!(
+        melee_special_block_damage_like_cpp(1_000, false, 0, false),
+        (700, 300)
+    );
+    assert_eq!(
+        melee_special_block_damage_like_cpp(1_000, false, 0, true),
+        (400, 600)
+    );
 }

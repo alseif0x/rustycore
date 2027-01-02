@@ -232,18 +232,13 @@ pub fn quest_money_reward_like_cpp<H: QuestSessionHostLikeCpp>(
     quest: &wow_data::quest::QuestTemplate,
 ) -> u32 {
     let hub = host.hub_ref();
-    let Some(store) = &hub.catalogs.quests.money_reward_store else {
-        return 0;
-    };
-    let quest_level = player_quest_level_like_cpp(host, quest).max(0) as u32;
-    let Some(row) = store.get(quest_level) else {
-        return 0;
-    };
-    let difficulty = quest.reward_money_difficulty as usize;
-    let Some(base) = row.difficulty.get(difficulty).copied() else {
-        return 0;
-    };
-    ((base as f32) * quest.reward_money_multiplier).round() as u32
+    let quest_level = player_quest_level_like_cpp(host, quest);
+    crate::calculate_quest_money_reward_like_cpp(
+        hub.catalogs.quests.money_reward_store.as_deref(),
+        quest_level,
+        quest.reward_money_difficulty,
+        quest.reward_money_multiplier,
+    )
 }
 
 pub(crate) fn represented_player_quest_status_is_complete_or_incomplete_like_cpp<
@@ -345,13 +340,20 @@ pub fn send_represented_quest_giver_offer_reward_like_cpp<H: QuestSessionHostLik
     quest: &wow_data::quest::QuestTemplate,
     auto_launched: bool,
 ) {
+    let max_level_bonus_money = if host.hub_ref().player_is_max_level_like_cpp() {
+        quest.reward_bonus_money
+    } else {
+        0
+    };
+    let reward_money = crate::quest_money_reward_like_cpp(host, quest)
+        .saturating_add(max_level_bonus_money) as i32;
     host.send_packet(&QuestGiverOfferReward {
         giver_guid: source_guid,
         giver_creature_id: quest_giver_creature_id_from_source_like_cpp(source_guid),
         quest_id: quest.id,
         quest_flags: [quest.flags, quest.flags_ex, quest.flags_ex2],
         suggested_party_members: quest.suggested_group_num,
-        rewards: crate::represented_quest_rewards_block_like_cpp(quest),
+        rewards: crate::represented_quest_rewards_block_with_money_like_cpp(quest, reward_money),
         title: quest.log_title.clone(),
         reward_text: quest.quest_completion_log.clone(),
         auto_launched,

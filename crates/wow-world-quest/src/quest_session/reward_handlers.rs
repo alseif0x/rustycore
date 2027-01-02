@@ -124,31 +124,15 @@ pub async fn handle_quest_giver_request_reward_with_generator_like_cpp<
         return;
     }
 
-    // Build rewards block for the offer-reward dialog
-    let mut rewards = QuestRewardsBlock::default();
+    // Build rewards block for the offer-reward dialog (`Quest::BuildQuestRewards`, `QuestDef.cpp:446-450`).
     let max_level_bonus_money = if host.hub_ref().player_is_max_level_like_cpp() {
         quest.reward_bonus_money
     } else {
         0
     };
-    rewards.money = quest
-        .reward_money_difficulty
+    let reward_money = crate::quest_money_reward_like_cpp(host, &quest)
         .saturating_add(max_level_bonus_money) as i32;
-    for i in 0..4 {
-        rewards.items[i] = (quest.reward_items[i], quest.reward_amounts[i]);
-    }
-    for i in 0..3 {
-        rewards.display_spells[i] = quest.reward_display_spell[i];
-    }
-    rewards.completion_spell = quest.reward_spell as i32;
-    // Populate choice items for the dialog
-    for i in 0..6 {
-        rewards.choice_items[i] = (
-            quest.reward_choice_items[i].0,
-            quest.reward_choice_items[i].1,
-        );
-    }
-    rewards.choice_item_types = quest.reward_choice_item_types;
+    let rewards = crate::represented_quest_rewards_block_with_money_like_cpp(&quest, reward_money);
 
     // C#: SendQuestGiverOfferReward(quest, questGiverGUID, true)
     host.send_packet(&QuestGiverOfferReward {

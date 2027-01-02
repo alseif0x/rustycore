@@ -105,6 +105,71 @@ pub(crate) fn auction_sell_statements_like_cpp(
     ]
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn auction_sell_split_statements_like_cpp(
+    req: &AuctionSellPersistenceRequestLikeCpp,
+    source_item_guid: u64,
+    source_count_after: u32,
+    item_entry: u32,
+    creator_guid: u64,
+    gift_creator_guid: u64,
+    count: u32,
+    expiration: u32,
+    charges: &str,
+    enchantments: &str,
+    flags: u32,
+    durability: u32,
+    create_played_time: u32,
+    random_properties_id: i32,
+    property_seed: i32,
+    context: u8,
+) -> Vec<PreparedStatement> {
+    vec![
+        stmt(CharStatements::UPD_ITEM_INSTANCE_COUNT, |s| {
+            s.set_u32(0, source_count_after);
+            s.set_u64(1, source_item_guid);
+        }),
+        stmt(CharStatements::INS_ITEM_INSTANCE_CLONE, |s| {
+            s.set_u64(0, req.item_guid);
+            s.set_u32(1, item_entry);
+            s.set_u64(2, req.owner_guid);
+            s.set_u64(3, creator_guid);
+            s.set_u64(4, gift_creator_guid);
+            s.set_u32(5, count);
+            s.set_u32(6, expiration);
+            s.set_string(7, charges);
+            s.set_string(8, enchantments);
+            s.set_u32(9, flags);
+            s.set_u32(10, durability);
+            s.set_u32(11, create_played_time);
+            s.set_i32(12, random_properties_id);
+            s.set_i32(13, property_seed);
+            s.set_u8(14, context);
+        }),
+        stmt(CharStatements::INS_AUCTION, |s| {
+            s.set_u32(0, req.auction_id);
+            s.set_u32(1, req.auction_house_id);
+            s.set_u64(2, req.owner_guid);
+            s.set_u64(3, 0);
+            s.set_u64(4, req.min_bid);
+            s.set_u64(5, req.buyout_or_unit_price);
+            s.set_u64(6, req.deposit);
+            s.set_u64(7, 0);
+            s.set_i64(8, req.start_time);
+            s.set_i64(9, req.end_time);
+            s.set_u8(10, req.server_flags);
+        }),
+        stmt(CharStatements::INS_AUCTION_ITEMS, |s| {
+            s.set_u32(0, req.auction_id);
+            s.set_u64(1, req.item_guid);
+        }),
+        stmt(CharStatements::UPD_CHAR_MONEY, |s| {
+            s.set_u64(0, req.owner_money_after);
+            s.set_u64(1, req.owner_guid);
+        }),
+    ]
+}
+
 pub(crate) fn auction_bid_statements_like_cpp(
     req: &AuctionBidPersistenceRequestLikeCpp,
 ) -> Vec<PreparedStatement> {
@@ -403,6 +468,48 @@ impl AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapte
         })
     }
 
+    fn persist_auction_sell_split_like_cpp(
+        &self,
+        request: AuctionSellPersistenceRequestLikeCpp,
+        source_item_guid: u64,
+        source_count_after: u32,
+        item_entry: u32,
+        creator_guid: u64,
+        gift_creator_guid: u64,
+        count: u32,
+        expiration: u32,
+        charges: String,
+        enchantments: String,
+        flags: u32,
+        durability: u32,
+        create_played_time: u32,
+        random_properties_id: i32,
+        property_seed: i32,
+        context: u8,
+    ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let statements = auction_sell_split_statements_like_cpp(
+                &request,
+                source_item_guid,
+                source_count_after,
+                item_entry,
+                creator_guid,
+                gift_creator_guid,
+                count,
+                expiration,
+                &charges,
+                &enchantments,
+                flags,
+                durability,
+                create_played_time,
+                random_properties_id,
+                property_seed,
+                context,
+            );
+            self.commit_statements(statements).await
+        })
+    }
+
     fn persist_auction_bid_like_cpp(
         &self,
         request: AuctionBidPersistenceRequestLikeCpp,
@@ -524,5 +631,49 @@ mod tests {
             sold_mail: Some(sample_mail(57, 1)),
         });
         assert_eq!(expire.len(), 5);
+
+        let split_sell = auction_sell_split_statements_like_cpp(
+            &AuctionSellPersistenceRequestLikeCpp {
+                auction_id: 11,
+                auction_house_id: 2,
+                owner_guid: 1,
+                min_bid: 500,
+                buyout_or_unit_price: 2_000,
+                deposit: 100,
+                start_time: 100,
+                end_time: 43_300,
+                server_flags: 0,
+                item_guid: 9002,
+                owner_money_after: 900,
+            },
+            9001,
+            15,
+            2589,
+            0,
+            0,
+            5,
+            0,
+            "",
+            "",
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        );
+        use crate::statements::StatementDef;
+        assert_eq!(split_sell.len(), 5);
+        assert_eq!(
+            split_sell[0].sql(),
+            CharStatements::UPD_ITEM_INSTANCE_COUNT.sql()
+        );
+        assert_eq!(
+            split_sell[1].sql(),
+            CharStatements::INS_ITEM_INSTANCE_CLONE.sql()
+        );
+        assert_eq!(split_sell[2].sql(), CharStatements::INS_AUCTION.sql());
+        assert_eq!(split_sell[3].sql(), CharStatements::INS_AUCTION_ITEMS.sql());
+        assert_eq!(split_sell[4].sql(), CharStatements::UPD_CHAR_MONEY.sql());
     }
 }

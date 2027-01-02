@@ -202,8 +202,8 @@ impl ServerPacket for RandomRoll {
     const OPCODE: ServerOpcodes = ServerOpcodes::RandomRoll;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_guid(&self.roller);
-        pkt.write_guid(&self.roller_wow_account);
+        pkt.write_packed_guid(&self.roller);
+        pkt.write_packed_guid(&self.roller_wow_account);
         pkt.write_int32(self.min);
         pkt.write_int32(self.max);
         pkt.write_int32(self.result);

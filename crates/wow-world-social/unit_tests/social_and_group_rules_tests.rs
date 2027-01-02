@@ -507,3 +507,147 @@ fn send_party_update_includes_offline_members_and_preserves_my_index_and_leader_
     assert!(!payload.party_update.player_list[2].connected);
     assert_eq!(payload.party_update.player_list[2].faction_group, 5);
 }
+
+#[tokio::test]
+async fn update_raid_target_routes_all_and_single_updates_over_realm_socket() {
+    use crate::SocialGroupHandlerCxLikeCpp;
+    use crate::test_host_support::SocialTestHost;
+    use wow_constants::ServerOpcodes;
+    use wow_packet::WorldPacket;
+    use wow_world_core::player_directory::{
+        PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
+        PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
+    };
+
+    let leader = ObjectGuid::create_player(1, 300);
+    let member = ObjectGuid::create_player(1, 301);
+    let target =
+        ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 1234, 1);
+
+    let (mut host, leader_instance_rx) = SocialTestHost::new();
+    let (leader_realm_tx, leader_realm_rx) = flume::unbounded();
+    host.core
+        .install_realm_send_channel_for_test(leader_realm_tx.clone());
+    host.core.player_guid = Some(leader);
+
+    let (member_instance_tx, member_instance_rx) = flume::unbounded();
+    let (member_realm_tx, member_realm_rx) = flume::unbounded();
+    let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
+    for (guid, name, send_tx, realm_send_tx) in [
+        (
+            leader,
+            "Leader300",
+            host.core.transport.connection.send_tx().clone(),
+            leader_realm_tx,
+        ),
+        (member, "Member301", member_instance_tx, member_realm_tx),
+    ] {
+        let (command_tx, _command_rx) = flume::bounded(4);
+        player_registry.register_or_replace(
+            guid,
+            PlayerSessionRegistrationLikeCpp {
+                identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+                    name.to_string(),
+                    guid.counter() as u32,
+                    0,
+                    0,
+                    1,
+                    1,
+                    0,
+                    2,
+                    "enUS",
+                    None,
+                ),
+                placement: PlayerDirectoryPlacementLikeCpp {
+                    map_id: 571,
+                    instance_id: 0,
+                    position: wow_core::Position::ZERO,
+                    is_in_world: true,
+                    level: 80,
+                    is_alive: true,
+                },
+                active_loot_rolls: Vec::new(),
+                realm_send_tx,
+                send_tx,
+                command_tx,
+                session_phase_tx: detached_session_phase_rail_like_cpp(),
+                durable_creature_runtime_commands_like_cpp: Default::default(),
+                client_visible_guids_like_cpp: Default::default(),
+                client_visible_transports_like_cpp: Default::default(),
+                advanced_combat_logging_enabled_like_cpp: Default::default(),
+                visibility_refresh_pending_like_cpp: Default::default(),
+            },
+            Default::default(),
+        );
+    }
+
+    let group_registry = Arc::new(GroupRegistry::default());
+    let mut group = GroupInfo::new(leader);
+    let group_guid = group.group_guid;
+    group.members.push(member);
+    group_registry.register_group_like_cpp(group_guid, group);
+
+    host.core.player_registry = Some(Arc::clone(&player_registry));
+    host.core.directory.group_registry = Some(group_registry);
+
+    // Request full icon list (symbol == -1) -> SMSG_SEND_RAID_TARGET_UPDATE_ALL over REALM.
+    let mut req_all = WorldPacket::new_empty();
+    req_all.write_bit(false);
+    req_all.write_packed_guid(&ObjectGuid::EMPTY);
+    req_all.write_int8(-1);
+    req_all.reset_read();
+    let hub = wow_world_core::session::HubMut {
+        core: &mut host.core,
+        catalogs: &mut host.catalogs,
+        config: &mut host.config,
+        fixtures: &mut host.fixtures,
+    };
+    SocialGroupHandlerCxLikeCpp::new(&mut host.social, hub)
+        .handle_update_raid_target(req_all)
+        .await;
+
+    let all_pkt = leader_realm_rx
+        .try_recv()
+        .expect("SMSG_SEND_RAID_TARGET_UPDATE_ALL must route over REALM socket");
+    assert_eq!(
+        u16::from_le_bytes([all_pkt[0], all_pkt[1]]),
+        ServerOpcodes::SendRaidTargetUpdateAll as u16
+    );
+    assert!(
+        leader_instance_rx.try_recv().is_err(),
+        "SMSG_SEND_RAID_TARGET_UPDATE_ALL must not route over INSTANCE socket"
+    );
+
+    // Assign single raid icon (symbol == 0) -> SMSG_SEND_RAID_TARGET_UPDATE_SINGLE over REALM.
+    let mut req_single = WorldPacket::new_empty();
+    req_single.write_bit(false);
+    req_single.write_packed_guid(&target);
+    req_single.write_int8(0);
+    req_single.reset_read();
+    let hub = wow_world_core::session::HubMut {
+        core: &mut host.core,
+        catalogs: &mut host.catalogs,
+        config: &mut host.config,
+        fixtures: &mut host.fixtures,
+    };
+    SocialGroupHandlerCxLikeCpp::new(&mut host.social, hub)
+        .handle_update_raid_target(req_single)
+        .await;
+
+    for (who, realm_rx, instance_rx) in [
+        ("leader", &leader_realm_rx, &leader_instance_rx),
+        ("member", &member_realm_rx, &member_instance_rx),
+    ] {
+        let single_pkt = realm_rx.try_recv().unwrap_or_else(|_| {
+            panic!("{who} must receive SMSG_SEND_RAID_TARGET_UPDATE_SINGLE over REALM socket")
+        });
+        assert_eq!(
+            u16::from_le_bytes([single_pkt[0], single_pkt[1]]),
+            ServerOpcodes::SendRaidTargetUpdateSingle as u16
+        );
+        assert!(
+            instance_rx.try_recv().is_err(),
+            "{who} must not receive SMSG_SEND_RAID_TARGET_UPDATE_SINGLE over INSTANCE socket"
+        );
+    }
+}

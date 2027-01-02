@@ -443,7 +443,7 @@ impl ClientPacket for AutoEquipItemSlot {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let inv_update = InvUpdate::read(packet)?;
-        let item = packet.read_guid()?;
+        let item = packet.read_packed_guid()?;
         let item_dst_slot = packet.read_uint8()?;
         Ok(Self {
             inv_update,

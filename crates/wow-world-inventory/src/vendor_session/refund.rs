@@ -9,8 +9,8 @@ use tracing::warn;
 use wow_constants::{InventoryResult, ItemContext, ItemExtendedCostFlags, ItemFieldFlags};
 use wow_core::ObjectGuid;
 use wow_entities::{
-    INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START,
-    PlayerInventoryItem as InventoryItem,
+    INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START,
+    PlayerInventoryItem as InventoryItem, item_can_go_into_bag,
 };
 use wow_packet::packets::item::{
     ItemExpirePurchaseRefund, ItemPurchaseRefund, ItemPurchaseRefundResult,
@@ -36,6 +36,9 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
 
     #[derive(Debug, Clone)]
     struct PlannedNewStack {
+        bag: u8,
+        bag_db_guid: u64,
+        contained_in: ObjectGuid,
         slot: u8,
         entry_id: u32,
         count: u32,
@@ -48,17 +51,10 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
     };
     let map_id = host.core().player_map_id_like_cpp();
 
-    let Some(inventory_items) = ({
+    let Some((refund_bag, refund_slot, refund_inv_item)) = ({
         let (state, hub) = host.split_inventory_ref();
-        state.resolved_inventory_items_like_cpp(hub)
+        state.get_inventory_item_by_guid_like_cpp(hub, refund.item_guid)
     }) else {
-        return;
-    };
-    let Some((refund_slot, refund_inv_item)) = inventory_items
-        .iter()
-        .find(|(_, item)| item.guid == refund.item_guid)
-        .map(|(&slot, item)| (slot, item.clone()))
-    else {
         warn!(
             "ItemPurchaseRefund: item {:?} not in inventory",
             refund.item_guid
@@ -191,7 +187,7 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
     }
 
     let mut planned_existing_counts =
-        std::collections::HashMap::<u8, (ObjectGuid, u64, u32)>::new();
+        std::collections::HashMap::<(u8, u8), (ObjectGuid, u64, u32)>::new();
     let mut planned_new_stacks = Vec::<PlannedNewStack>::new();
     for &(entry_id, count) in &item_costs {
         let (store_result, store_dest, _) =
@@ -215,29 +211,49 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
             return;
         }
 
+        let entry_template = host.hub_ref().catalogs.item_storage_template(entry_id);
+        let max_stack = entry_template
+            .as_ref()
+            .map(|template| template.max_stack_size)
+            .unwrap_or(1)
+            .max(1);
+
+        let resolve_bag_dest = |bag: u8, slot: u8| -> Option<(u64, ObjectGuid)> {
+            if bag == INVENTORY_SLOT_BAG_0 {
+                return Some((0, player_guid));
+            }
+            if !(INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&bag) {
+                return None;
+            }
+            let (state, hub) = host.split_inventory_ref();
+            let bag_item = state.resolved_inventory_item_like_cpp(hub, bag)?;
+            let bag_template = hub.catalogs.item_storage_template(bag_item.entry_id)?;
+            if slot >= bag_template.container_slots {
+                return None;
+            }
+            if let Some(proto) = entry_template.as_ref()
+                && !item_can_go_into_bag(proto, &bag_template)
+            {
+                return None;
+            }
+            Some((bag_item.db_guid, bag_item.guid))
+        };
+
         for dest in store_dest {
             let bag = (dest.pos >> 8) as u8;
             let slot = (dest.pos & 0x00FF) as u8;
-            if bag != u8::from(INVENTORY_SLOT_BAG_0) {
+            let Some((bag_db_guid, contained_in)) = resolve_bag_dest(bag, slot) else {
                 host.send_packet(&ItemPurchaseRefundResult {
                     item_guid: refund.item_guid,
                     result: REFUND_RESULT_ERR_GENERIC,
                     contents: Some(contents),
                 });
                 return;
-            }
-
-            let max_stack = host
-                .hub_ref()
-                .catalogs
-                .item_storage_template(entry_id)
-                .map(|template| template.max_stack_size)
-                .unwrap_or(1)
-                .max(1);
+            };
 
             if let Some(existing) = {
                 let (state, hub) = host.split_inventory_ref();
-                state.resolved_inventory_item_like_cpp(hub, slot)
+                state.get_inventory_item_by_pos(hub, bag, slot)
             } {
                 let Some(existing_object) = ({
                     let (state, hub) = host.split_inventory_ref();
@@ -251,7 +267,7 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     return;
                 };
                 let base_count = planned_existing_counts
-                    .get(&slot)
+                    .get(&(bag, slot))
                     .map(|(_, _, count)| *count)
                     .unwrap_or_else(|| existing_object.count());
                 let new_count = base_count.saturating_add(dest.count);
@@ -263,13 +279,14 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     });
                     return;
                 }
-                planned_existing_counts.insert(slot, (existing.guid, existing.db_guid, new_count));
+                planned_existing_counts
+                    .insert((bag, slot), (existing.guid, existing.db_guid, new_count));
                 continue;
             }
 
             if let Some(new_stack) = planned_new_stacks
                 .iter_mut()
-                .find(|stack| stack.slot == slot)
+                .find(|stack| stack.bag == bag && stack.slot == slot)
             {
                 if new_stack.entry_id == entry_id
                     && new_stack.count.saturating_add(dest.count) <= max_stack
@@ -278,17 +295,25 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     continue;
                 }
 
-                let backpack_end = INVENTORY_SLOT_ITEM_START.saturating_add(INVENTORY_DEFAULT_SIZE);
-                let Some(inventory_items) = ({
+                let Some(empty_positions) = ({
                     let (state, hub) = host.split_inventory_ref();
-                    state.resolved_inventory_items_like_cpp(hub)
+                    state.represented_empty_inventory_positions_like_cpp(hub)
                 }) else {
                     return;
                 };
-                let Some(alt_slot) = (INVENTORY_SLOT_ITEM_START..backpack_end).find(|slot| {
-                    !inventory_items.contains_key(slot)
-                        && !planned_new_stacks.iter().any(|stack| stack.slot == *slot)
-                }) else {
+                let Some((alt_bag, alt_slot, alt_bag_db_guid, alt_contained_in)) = empty_positions
+                    .into_iter()
+                    .find_map(|(cand_bag, cand_slot)| {
+                        if planned_new_stacks
+                            .iter()
+                            .any(|stack| stack.bag == cand_bag && stack.slot == cand_slot)
+                        {
+                            return None;
+                        }
+                        let (cand_db_guid, cand_contained) = resolve_bag_dest(cand_bag, cand_slot)?;
+                        Some((cand_bag, cand_slot, cand_db_guid, cand_contained))
+                    })
+                else {
                     host.send_packet(&ItemPurchaseRefundResult {
                         item_guid: refund.item_guid,
                         result: REFUND_RESULT_ERR_GENERIC,
@@ -298,10 +323,7 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                 };
                 let Some((InventoryResult::Ok, alt_dest, _)) = host
                     .plan_store_new_direct_inventory_item_at(
-                        entry_id,
-                        dest.count,
-                        u8::from(INVENTORY_SLOT_BAG_0),
-                        alt_slot,
+                        entry_id, dest.count, alt_bag, alt_slot,
                     )
                 else {
                     host.send_packet(&ItemPurchaseRefundResult {
@@ -311,7 +333,10 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     });
                     return;
                 };
-                if alt_dest.len() != 1 || (alt_dest[0].pos & 0x00FF) as u8 != alt_slot {
+                if alt_dest.len() != 1
+                    || (alt_dest[0].pos >> 8) as u8 != alt_bag
+                    || (alt_dest[0].pos & 0x00FF) as u8 != alt_slot
+                {
                     host.send_packet(&ItemPurchaseRefundResult {
                         item_guid: refund.item_guid,
                         result: REFUND_RESULT_ERR_GENERIC,
@@ -320,6 +345,9 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     return;
                 }
                 planned_new_stacks.push(PlannedNewStack {
+                    bag: alt_bag,
+                    bag_db_guid: alt_bag_db_guid,
+                    contained_in: alt_contained_in,
                     slot: alt_slot,
                     entry_id,
                     count: dest.count,
@@ -332,6 +360,9 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
             }
 
             planned_new_stacks.push(PlannedNewStack {
+                bag,
+                bag_db_guid,
+                contained_in,
                 slot,
                 entry_id,
                 count: dest.count,
@@ -385,6 +416,7 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                     owner_guid: player_guid.counter() as u64,
                     count: stack.count,
                     durability: stack.max_durability,
+                    bag_guid: stack.bag_db_guid,
                     inventory_slot: stack.slot,
                 },
             );
@@ -492,10 +524,15 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
             .kick("canonical Player money owner became unavailable after item-refund COMMIT");
         return;
     }
-    {
+    if refund_bag == INVENTORY_SLOT_BAG_0 {
         let (state, mut hub) = host.split_inventory_mut();
-        state.remove_inventory_item_like_cpp(&mut hub, refund_slot)
-    };
+        state.remove_inventory_item_like_cpp(&mut hub, refund_slot);
+    } else {
+        let (_, hub) = host.split_inventory_mut();
+        let _ = hub.core.mutate_canonical_player_like_cpp(|player| {
+            let _ = player.remove_bag_item(refund_bag, refund_slot);
+        });
+    }
     {
         let (state, mut hub) = host.split_inventory_mut();
         state.remove_inventory_item_object(&mut hub, refund.item_guid)
@@ -513,15 +550,12 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
     }
 
     for (stack, db_guid, item_guid) in &created_new_stacks {
-        host.insert_inventory_item_like_cpp(
-            stack.slot,
-            InventoryItem {
-                guid: *item_guid,
-                entry_id: stack.entry_id,
-                db_guid: *db_guid,
-                inventory_type: host.hub_ref().item_template_inventory_type(stack.entry_id),
-            },
-        );
+        let inv_item = InventoryItem {
+            guid: *item_guid,
+            entry_id: stack.entry_id,
+            db_guid: *db_guid,
+            inventory_type: host.hub_ref().item_template_inventory_type(stack.entry_id),
+        };
         let item_object = host.make_inventory_item_object(
             *item_guid,
             stack.entry_id,
@@ -531,10 +565,20 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
             ItemContext::None,
             stack.slot,
         );
-        {
+        if stack.bag == INVENTORY_SLOT_BAG_0 {
+            host.insert_inventory_item_like_cpp(stack.slot, inv_item);
             let (state, mut hub) = host.split_inventory_mut();
-            state.insert_inventory_item_object(&mut hub, item_object)
-        };
+            state.insert_inventory_item_object(&mut hub, item_object);
+        } else {
+            let (state, mut hub) = host.split_inventory_mut();
+            let _ = state.apply_committed_new_inventory_item_at_like_cpp(
+                &mut hub,
+                stack.bag,
+                stack.slot,
+                inv_item,
+                item_object,
+            );
+        }
     }
     drop(money_persistence);
 
@@ -588,7 +632,7 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
                 item_guid: *item_guid,
                 entry_id: stack.entry_id as i32,
                 owner_guid: player_guid,
-                contained_in: player_guid,
+                contained_in: stack.contained_in,
                 stack_count: stack.count,
                 dynamic_flags: 0,
                 durability: stack.max_durability,
@@ -612,10 +656,13 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
     }
 
     let mut changed_slots = Vec::new();
-    changed_slots.push((refund_slot, ObjectGuid::EMPTY));
+    if refund_bag == INVENTORY_SLOT_BAG_0 {
+        changed_slots.push((refund_slot, ObjectGuid::EMPTY));
+    }
     changed_slots.extend(
         created_new_stacks
             .iter()
+            .filter(|(stack, _, _)| stack.bag == INVENTORY_SLOT_BAG_0)
             .map(|(stack, _, item_guid)| (stack.slot, *item_guid)),
     );
     host.send_player_values_update_from_entity_bridge(
@@ -625,8 +672,19 @@ pub async fn handle_item_purchase_refund_with_generator_like_cpp<H: VendorSessio
         &[],
         Some(new_gold),
     );
+    {
+        let (state, hub) = host.split_inventory_ref();
+        if refund_bag != INVENTORY_SLOT_BAG_0 {
+            state.send_bag_slot_values_update_like_cpp(hub, refund_bag, refund_slot);
+        }
+        for (stack, _, _) in &created_new_stacks {
+            if stack.bag != INVENTORY_SLOT_BAG_0 {
+                state.send_bag_slot_values_update_like_cpp(hub, stack.bag, stack.slot);
+            }
+        }
+    }
 
-    if refund_slot < 19 {
+    if refund_bag == INVENTORY_SLOT_BAG_0 && refund_slot < 19 {
         host.send_stat_update();
     }
 }

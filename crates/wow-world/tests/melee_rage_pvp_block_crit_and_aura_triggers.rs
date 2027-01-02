@@ -648,13 +648,13 @@ fn p2_148_pvp_player_victim_block_and_block_crit_253_double_block_reduction() {
 
     assert_eq!(
         (normal_dmg, normal_blocked),
-        (9_950, 50),
-        "Normal PvP player block should block 50 out of 10_000"
+        (5_000, 5_000),
+        "Normal PvP player block should block 50% (5_000 out of 10_000)"
     );
     assert_eq!(
         (crit_block_dmg, crit_block_blocked),
-        (9_900, 100),
-        "SPELL_AURA_MOD_BLOCK_CRIT_CHANCE (253) must double PvP blocked amount (100 out of 10_000)"
+        (0, 10_000),
+        "SPELL_AURA_MOD_BLOCK_CRIT_CHANCE (253) must double PvP blocked amount (10_000 out of 10_000)"
     );
 }
 

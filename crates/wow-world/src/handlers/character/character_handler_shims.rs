@@ -43,7 +43,7 @@ impl WorldSession {
 /// still enter through the registered production thunk.
 fn character_rename_request_wire_like_cpp(pkt: &CharacterRenameRequest) -> WorldPacket {
     let mut wire = WorldPacket::new_empty();
-    wire.write_guid(&pkt.guid);
+    wire.write_packed_guid(&pkt.guid);
     wire.write_bits(pkt.new_name.len() as u32, 6);
     wire.flush_bits();
     wire.write_string(&pkt.new_name);

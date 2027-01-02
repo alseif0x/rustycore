@@ -536,13 +536,13 @@ async fn sell_list_bid_outbid_raise_buyout_and_mail_settlement_like_cpp() {
         ));
     });
 
-    // 1. Alice lists item (sell_price=1000 -> deposit = ceil(floor(1000*0.15)/100)*100 = 200c).
+    // 1. Alice lists full 5-stack (sell_price=1000 * 5 = 5000 -> deposit = ceil(floor(5000*0.15)/100)*100 = 800c).
     let expected_deposit = calculate_item_auction_deposit_like_cpp(
         AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP,
-        1_000,
+        5_000,
         AUCTION_SHORT_TIME_MINUTES_LIKE_CPP,
     );
-    assert_eq!(expected_deposit, 200);
+    assert_eq!(expected_deposit, 800);
     alice
         .cx()
         .handle_auction_sell_item(AuctionSellItem {
@@ -553,7 +553,7 @@ async fn sell_list_bid_outbid_raise_buyout_and_mail_settlement_like_cpp() {
             tainted_by: None,
             items: vec![AuctionItemForSale {
                 guid: item_guid,
-                use_count: 1,
+                use_count: 5,
             }],
         })
         .await;
@@ -710,7 +710,7 @@ async fn sell_list_bid_outbid_raise_buyout_and_mail_settlement_like_cpp() {
         assert_eq!(won.items[0].item_guid, 9001);
         assert_eq!(p.mail_item_like_cpp(9001).unwrap().count(), 5);
     });
-    // Alice got Sold mail with 5_000 + 200 deposit - 5% cut (250) = 4_950!
+    // Alice got Sold mail with 5_000 + 800 deposit - 5% cut (250) = 5_550!
     let expected_cut =
         calculate_auction_house_cut_like_cpp(AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP, 5_000);
     assert_eq!(expected_cut, 250);

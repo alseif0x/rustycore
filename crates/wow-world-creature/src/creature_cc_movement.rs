@@ -5,25 +5,27 @@
 
 //! Live creature Fear (`FleeingMovementGenerator`, `UnitState::FLEEING`) and Confuse
 //! (`ConfusedMovementGenerator`, `UnitState::CONFUSED`) movement execution + `NOT_MOVE`
-//! (`STUNNED | ROOT`) spline interruption for Wave P2.190.
+//! (`STUNNED | ROOT`) spline interruption for Wave P2.190 and W3-7 terrain/LOS/Detour parity.
 //!
 //! C++ anchors:
 //! - `Unit.cpp:10765-10870` (`Unit::SetControlled`, `ApplyControlStatesIfNeeded`)
-//! - `FleeingMovementGenerator.cpp:34-120` (`FleeingMovementGenerator`)
-//! - `ConfusedMovementGenerator.cpp:28-115` (`ConfusedMovementGenerator`)
+//! - `FleeingMovementGenerator.cpp:34-221` (`FleeingMovementGenerator`)
+//! - `ConfusedMovementGenerator.cpp:28-128` (`ConfusedMovementGenerator`)
 
 use wow_constants::UnitState;
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::aura_types;
-use wow_movement::{
-    ConfusedMovementAction, ConfusedMovementGenerator, ConfusedPathResult, ConfusedUnitSnapshot,
-    FleeingMovementAction, FleeingMovementGenerator, FleeingPathResult, FleeingRandomInputs,
-    FleeingUnitSnapshot, MoveSplineInit,
-};
 use wow_packet::ServerPacket;
 use wow_packet::packets::movement::{MonsterMove, MonsterMoveStop, MovementMonsterSpline};
 use wow_world_core::creature_movement::{
-    ChaseTargetSnapshotLikeCpp, CreatureMovementLikeCpp, CreatureMovementQueriesLikeCpp as _,
+    ChaseTargetSnapshotLikeCpp, ChaseTickOutcomeLikeCpp, CreatureMovementLikeCpp,
+};
+use wow_world_core::pathfinder::WorldMMapPathfinderWorkerLikeCpp;
+use wow_world_core::session::MMapRuntimeConfigLikeCpp;
+use wow_world_core::terrain::LiveTerrainHeights;
+use wow_world_entities::creature_movement_adapter::{
+    creature_path_request_like_cpp, resolve_creature_detour_path_like_cpp,
+    trace_monster_move_packet_like_cpp,
 };
 
 /// Result of the CC movement priority check at the start of `step_creature_movement_on_view_like_cpp`.
@@ -48,33 +50,55 @@ fn stop_spline_bytes_like_cpp(
     })
 }
 
-fn launch_cc_spline_bytes_like_cpp(
-    creature: &mut CreatureMovementLikeCpp<'_>,
+fn cc_outcome_to_packet_bytes_like_cpp(
+    source: &'static str,
+    creature: &CreatureMovementLikeCpp<'_>,
     guid: ObjectGuid,
-    destination: Position,
-    walk: bool,
+    outcome: ChaseTickOutcomeLikeCpp,
 ) -> Option<Vec<u8>> {
-    let spline_id = creature.spline_id().saturating_add(1);
-    let mut init = MoveSplineInit::new(spline_id);
-    init.set_walk(walk);
-    init.move_to(destination);
-    let (from, move_spline) = creature.launch_move_spline_init_like_cpp(&mut init, destination)?;
-    let packet_spline = MovementMonsterSpline::from_move_spline(&move_spline);
-    Some(
-        MonsterMove {
-            mover_guid: guid,
-            current_pos: from,
-            spline: packet_spline,
+    match outcome {
+        ChaseTickOutcomeLikeCpp::Idle => None,
+        ChaseTickOutcomeLikeCpp::Stopped(stop) => Some(
+            MonsterMoveStop {
+                mover_guid: guid,
+                current_pos: stop.position,
+                spline_id: stop.spline_id,
+            }
+            .to_bytes(),
+        ),
+        ChaseTickOutcomeLikeCpp::Launched(from, move_spline) => {
+            let packet_spline = MovementMonsterSpline::from_move_spline(&move_spline);
+            let bytes = MonsterMove {
+                mover_guid: guid,
+                current_pos: from,
+                spline: packet_spline.clone(),
+            }
+            .to_bytes();
+            trace_monster_move_packet_like_cpp(
+                source,
+                guid,
+                creature.creature,
+                &move_spline,
+                &packet_spline,
+                &bytes,
+            );
+            Some(bytes)
         }
-        .to_bytes(),
-    )
+    }
 }
 
 /// Enforce C++ CC movement priority (`STUNNED | ROOT` > `CONFUSED` > `FLEEING`) on a canonical
 /// creature before normal `Random` / `Waypoint` / `Chase` generators advance.
+///
+/// Passes map `terrain` and Detour `mmap_pathfinder` into Fear/Confuse so destinations clamp
+/// to valid terrain/VMap ground height and respect VMap/dynamic-GO LOS and navmesh geometry.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn step_creature_cc_movement_like_cpp(
     creature: &mut CreatureMovementLikeCpp<'_>,
     guid: ObjectGuid,
+    mmap_config: &MMapRuntimeConfigLikeCpp,
+    mmap_pathfinder: Option<&WorldMMapPathfinderWorkerLikeCpp>,
+    terrain: Option<&LiveTerrainHeights>,
     flee_source_pos: Option<Position>,
     chase_target: Option<ChaseTargetSnapshotLikeCpp>,
     diff_ms: u32,
@@ -105,82 +129,39 @@ pub(crate) fn step_creature_cc_movement_like_cpp(
 
     // 2. `UNIT_STATE_CONFUSED`: `ConfusedMovementGenerator` (Polymorph / Blind / Confuse).
     if is_confused {
-        {
-            let rt = creature.creature.runtime_like_cpp_mut();
-            rt.active_fleeing_generator = None;
-        }
-        creature
+        let owner_ignores_pathfinding = creature
             .creature
-            .unit_mut()
-            .clear_unit_state(UnitState::FLEEING_MOVE.bits());
-        let pos = creature.position();
-        let spline_finalized = creature.movement_finished();
-        let dist_roll = creature
-            .creature
-            .runtime_like_cpp_mut()
-            .next_unit_roll_like_cpp() as f32;
-        let angle_roll = creature
-            .creature
-            .runtime_like_cpp_mut()
-            .next_unit_roll_like_cpp() as f32;
-        let snapshot = ConfusedUnitSnapshot {
-            owner_position: pos,
-            owner_alive: creature.is_alive(),
-            can_move: true,
-            movement_prevented_by_casting: false,
-            move_spline_finalized: spline_finalized,
-            has_los_to_destination: true,
-            path_result: ConfusedPathResult::Success,
-            travel_time_ms: 800,
-            random_delay_ms: 800,
-            random_distance_roll: dist_roll,
-            random_angle_roll: angle_roll,
-        };
-        let mut mov_gen = creature
-            .creature
-            .runtime_like_cpp_mut()
-            .active_confused_generator
-            .take()
-            .unwrap_or_else(ConfusedMovementGenerator::new);
-        let needs_init = mov_gen.reference() == Position::new(0.0, 0.0, 0.0, 0.0)
-            && mov_gen.set_confused_flag_calls == 0;
-        let action = if needs_init {
-            let _ = mov_gen.initialize_like_cpp(true, snapshot);
-            mov_gen.update_like_cpp(true, diff_ms, snapshot)
-        } else {
-            mov_gen.update_like_cpp(true, diff_ms, snapshot)
-        };
-        creature
-            .creature
-            .runtime_like_cpp_mut()
-            .active_confused_generator = Some(mov_gen);
-        creature
-            .creature
-            .unit_mut()
-            .add_unit_state(UnitState::CONFUSED_MOVE.bits());
+            .unit()
+            .has_unit_state(UnitState::IGNORE_PATHFINDING.bits());
+        let source_map_id = creature.map_id();
+        let source_instance_id = creature.instance_id();
+        let phase_shift = creature.phase_shift().clone();
+        let should_try_pathfinding =
+            mmap_config.should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
 
-        let pkt = match action {
-            ConfusedMovementAction::Launch(plan) => {
-                launch_cc_spline_bytes_like_cpp(creature, guid, plan.destination, plan.walk)
-            }
-            ConfusedMovementAction::StopMoving => stop_spline_bytes_like_cpp(creature, guid),
-            _ => None,
-        };
+        let outcome = creature.step_runtime_confused_movement_like_cpp(
+            diff_ms,
+            should_try_pathfinding,
+            terrain,
+            |query| {
+                resolve_creature_detour_path_like_cpp(
+                    mmap_pathfinder,
+                    guid,
+                    creature_path_request_like_cpp(
+                        query,
+                        source_map_id,
+                        source_instance_id,
+                        &phase_shift,
+                    ),
+                )
+            },
+        );
+        let pkt = cc_outcome_to_packet_bytes_like_cpp("confused", creature, guid, outcome);
         return CcMovementTickDecisionLikeCpp::Handled(pkt);
     }
 
     // 3. `UNIT_STATE_FLEEING`: `FleeingMovementGenerator` (Fear / Psychic Scream / Intimidating Shout).
     if is_fleeing {
-        {
-            let rt = creature.creature.runtime_like_cpp_mut();
-            rt.active_confused_generator = None;
-        }
-        creature
-            .creature
-            .unit_mut()
-            .clear_unit_state(UnitState::CONFUSED_MOVE.bits());
-        let pos = creature.position();
-        let spline_finalized = creature.movement_finished();
         let fear_caster = creature
             .creature
             .unit()
@@ -193,55 +174,36 @@ pub(crate) fn step_creature_cc_movement_like_cpp(
             .or_else(|| creature.creature.ai_ownership().combat_target)
             .unwrap_or(ObjectGuid::EMPTY);
         let source_pos = flee_source_pos.or_else(|| chase_target.map(|t| t.position));
-        let angle_roll = creature
+        let owner_ignores_pathfinding = creature
             .creature
-            .runtime_like_cpp_mut()
-            .next_unit_roll_like_cpp() as f32;
-        let snapshot = FleeingUnitSnapshot {
-            owner_position: pos,
-            owner_alive: creature.is_alive(),
-            can_move: true,
-            movement_prevented_by_casting: false,
-            move_spline_finalized: spline_finalized,
-            has_los_to_destination: true,
-            path_result: FleeingPathResult::Success,
-            travel_time_ms: 1_500,
-            random_delay_ms: 800,
-            flee_target_position: source_pos,
-            random: FleeingRandomInputs {
-                fallback_angle: angle_roll * std::f32::consts::TAU,
-                distance_factor: 0.75,
-                angle_offset: 0.0,
-                quiet_angle: angle_roll * std::f32::consts::TAU,
-            },
-        };
-        let mut mov_gen = creature
-            .creature
-            .runtime_like_cpp_mut()
-            .active_fleeing_generator
-            .take()
-            .unwrap_or_else(|| FleeingMovementGenerator::new(fear_caster));
-        let action = if mov_gen.set_fleeing_flag_calls == 0 {
-            mov_gen.initialize_like_cpp(true, snapshot)
-        } else {
-            mov_gen.update_like_cpp(true, diff_ms, snapshot)
-        };
-        creature
-            .creature
-            .runtime_like_cpp_mut()
-            .active_fleeing_generator = Some(mov_gen);
-        creature
-            .creature
-            .unit_mut()
-            .add_unit_state(UnitState::FLEEING_MOVE.bits());
+            .unit()
+            .has_unit_state(UnitState::IGNORE_PATHFINDING.bits());
+        let source_map_id = creature.map_id();
+        let source_instance_id = creature.instance_id();
+        let phase_shift = creature.phase_shift().clone();
+        let should_try_pathfinding =
+            mmap_config.should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
 
-        let pkt = match action {
-            FleeingMovementAction::Launch(plan) => {
-                launch_cc_spline_bytes_like_cpp(creature, guid, plan.destination, plan.walk)
-            }
-            FleeingMovementAction::StopMoving => stop_spline_bytes_like_cpp(creature, guid),
-            _ => None,
-        };
+        let outcome = creature.step_runtime_fleeing_movement_like_cpp(
+            diff_ms,
+            fear_caster,
+            source_pos,
+            should_try_pathfinding,
+            terrain,
+            |query| {
+                resolve_creature_detour_path_like_cpp(
+                    mmap_pathfinder,
+                    guid,
+                    creature_path_request_like_cpp(
+                        query,
+                        source_map_id,
+                        source_instance_id,
+                        &phase_shift,
+                    ),
+                )
+            },
+        );
+        let pkt = cc_outcome_to_packet_bytes_like_cpp("fleeing", creature, guid, outcome);
         return CcMovementTickDecisionLikeCpp::Handled(pkt);
     }
 

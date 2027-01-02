@@ -298,9 +298,8 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
 
     // C++ `GetUnitBlockChance`'s player branch reads the published
     // `BlockPercentage`, and the blocked amount is
-    // `CalculatePct(damage, Player::GetBlockPercent(attackerLevel))` — a
-    // fraction over 100, so 8 damage over a 0.85 fraction truncates to 0 while
-    // the swing still reports `HITINFO_BLOCK`.
+    // `CalculatePct(damage, Player::GetBlockPercent(attackerLevel))`:
+    // 85% of 10 = 8 blocked, leaving 2 damage with `HITINFO_BLOCK`.
     mutate_canonical_player(&session, |player| {
         let mut stats = *player.effective_combat_stats_like_cpp();
         stats.dodge_pct = 0.0;
@@ -314,12 +313,12 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = last_command(&outcome);
     assert_eq!(outcome.canonical_hits, 1);
-    assert_eq!(command.damage, 10);
+    assert_eq!(command.damage, 2);
     assert_eq!(
         command.hit_info,
         HIT_INFO_AFFECTS_VICTIM | wow_packet::packets::combat::HIT_INFO_BLOCK
     );
-    assert_eq!(victim_health(&canonical), 80);
+    assert_eq!(victim_health(&canonical), 88);
 
     // C++ returns `MELEE_HIT_CRIT` before the avoidance bands for a player
     // victim that is not in a stand state while the critical chance is
@@ -347,7 +346,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         HIT_INFO_AFFECTS_VICTIM | HIT_INFO_CRITICAL_HIT
     );
     assert_eq!(command.victim_state, VICTIM_STATE_HIT);
-    assert_eq!(victim_health(&canonical), 60);
+    assert_eq!(victim_health(&canonical), 68);
 
     // Standing again, the victim's
     // `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` aura over the whole
@@ -372,7 +371,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         HIT_INFO_AFFECTS_VICTIM | HIT_INFO_CRITICAL_HIT
     );
     assert_eq!(command.victim_state, VICTIM_STATE_HIT);
-    assert_eq!(victim_health(&canonical), 40);
+    assert_eq!(victim_health(&canonical), 48);
 }
 
 /// C++ `Unit::CalcArmorReducedDamage` for a creature attacker against a player

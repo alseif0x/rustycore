@@ -2,7 +2,13 @@
 
 use super::*;
 use wow_entities::Item;
+mod bag_plan;
 mod disenchant;
+use bag_plan::{
+    PlannedBagExistingStackLikeCpp, PlannedBagNewStackLikeCpp,
+    plan_direct_loot_item_preserving_cpp_store_metadata, resolve_loot_bag_destination_like_cpp,
+    send_loot_item_push_result_in_bag_like_cpp,
+};
 pub use disenchant::*;
 
 pub async fn store_direct_loot_item_with_generator_like_cpp<H: LootSessionHostLikeCpp>(
@@ -410,19 +416,20 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     if store_dest.iter().any(|dest| {
         let bag = (dest.pos >> 8) as u8;
         let slot = (dest.pos & 0x00FF) as u8;
-        bag == u8::from(INVENTORY_SLOT_BAG_0)
-            && host
-                .resolved_inventory_item_like_cpp(slot)
-                .is_some_and(|existing| {
-                    host.resolved_inventory_item_object_like_cpp(existing.guid)
-                        .is_some_and(|item| {
-                            !loot_store_data_can_stack_with_item(
-                                loot_entry,
-                                store_random_properties,
-                                &item,
-                            )
-                        })
-                })
+        let (inventory, hub) = host.split_inventory_ref();
+        inventory
+            .get_inventory_item_by_pos(hub, bag, slot)
+            .is_some_and(|existing| {
+                inventory
+                    .resolved_inventory_item_object_like_cpp(hub, existing.guid)
+                    .is_some_and(|item| {
+                        !loot_store_data_can_stack_with_item(
+                            loot_entry,
+                            store_random_properties,
+                            &item,
+                        )
+                    })
+            })
     }) {
         let Some(compatible_dest) = plan_direct_loot_item_preserving_cpp_store_metadata(
             host,
@@ -436,17 +443,19 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
         store_dest = compatible_dest;
     }
 
-    let mut planned_existing_counts = Vec::<PlannedDirectLootExistingStack>::new();
-    let mut planned_new_stacks = Vec::<PlannedLootNewStack>::new();
+    let mut planned_existing_counts = Vec::<PlannedBagExistingStackLikeCpp>::new();
+    let mut planned_new_stacks = Vec::<PlannedBagNewStackLikeCpp>::new();
 
     for dest in store_dest {
         let bag = (dest.pos >> 8) as u8;
         let slot = (dest.pos & 0x00FF) as u8;
-        if bag != u8::from(INVENTORY_SLOT_BAG_0) {
+        let Some((bag_db_guid, contained_in)) =
+            resolve_loot_bag_destination_like_cpp(host, player_guid, item_id, bag, slot)
+        else {
             host.core()
                 .send_equip_error(InventoryResult::InvFull, None, None, 0, 0);
             return false;
-        }
+        };
 
         let max_stack = host
             .item_storage_template(item_id)
@@ -454,7 +463,11 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             .unwrap_or(1)
             .max(1);
 
-        if let Some(existing) = host.resolved_inventory_item_like_cpp(slot) {
+        let existing_at_pos = {
+            let (inventory, hub) = host.split_inventory_ref();
+            inventory.get_inventory_item_by_pos(hub, bag, slot)
+        };
+        if let Some(existing) = existing_at_pos {
             let Some(existing_object) = host.resolved_inventory_item_object_like_cpp(existing.guid)
             else {
                 host.core()
@@ -463,7 +476,7 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             };
             let base_count = planned_existing_counts
                 .iter()
-                .find(|planned| planned.slot == slot)
+                .find(|planned| planned.bag == bag && planned.slot == slot)
                 .map(|planned| planned.new_count)
                 .unwrap_or_else(|| existing_object.count());
             let new_count = base_count.saturating_add(dest.count);
@@ -481,7 +494,7 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             }
             if let Some(existing_plan) = planned_existing_counts
                 .iter_mut()
-                .find(|planned| planned.slot == slot)
+                .find(|planned| planned.bag == bag && planned.slot == slot)
             {
                 existing_plan.new_count = new_count;
                 existing_plan.added_count = existing_plan.added_count.saturating_add(dest.count);
@@ -492,7 +505,8 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
                     slot,
                     &existing_object,
                 );
-                planned_existing_counts.push(PlannedDirectLootExistingStack {
+                planned_existing_counts.push(PlannedBagExistingStackLikeCpp {
+                    bag,
                     slot,
                     item_guid: existing.guid,
                     db_guid: existing.db_guid,
@@ -507,7 +521,7 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
 
         if let Some(stack) = planned_new_stacks
             .iter_mut()
-            .find(|stack| stack.slot == slot)
+            .find(|stack| stack.bag == bag && stack.slot == slot)
         {
             if stack.entry_id == item_id
                 && stack.random_properties_id == store_random_properties.id
@@ -523,7 +537,10 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             return false;
         }
 
-        planned_new_stacks.push(PlannedLootNewStack {
+        planned_new_stacks.push(PlannedBagNewStackLikeCpp {
+            bag,
+            bag_db_guid,
+            contained_in,
             slot,
             entry_id: item_id,
             count: dest.count,
@@ -587,6 +604,7 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
                             random_properties_id: stack.random_properties_id,
                             random_properties_seed: stack.random_properties_seed,
                             item_context: stack.item_context,
+                            bag_guid: stack.bag_db_guid,
                             slot: stack.slot,
                         },
                     )
@@ -689,15 +707,17 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
 
     let mut collection_updates = Vec::new();
     for (stack, db_guid, item_guid) in &created_new_stacks {
-        host.insert_inventory_item_like_cpp(
-            stack.slot,
-            InventoryItem {
-                guid: *item_guid,
-                entry_id: stack.entry_id,
-                db_guid: *db_guid,
-                inventory_type: host.item_template_inventory_type(stack.entry_id),
-            },
-        );
+        if stack.bag == INVENTORY_SLOT_BAG_0 {
+            host.insert_inventory_item_like_cpp(
+                stack.slot,
+                InventoryItem {
+                    guid: *item_guid,
+                    entry_id: stack.entry_id,
+                    db_guid: *db_guid,
+                    inventory_type: host.item_template_inventory_type(stack.entry_id),
+                },
+            );
+        }
         let mut item_object = host.make_inventory_item_object(
             *item_guid,
             stack.entry_id,
@@ -707,6 +727,10 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             loot_item_context(stack.item_context),
             stack.slot,
         );
+        if stack.bag != INVENTORY_SLOT_BAG_0 {
+            item_object.set_contained_in(stack.contained_in);
+            item_object.set_container_guid_and_slot(stack.contained_in, stack.bag);
+        }
         {
             let (s, h) = host.split_loot_ref();
             s.apply_stored_new_item_flags_like_cpp(h, stack.entry_id, stack.slot, &mut item_object)
@@ -719,6 +743,11 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
         }
         collection_updates.extend(host.on_item_added_to_collection_like_cpp(&item_object));
         host.insert_inventory_item_object(item_object);
+        if stack.bag != INVENTORY_SLOT_BAG_0 {
+            let _ = host.core_mut().mutate_canonical_player_like_cpp(|player| {
+                let _ = player.store_bag_item(stack.bag, stack.slot, *item_guid);
+            });
+        }
     }
     if let Some(runtime_inventory_applied) = runtime_inventory_applied {
         runtime_inventory_applied.store(true, Ordering::Release);
@@ -743,7 +772,7 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
                 item_guid: *item_guid,
                 entry_id: stack.entry_id as i32,
                 owner_guid: player_guid,
-                contained_in: player_guid,
+                contained_in: stack.contained_in,
                 stack_count: stack.count,
                 dynamic_flags: stack.dynamic_flags,
                 durability: stack.max_durability,
@@ -799,13 +828,14 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     }
 
     for stack in &planned_existing_counts {
-        send_loot_item_push_result(
+        send_loot_item_push_result_in_bag_like_cpp(
             host,
             player_guid,
             stack.item_guid,
             loot_entry,
             store_random_properties.id,
             store_random_properties.seed,
+            stack.bag,
             stack.slot,
             stack.added_count,
             stack.new_count,
@@ -815,13 +845,14 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     }
 
     for (stack, _, item_guid) in &created_new_stacks {
-        send_loot_item_push_result(
+        send_loot_item_push_result_in_bag_like_cpp(
             host,
             player_guid,
             *item_guid,
             loot_entry,
             stack.random_properties_id,
             stack.random_properties_seed,
+            stack.bag,
             stack.slot,
             stack.count,
             stack.count,
@@ -845,9 +876,18 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     if !created_new_stacks.is_empty() {
         let changed_slots: Vec<_> = created_new_stacks
             .iter()
+            .filter(|(stack, _, _)| stack.bag == INVENTORY_SLOT_BAG_0)
             .map(|(stack, _, item_guid)| (stack.slot, *item_guid))
             .collect();
-        host.send_player_values_update_from_entity_bridge(&changed_slots, &[], &[], &[], None);
+        if !changed_slots.is_empty() {
+            host.send_player_values_update_from_entity_bridge(&changed_slots, &[], &[], &[], None);
+        }
+        let (inventory, hub) = host.split_inventory_ref();
+        for (stack, _, _) in &created_new_stacks {
+            if stack.bag != INVENTORY_SLOT_BAG_0 {
+                inventory.send_bag_slot_values_update_like_cpp(hub, stack.bag, stack.slot);
+            }
+        }
     }
     for update in &collection_updates {
         host.core().send_player_values_update_like_cpp(update);
@@ -898,85 +938,4 @@ pub async fn destroy_fully_looted_direct_item<H: LootSessionHostLikeCpp>(
     host.loot_release_cx_like_cpp()
         .destroy_fully_looted_direct_item(item_guid)
         .await;
-}
-
-fn plan_direct_loot_item_preserving_cpp_store_metadata<H: LootSessionHostLikeCpp>(
-    host: &H,
-    loot_entry: &LootEntry,
-    random_properties: LootStoreRandomProperties,
-) -> Option<Vec<ItemPosCount>> {
-    let max_stack = host
-        .hub_ref()
-        .catalogs
-        .item_storage_template(loot_entry.item_id)
-        .map(|template| template.max_stack_size)
-        .unwrap_or(1)
-        .max(1);
-    let mut remaining = loot_entry.quantity;
-    let mut dest = Vec::new();
-
-    let mut existing_slots: Vec<u8> = host
-        .inventory()
-        .resolved_inventory_items_like_cpp(host.hub_ref())?
-        .keys()
-        .copied()
-        .collect();
-    existing_slots.sort_unstable();
-    for slot in existing_slots {
-        if remaining == 0 {
-            break;
-        }
-        let Some(existing) = host
-            .inventory()
-            .resolved_inventory_item_like_cpp(host.hub_ref(), slot)
-        else {
-            continue;
-        };
-        let Some(existing_object) = host
-            .inventory()
-            .resolved_inventory_item_object_like_cpp(host.hub_ref(), existing.guid)
-        else {
-            continue;
-        };
-        if existing.entry_id != loot_entry.item_id
-            || !loot_store_data_can_stack_with_item(loot_entry, random_properties, &existing_object)
-            || existing_object.count() >= max_stack
-        {
-            continue;
-        }
-        let can_add = max_stack
-            .saturating_sub(existing_object.count())
-            .min(remaining);
-        if can_add > 0 {
-            dest.push(ItemPosCount::new(
-                make_item_pos(INVENTORY_SLOT_BAG_0, slot),
-                can_add,
-            ));
-            remaining = remaining.saturating_sub(can_add);
-        }
-    }
-
-    let backpack_end = INVENTORY_SLOT_ITEM_START
-        .saturating_add(INVENTORY_DEFAULT_SIZE)
-        .min(INVENTORY_SLOT_ITEM_END);
-    for slot in INVENTORY_SLOT_ITEM_START..backpack_end {
-        if remaining == 0 {
-            break;
-        }
-        if host
-            .inventory()
-            .resolved_inventory_items_like_cpp(host.hub_ref())
-            .is_none_or(|items| items.contains_key(&slot))
-        {
-            continue;
-        }
-        let quantity = max_stack.min(remaining);
-        dest.push(ItemPosCount::new(
-            make_item_pos(INVENTORY_SLOT_BAG_0, slot),
-            quantity,
-        ));
-        remaining = remaining.saturating_sub(quantity);
-    }
-
-    (remaining == 0).then_some(dest)
 }

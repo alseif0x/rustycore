@@ -687,6 +687,63 @@ fn full_unit_values_update_block_matches_cpp_stand_state_delta_shape() {
 }
 
 #[test]
+fn full_unit_values_update_block_matches_cpp_mount_display_and_flags_delta_shape() {
+    let mut data = UnitDataValuesDeltaUpdate::default();
+    data.set_flags_and_mount_display_id_like_cpp(0x0000_2000, 14_334);
+
+    let mut block = WorldPacket::new_empty();
+    write_full_unit_values_update_block(&mut block, &ObjectGuid::EMPTY, &data);
+
+    let bytes = block.into_data();
+    assert_eq!(bytes[0], UpdateType::Values as u8);
+    assert_eq!(&bytes[1..3], &[0, 0]);
+    let mut values = WorldPacket::from_bytes(&bytes[7..]);
+    assert_eq!(values.read_uint32().unwrap(), VALUES_TYPE_UNIT);
+    assert_eq!(values.read_bits(8).unwrap(), 1 << 1);
+    assert_eq!(
+        values.read_bits(32).unwrap(),
+        (1 << 0) | (1 << (41 - 32)) | (1 << (51 - 32))
+    );
+    values.reset_bits();
+    assert_eq!(values.read_uint32().unwrap(), 0x0000_2000);
+    assert_eq!(values.read_int32().unwrap(), 14_334);
+    assert_eq!(values.remaining(), 0);
+}
+
+#[test]
+fn full_unit_values_update_block_matches_cpp_level_and_hp_helpers_shape() {
+    let mut lvl = UnitDataValuesDeltaUpdate::default();
+    lvl.set_level_like_cpp(80);
+    let mut lvl_block = WorldPacket::new_empty();
+    write_full_unit_values_update_block(&mut lvl_block, &ObjectGuid::EMPTY, &lvl);
+    let lvl_bytes = lvl_block.into_data();
+    let mut lvl_values = WorldPacket::from_bytes(&lvl_bytes[7..]);
+    assert_eq!(lvl_values.read_uint32().unwrap(), VALUES_TYPE_UNIT);
+    assert_eq!(lvl_values.read_bits(8).unwrap(), 1 << 0);
+    assert_eq!(lvl_values.read_bits(32).unwrap(), (1 << 0) | (1 << 30));
+    lvl_values.reset_bits();
+    assert_eq!(lvl_values.read_int32().unwrap(), 80);
+    assert_eq!(lvl_values.remaining(), 0);
+
+    let mut hp = UnitDataValuesDeltaUpdate::default();
+    hp.set_health_and_max_health_like_cpp(12_345, 23_456);
+    let mut hp_block = WorldPacket::new_empty();
+    write_full_unit_values_update_block(&mut hp_block, &ObjectGuid::EMPTY, &hp);
+    let hp_bytes = hp_block.into_data();
+    let mut hp_values = WorldPacket::from_bytes(&hp_bytes[7..]);
+    assert_eq!(hp_values.read_uint32().unwrap(), VALUES_TYPE_UNIT);
+    assert_eq!(hp_values.read_bits(8).unwrap(), 1 << 0);
+    assert_eq!(
+        hp_values.read_bits(32).unwrap(),
+        (1 << 0) | (1 << 5) | (1 << 6)
+    );
+    hp_values.reset_bits();
+    assert_eq!(hp_values.read_int64().unwrap(), 12_345);
+    assert_eq!(hp_values.read_int64().unwrap(), 23_456);
+    assert_eq!(hp_values.remaining(), 0);
+}
+
+#[test]
 fn full_unit_values_update_block_matches_cpp_unitdata_virtual_item_delta_shape() {
     let mut data = UnitDataValuesDeltaUpdate::default();
     data.unit_data_mask[5] = (1 << 7) | (1 << 8);

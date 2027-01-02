@@ -61,7 +61,7 @@ pub fn ensure_canonical_player_owner_for_map_like_cpp<H: InstanceSessionHostLike
     let Ok(mut manager) = manager.lock() else {
         return false;
     };
-    match manager.player_residence_like_cpp(handle) {
+    let ok = match manager.player_residence_like_cpp(handle) {
         Some(wow_map::PlayerResidenceLikeCpp::Active(current)) if current == key => manager
             .relocate_player_like_cpp(handle, position)
             .is_ok_and(|outcome| outcome.relocated),
@@ -75,7 +75,66 @@ pub fn ensure_canonical_player_owner_for_map_like_cpp<H: InstanceSessionHostLike
             .attach_player_like_cpp(handle, key, position)
             .is_ok(),
         None => false,
+    };
+    let spawned_gos: Vec<(u32, wow_core::ObjectGuid)> = if ok && key.instance_id != 0 {
+        manager
+            .find_map(key.map_id, key.instance_id)
+            .map(|entry| {
+                entry
+                    .map()
+                    .typed_game_object_guids_like_cpp()
+                    .into_iter()
+                    .filter_map(|go_guid| {
+                        let go_entry = entry
+                            .map()
+                            .get_typed_game_object(go_guid)?
+                            .world()
+                            .object()
+                            .entry();
+                        (go_entry != 0).then_some((go_entry, go_guid))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    drop(manager);
+    // Register `InstanceScript` blueprint and sync spawned `DoorData` GameObjects strictly
+    // outside `MapManager` lock (`InstanceScript::OnGameObjectCreate` -> `AddDoor` -> `UpdateDoorState`).
+    if ok
+        && key.instance_id != 0
+        && let Ok(map_id_u16) = u16::try_from(key.map_id)
+        && crate::instance_blueprints::instance_script_register_for_map_like_cpp(
+            map_id_u16,
+            key.instance_id,
+        )
+        && !spawned_gos.is_empty()
+    {
+        let door_updates =
+            crate::instance_script_doors::instance_script_register_doors_batch_like_cpp(
+                map_id_u16,
+                key.instance_id,
+                &spawned_gos,
+            );
+        if !door_updates.is_empty()
+            && let Some(mgr_arc) = host.core().canonical_map_manager.as_ref()
+            && let Ok(mut guard) = mgr_arc.lock()
+            && let Some(entry) = guard.find_map_mut(key.map_id, key.instance_id)
+        {
+            for (go_guid, is_open) in door_updates {
+                let target_state = if is_open {
+                    wow_entities::GoState::Active
+                } else {
+                    wow_entities::GoState::Ready
+                };
+                let _ = entry
+                    .map_mut()
+                    .set_gameobject_go_state_like_cpp(go_guid, target_state);
+            }
+        }
     }
+    ok
 }
 
 /// Synchronous entry attempt. Failure retains the source coordinates and

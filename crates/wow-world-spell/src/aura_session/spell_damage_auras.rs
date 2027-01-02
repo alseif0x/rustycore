@@ -20,9 +20,9 @@ use crate::spell_crit_and_resist::{
     SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP, SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP,
     SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, SpellHitOutcomeLikeCpp,
     apply_damage_reduction_bypass_like_cpp, calculate_magic_spell_miss_chance_pct_like_cpp,
-    calculate_melee_spell_miss_chance_pct_like_cpp,
+    calculate_melee_spell_miss_chance_with_levels_like_cpp,
     roll_magic_spell_hit_result_with_mechanic_resist_like_cpp,
-    roll_melee_spell_hit_result_like_cpp,
+    roll_melee_spell_hit_result_with_avoidance_like_cpp,
 };
 
 /// Multiplicative `SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT` (`255`, `Unit.cpp:6783-6791`)
@@ -596,7 +596,7 @@ pub fn apply_melee_damage_bonus_taken_like_cpp(raw_damage: u32, flat: i32, pct: 
 
 /// Inputs for C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`) routing between
 /// `SPELL_DAMAGE_CLASS_NONE`, `Unit::MeleeSpellHitResult`, and `WorldObject::MagicSpellHitResult`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct SpellHitCheckInputsLikeCpp {
     pub dmg_class: Option<i8>,
     pub caster_level: u8,
@@ -612,7 +612,20 @@ pub struct SpellHitCheckInputsLikeCpp {
     pub no_avoidance: bool,
     pub no_attack_miss: bool,
     pub no_active_defense: bool,
+    pub no_attack_dodge: bool,
+    pub no_attack_parry: bool,
+    pub no_attack_block: bool,
     pub victim_is_controlled: bool,
+    pub victim_is_casting: bool,
+    pub victim_is_totem: bool,
+    /// Victim base dodge/parry/block percentage (published player stats or creature base avoidance).
+    pub victim_dodge_pct: f32,
+    pub victim_parry_pct: f32,
+    pub victim_block_pct: f32,
+    /// Attacker expertise dodge/parry reduction (`expertise / 4.0`).
+    pub attacker_expertise_reduction_pct: f32,
+    /// Attacker dodge reduction (`SPELL_AURA_MOD_ENEMY_DODGE` / combat result chance).
+    pub attacker_dodge_reduction_pct: f32,
     /// True when caster lies within victim's front `M_PI` arc (`Object::HasInArc(M_PI, caster)`).
     pub victim_has_caster_in_front_arc: bool,
     pub roll_0_to_9999: i32,
@@ -759,7 +772,10 @@ pub fn evaluate_spell_hit_result_like_cpp(
                 },
                 None,
             );
-            let miss_chance_pct = calculate_melee_spell_miss_chance_pct_like_cpp(
+            let miss_chance_pct = calculate_melee_spell_miss_chance_with_levels_like_cpp(
+                inputs.caster_level,
+                inputs.victim_level,
+                inputs.victim_is_player,
                 if is_ranged {
                     inputs.caster_mod_ranged_hit_chance
                 } else {
@@ -786,13 +802,83 @@ pub fn evaluate_spell_hit_result_like_cpp(
             } else {
                 0
             };
-            roll_melee_spell_hit_result_like_cpp(
+            let victim_ignore_hit_dir = victim_has_aura_type_including_runtime_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                aura_types::SPELL_AURA_IGNORE_HIT_DIRECTION,
+            );
+            let (dodge_pct, parry_pct, block_pct) = if inputs.victim_is_totem {
+                (0.0, 0.0, 0.0)
+            } else if inputs.victim_is_player {
+                let d = (inputs.victim_dodge_pct + inputs.attacker_dodge_reduction_pct
+                    - inputs.attacker_expertise_reduction_pct)
+                    .max(0.0);
+                let p =
+                    (inputs.victim_parry_pct - inputs.attacker_expertise_reduction_pct).max(0.0);
+                let b = inputs.victim_block_pct.max(0.0);
+                (d, p, b)
+            } else {
+                let level_diff = if inputs.caster_level == 0 {
+                    0
+                } else {
+                    i32::from(inputs.victim_level) - i32::from(inputs.caster_level)
+                };
+                let level_bonus = if level_diff > 0 {
+                    1.5 * level_diff as f32
+                } else {
+                    0.0
+                };
+                let dodge_aura = total_aura_modifier_including_runtime_like_cpp(
+                    victim_auras,
+                    store,
+                    difficulties,
+                    aura_types::SPELL_AURA_MOD_DODGE_PERCENT,
+                    None,
+                ) as f32;
+                let parry_aura = total_aura_modifier_including_runtime_like_cpp(
+                    victim_auras,
+                    store,
+                    difficulties,
+                    aura_types::SPELL_AURA_MOD_PARRY_PERCENT,
+                    None,
+                ) as f32;
+                let block_aura = total_aura_modifier_including_runtime_like_cpp(
+                    victim_auras,
+                    store,
+                    difficulties,
+                    aura_types::SPELL_AURA_MOD_BLOCK_PERCENT,
+                    None,
+                ) as f32;
+                let d = (inputs.victim_dodge_pct
+                    + dodge_aura
+                    + level_bonus
+                    + inputs.attacker_dodge_reduction_pct
+                    - inputs.attacker_expertise_reduction_pct)
+                    .max(0.0);
+                let p = (inputs.victim_parry_pct + parry_aura + level_bonus
+                    - inputs.attacker_expertise_reduction_pct)
+                    .max(0.0);
+                let b = (inputs.victim_block_pct + block_aura + level_bonus).max(0.0);
+                (d, p, b)
+            };
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
                 miss_chance_pct,
                 mechanic_resist_pct,
                 inputs.no_active_defense,
                 is_ranged,
+                inputs.victim_is_player,
                 deflect_pct,
                 inputs.victim_is_controlled,
+                inputs.victim_is_casting,
+                inputs.victim_has_caster_in_front_arc,
+                victim_ignore_hit_dir,
+                !inputs.no_attack_dodge,
+                !inputs.no_attack_parry,
+                !inputs.no_attack_block,
+                dodge_pct,
+                parry_pct,
+                block_pct,
                 inputs.roll_0_to_9999,
             )
         }

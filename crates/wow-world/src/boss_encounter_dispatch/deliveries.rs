@@ -20,8 +20,7 @@ use wow_data::{
 use wow_instances::{InstanceLockMgr, combat_resurrection_charge_interval_like_cpp};
 use wow_packet::ServerPacket;
 use wow_packet::packets::instance::{
-    BossKill, InstanceEncounterEnd, InstanceEncounterGainCombatResurrectionCharge,
-    InstanceEncounterStart,
+    InstanceEncounterEnd, InstanceEncounterGainCombatResurrectionCharge, InstanceEncounterStart,
 };
 use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::packets::quest::{QuestGiverQuestDetails, QuestObjectiveSimple};
@@ -52,6 +51,14 @@ use wow_world_instances::{
 use super::achievements::{
     push_encounter_achievement_deliveries_like_cpp, push_guild_criteria_event_deliveries_like_cpp,
 };
+
+use self::lockout_binding::{
+    bind_instance_locks_on_boss_kill_like_cpp, collect_lfg_reward_grant_packets_like_cpp,
+    push_boss_kill_deliveries_like_cpp, select_primary_dungeon_encounter_id_like_cpp,
+};
+
+#[path = "lockout_binding.rs"]
+mod lockout_binding;
 
 /// Optional encounter-lock authority used by `DefeatDungeonEncounterWhileElegibleForLoot` (`97`,
 /// `InstanceScript.cpp:435-439`, `Player.cpp:20725-20736`).
@@ -231,27 +238,10 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
 /// 3. `SMSG_BOSS_KILL` (`0x2951`, `CONNECTION_TYPE_INSTANCE`) regardless of catalog/awards.
 /// 4. LFG `OnDungeonEncounterDone` for the first LFG-group player on the map (`SMSG_LFG_PLAYER_REWARD`
 ///    queued with `realm: true` for `CONNECTION_TYPE_REALM` delivery outside all locks).
+/// 5. Heroic/Raid `InstanceMap::UpdateInstanceLock` binding for non-GM players (`1u32 << encounter.bit`).
 ///
 /// Lock discipline: never nests `MapManager` with `instance_lock_mgr` or `group_registry`, and
 /// buffers all packets until every lock is released.
-fn select_primary_dungeon_encounter_id_like_cpp(
-    enc_ids: [u32; 4],
-    difficulty_id: u32,
-    store: Option<&DungeonEncounterStore>,
-) -> u32 {
-    if let Some(store) = store
-        && let Some(matched) = enc_ids.iter().copied().find(|&id| {
-            id != 0
-                && store.get(id).is_some_and(|e| {
-                    e.difficulty_id == 0 || e.difficulty_id == difficulty_id as i32
-                })
-        })
-    {
-        return matched;
-    }
-    enc_ids.iter().copied().find(|&id| id != 0).unwrap_or(0)
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn process_completed_encounters_like_cpp(
     manager: &SharedCanonicalMapManager,
@@ -442,6 +432,11 @@ pub(super) fn process_completed_encounters_like_cpp(
                         ))
                     };
                     if let Some(summary) = outcome.and_then(|o| o.summary) {
+                        collect_lfg_reward_grant_packets_like_cpp(
+                            &summary.payouts,
+                            &mut queued_realm,
+                            &mut cleared_cooldown_auras,
+                        );
                         for (pg, slots) in summary.cleared_cooldown_aura_slots {
                             cleared_cooldown_auras.push((
                                 pg,
@@ -530,6 +525,26 @@ pub(super) fn process_completed_encounters_like_cpp(
                         });
                     }
                 }
+            }
+        }
+
+        // C++ `InstanceScript::SetBossState` (`InstanceScript.cpp:458-459` -> `Map.cpp:3070-3118`):
+        // bind eligible non-GM players on Heroic/Raid maps to `InstanceLockMgr` using
+        // `1u32 << encounter.bit` and enqueue the DB persistence intent strictly outside all locks.
+        if let Some(lock_ctx) = config.encounter_lock.as_ref() {
+            let bind_outcome = bind_instance_locks_on_boss_kill_like_cpp(
+                manager,
+                lock_ctx,
+                map_id,
+                instance_id,
+                difficulty_id,
+                enc_id,
+                now_secs,
+            );
+            if !bind_outcome.persistence_plan.is_empty() {
+                wow_world_instances::push_pending_instance_lock_persistence_plan_like_cpp(
+                    bind_outcome.persistence_plan,
+                );
             }
         }
     }
@@ -623,34 +638,6 @@ pub(super) fn award_player_triggered_game_events_like_cpp(
         ));
     }
     awarded
-}
-
-/// Encode `SMSG_BOSS_KILL` (`0x2951`, `InstanceScript.cpp:855-861`, `CONNECTION_TYPE_INSTANCE`)
-/// for every online in-world player on `(map_id, instance_id)` regardless of achievement awards.
-pub(super) fn push_boss_kill_deliveries_like_cpp(
-    recipients: &[PlayerCreatureTextRecipientLikeCpp],
-    completed: &[(u16, u32, u32)],
-    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
-) {
-    for &(map_id, instance_id, dungeon_encounter_id) in completed {
-        if instance_id == 0 || dungeon_encounter_id == 0 {
-            continue;
-        }
-        let bytes = BossKill {
-            dungeon_encounter_id,
-        }
-        .to_bytes();
-        for r in recipients {
-            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
-                deliveries.push(CreatureTextDeliveryLikeCpp {
-                    recipient_guid: r.guid,
-                    registration: r.registration,
-                    packet_bytes: bytes.clone(),
-                    realm: false,
-                });
-            }
-        }
-    }
 }
 
 /// C++ `InstanceScript::SetBossState` (`case IN_PROGRESS:`, `InstanceScript.cpp:405-416, 838-847,

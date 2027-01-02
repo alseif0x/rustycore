@@ -18,11 +18,38 @@ pub const SPELL_MISS_MISS_LIKE_CPP: u8 = 1;
 /// C++ `SpellMissInfo::SPELL_MISS_RESIST` (`SharedDefines.h:2783`).
 pub const SPELL_MISS_RESIST_LIKE_CPP: u8 = 2;
 
+/// C++ `SpellMissInfo::SPELL_MISS_DODGE` (`SharedDefines.h:2784`).
+pub const SPELL_MISS_DODGE_LIKE_CPP: u8 = 3;
+
+/// C++ `SpellMissInfo::SPELL_MISS_PARRY` (`SharedDefines.h:2785`).
+pub const SPELL_MISS_PARRY_LIKE_CPP: u8 = 4;
+
+/// C++ `SpellMissInfo::SPELL_MISS_BLOCK` (`SharedDefines.h:2786`).
+pub const SPELL_MISS_BLOCK_LIKE_CPP: u8 = 5;
+
 /// C++ `SpellMissInfo::SPELL_MISS_DEFLECT` (`SharedDefines.h:2790`).
 pub const SPELL_MISS_DEFLECT_LIKE_CPP: u8 = 9;
 
 /// C++ `SpellMissInfo::SPELL_MISS_REFLECT` (`SharedDefines.h:2792`).
 pub const SPELL_MISS_REFLECT_LIKE_CPP: u8 = 11;
+
+/// C++ `SPELL_ATTR7_NO_ATTACK_DODGE` (`SharedDefines.h:713`).
+pub const SPELL_ATTR7_NO_ATTACK_DODGE_LIKE_CPP: u32 = 0x0080_0000;
+
+/// C++ `SPELL_ATTR7_NO_ATTACK_PARRY` (`SharedDefines.h:714`).
+pub const SPELL_ATTR7_NO_ATTACK_PARRY_LIKE_CPP: u32 = 0x0100_0000;
+
+/// C++ `SPELL_ATTR8_NO_ATTACK_BLOCK` (`SharedDefines.h:727`).
+pub const SPELL_ATTR8_NO_ATTACK_BLOCK_LIKE_CPP: u32 = 0x0000_0001;
+
+/// C++ `CombatRating::CR_CRIT_TAKEN_MELEE` (`Unit.h:319`, resilience).
+pub const CR_CRIT_TAKEN_MELEE_LIKE_CPP: usize = 14;
+
+/// C++ `CombatRating::CR_CRIT_TAKEN_RANGED` (`Unit.h:320`, resilience).
+pub const CR_CRIT_TAKEN_RANGED_LIKE_CPP: usize = 15;
+
+/// C++ `CombatRating::CR_CRIT_TAKEN_SPELL` (`Unit.h:321`, resilience).
+pub const CR_CRIT_TAKEN_SPELL_LIKE_CPP: usize = 16;
 
 /// C++ `CombatRating::CR_HIT_MELEE` (`Unit.h:310`).
 pub const CR_HIT_MELEE_LIKE_CPP: u32 = 5;
@@ -36,15 +63,17 @@ pub const CR_HIT_SPELL_LIKE_CPP: u32 = 7;
 /// C++ `Unit::GetUnitMissChance()` (`Unit.cpp:2717`).
 pub const UNIT_BASE_MELEE_MISS_CHANCE_LIKE_CPP: f32 = 5.0;
 
-/// C++ `Player::UpdateMeleeHitChances` base hit chance (`StatSystem.cpp:745`).
-pub const PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP: f32 = 7.5;
+/// C++ WotLK `Player::UpdateMeleeHitChances` base hit chance (`azerothcore-wotlk-reference/StatSystem.cpp:871-875`):
+/// 0.0% base before talents/auras and `CR_HIT_MELEE` rating.
+pub const PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP: f32 = 0.0;
 
-/// C++ `Player::UpdateRangedHitChances` base hit chance (`StatSystem.cpp:750`).
-pub const PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP: f32 = 7.5;
+/// C++ WotLK `Player::UpdateRangedHitChances` base hit chance (`azerothcore-wotlk-reference/StatSystem.cpp:877-881`):
+/// 0.0% base before talents/auras and `CR_HIT_RANGED` rating.
+pub const PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP: f32 = 0.0;
 
-/// C++ `Player::Player` / `Player::UpdateSpellHitChances` base player spell hit chance
-/// (`Player.cpp:160`, `StatSystem.cpp:755`).
-pub const PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP: f32 = 15.0;
+/// C++ WotLK `Player::UpdateSpellHitChances` base hit chance (`azerothcore-wotlk-reference/StatSystem.cpp:883-887`):
+/// 0.0% base before talents/auras and `CR_HIT_SPELL` rating.
+pub const PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP: f32 = 0.0;
 
 /// C++ `SpellDmgClass::SPELL_DAMAGE_CLASS_NONE` (`SharedDefines.h:2810`).
 pub const SPELL_DAMAGE_CLASS_NONE_LIKE_CPP: i8 = 0;
@@ -68,6 +97,9 @@ pub enum SpellHitOutcomeLikeCpp {
     Hit,
     Miss,
     Resist,
+    Dodge,
+    Parry,
+    Block,
     Immune,
     Deflect,
     Reflect,
@@ -81,6 +113,9 @@ impl SpellHitOutcomeLikeCpp {
             Self::Hit => SPELL_MISS_NONE_LIKE_CPP,
             Self::Miss => SPELL_MISS_MISS_LIKE_CPP,
             Self::Resist => SPELL_MISS_RESIST_LIKE_CPP,
+            Self::Dodge => SPELL_MISS_DODGE_LIKE_CPP,
+            Self::Parry => SPELL_MISS_PARRY_LIKE_CPP,
+            Self::Block => SPELL_MISS_BLOCK_LIKE_CPP,
             Self::Immune => SPELL_MISS_IMMUNE_LIKE_CPP,
             Self::Deflect => SPELL_MISS_DEFLECT_LIKE_CPP,
             Self::Reflect => SPELL_MISS_REFLECT_LIKE_CPP,
@@ -124,20 +159,54 @@ pub fn roll_spell_reflect_like_cpp(reflect_chance: i32, roll_0_to_100: f32) -> b
     reflect_chance > 0 && roll_0_to_100 < (reflect_chance as f32)
 }
 
-/// C++ `Unit::SpellCriticalDamageBonus` (`Unit.cpp:7041-7069`).
+/// C++ WotLK `Unit::SpellCriticalDamageBonus` (`azerothcore-wotlk-reference/Unit.cpp:9418-9455`).
 ///
-/// WotLK 3.4.3 base spell crit deals `2.0x` damage, modified by the caster's
-/// `SPELL_AURA_MOD_CRIT_DAMAGE_BONUS` multiplier (where `1.0` = no bonus) and
-/// the victim's `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` percentage.
+/// WotLK 3.3.5a/3.4.3 base magic spell crit deals `1.5x` damage (`damage + damage / 2`),
+/// modified by the caster's `SPELL_AURA_MOD_CRIT_DAMAGE_BONUS` multiplier (where `1.0` = no bonus,
+/// e.g. Chaotic Skyflare Diamond `1.03`) and the victim's
+/// `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` percentage.
 pub fn spell_critical_damage_bonus_like_cpp(
     base_damage: u32,
     crit_damage_bonus_multiplier: f32,
     target_crit_damage_taken_pct: i32,
 ) -> u32 {
+    spell_critical_damage_bonus_with_dmg_class_like_cpp(
+        base_damage,
+        Some(SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP),
+        crit_damage_bonus_multiplier,
+        0.0,
+        target_crit_damage_taken_pct,
+    )
+}
+
+/// C++ WotLK `Unit::SpellCriticalDamageBonus` (`azerothcore-wotlk-reference/Unit.cpp:9418-9455`,
+/// `Unit.cpp:1535-1608`): melee & ranged special spells crit for `2.0x` (`damage * 2`),
+/// magic & none spells crit for `1.5x` (`damage + damage / 2`).
+///
+/// `crit_damage_bonus_multiplier` is `SPELL_AURA_MOD_CRIT_DAMAGE_BONUS` (e.g. meta gem `1.03`),
+/// applied to total crit damage (`Unit.cpp:9442-9443`).
+/// `spell_mod_crit_bonus_pct` is `SPELLMOD_CRIT_DAMAGE_BONUS` (e.g. `100.0` for Ruin / Ice Shards),
+/// applied to the bonus portion `crit_bonus - base_damage` (`Unit.cpp:9445-9451`) so `1.5x` becomes `2.0x`.
+#[must_use]
+pub fn spell_critical_damage_bonus_with_dmg_class_like_cpp(
+    base_damage: u32,
+    dmg_class: Option<i8>,
+    crit_damage_bonus_multiplier: f32,
+    spell_mod_crit_bonus_pct: f32,
+    target_crit_damage_taken_pct: i32,
+) -> u32 {
     if base_damage == 0 {
         return 0;
     }
-    let mut crit_bonus = (f64::from(base_damage) * 2.0) as i64;
+    let is_weapon_spell = matches!(
+        dmg_class,
+        Some(SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP | SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP)
+    );
+    let mut crit_bonus = if is_weapon_spell {
+        i64::from(base_damage) * 2
+    } else {
+        i64::from(base_damage) + i64::from(base_damage) / 2
+    };
     let crit_mod = (f64::from(crit_damage_bonus_multiplier) - 1.0) * 100.0;
     if crit_bonus != 0 && crit_mod != 0.0 {
         crit_bonus = ((crit_bonus as f64) * (1.0 + crit_mod / 100.0)) as i64;
@@ -146,20 +215,107 @@ pub fn spell_critical_damage_bonus_like_cpp(
         crit_bonus =
             ((crit_bonus as f64) * (1.0 + f64::from(target_crit_damage_taken_pct) / 100.0)) as i64;
     }
+    if spell_mod_crit_bonus_pct != 0.0 {
+        let mut bonus_part = crit_bonus - i64::from(base_damage);
+        bonus_part =
+            ((bonus_part as f64) * (1.0 + f64::from(spell_mod_crit_bonus_pct) / 100.0)) as i64;
+        crit_bonus = i64::from(base_damage) + bonus_part;
+    }
     u32::try_from(crit_bonus.max(0)).unwrap_or(u32::MAX)
 }
 
-/// C++ `Unit::SpellCriticalHealingBonus` (`Unit.cpp:7071-7087`).
+/// C++ WotLK `Unit::SpellCriticalHealingBonus` (`azerothcore-wotlk-reference/Unit.cpp:9457-9494`).
 ///
-/// WotLK 3.4.3 base spell crit heals for `2.0x`, scaled by
-/// `SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT` (where `1.0` = no bonus).
+/// WotLK 3.3.5a/3.4.3 base spell crit heals for `1.5x` (`base_heal + base_heal / 2`),
+/// scaled by `SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT` (where `1.0` = no bonus).
 pub fn spell_critical_healing_bonus_like_cpp(base_heal: u32, crit_healing_multiplier: f32) -> u32 {
     if base_heal == 0 {
         return 0;
     }
-    let doubled = f64::from(base_heal) * 2.0;
-    let scaled = doubled * f64::from(crit_healing_multiplier.max(0.0));
+    let crit_heal = i64::from(base_heal) + i64::from(base_heal) / 2;
+    let scaled = (crit_heal as f64) * f64::from(crit_healing_multiplier.max(0.0));
     u32::try_from(scaled.max(0.0) as i64).unwrap_or(u32::MAX)
+}
+
+/// C++ `Unit::IsDamageReducedByArmor` (`Unit.cpp:1614-1621`, `SpellMgr.cpp:3008-3010`):
+/// only physical (`SPELL_SCHOOL_MASK_NORMAL`) spells that are not bleeds (`MECHANIC_BLEED = 15`),
+/// do not carry `SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS`, and do not pierce invulnerability
+/// (`SPELL_ATTR0_NO_IMMUNITIES` / `SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY`) are mitigated by armor.
+#[must_use]
+pub const fn is_damage_reduced_by_armor_like_cpp(
+    school_mask: u32,
+    mechanic_mask: u64,
+    ignore_damage_taken_modifiers: bool,
+    unaffected_by_invulnerability: bool,
+) -> bool {
+    const MECHANIC_BLEED_BIT: u64 = 1u64 << 15;
+    (school_mask & 0x01) != 0
+        && !ignore_damage_taken_modifiers
+        && (mechanic_mask & MECHANIC_BLEED_BIT) == 0
+        && !unaffected_by_invulnerability
+}
+
+/// WotLK 3.4.3 `gt/CombatRatings.txt` resilience (`crit taken`) rating per 1% for levels `1..=80`.
+const WOTLK_RESILIENCE_RATING_PER_PCT: [f32; 80] = [
+    14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375,
+    14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375,
+    14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.375, 14.9279,
+    15.4808, 16.0337, 16.5865, 17.1394, 17.6923, 18.2452, 18.7981, 19.351, 19.9038, 20.4567,
+    21.0096, 21.5625, 22.1154, 22.6683, 23.2212, 23.774, 24.3269, 24.8798, 25.4327, 25.9856,
+    26.5385, 27.0913, 27.6442, 28.1971, 28.75, 29.8418, 31.0197, 32.2945, 33.6786, 35.1866,
+    36.8359, 38.6475, 40.6466, 42.8636, 45.3365, 48.78, 52.4849, 56.4713, 60.7604, 65.3753,
+    70.3407, 75.6833, 81.4316, 87.6165, 94.2712,
+];
+
+/// WotLK resilience percentage (`GetCombatRatingReduction(CR_CRIT_TAKEN_*)`) from rating and level.
+#[must_use]
+pub fn wotlk_resilience_pct_like_cpp(victim_resilience_rating: i32, victim_level: u8) -> f32 {
+    if victim_resilience_rating <= 0 {
+        return 0.0;
+    }
+    let idx = usize::from(victim_level.clamp(1, 80)) - 1;
+    let per_pct = WOTLK_RESILIENCE_RATING_PER_PCT[idx];
+    if per_pct <= 0.0 {
+        0.0
+    } else {
+        victim_resilience_rating as f32 / per_pct
+    }
+}
+
+/// C++ WotLK `Unit::ApplyResilience` crit-chance reduction (`azerothcore-wotlk-reference/Unit.h:1276-1278`):
+/// `1.0%` incoming crit chance reduction per `1.0%` resilience.
+#[must_use]
+pub fn wotlk_resilience_crit_chance_reduction_like_cpp(
+    victim_resilience_rating: i32,
+    victim_level: u8,
+) -> f32 {
+    wotlk_resilience_pct_like_cpp(victim_resilience_rating, victim_level)
+}
+
+/// C++ WotLK `Unit::ApplyResilience` PvP damage reduction (`azerothcore-wotlk-reference/Unit.h:1269-1282`,
+/// `Unit.cpp:15202-15259`):
+/// 1. When `is_crit`: reduces damage by `min(resilience_pct * 2.2, 33.0)%`.
+/// 2. Always: reduces damage by `min(resilience_pct * 2.0, 100.0)%`.
+#[must_use]
+pub fn apply_wotlk_resilience_damage_like_cpp(
+    damage: u32,
+    is_crit: bool,
+    victim_resilience_rating: i32,
+    victim_level: u8,
+) -> u32 {
+    if damage == 0 || victim_resilience_rating <= 0 {
+        return damage;
+    }
+    let res_pct = wotlk_resilience_pct_like_cpp(victim_resilience_rating, victim_level);
+    let mut reduced = damage;
+    if is_crit {
+        let crit_red_pct = (res_pct * 2.2).min(33.0);
+        let crit_cut = (reduced as f32 * crit_red_pct / 100.0) as u32;
+        reduced = reduced.saturating_sub(crit_cut);
+    }
+    let all_red_pct = (res_pct * 2.0).min(100.0);
+    let all_cut = (reduced as f32 * all_red_pct / 100.0) as u32;
+    reduced.saturating_sub(all_cut)
 }
 
 /// C++ `Unit::CalculateAverageResistReduction` (`Unit.cpp:1746-1787`).
@@ -259,9 +415,11 @@ pub fn calc_spell_resisted_damage_with_roll_like_cpp(
     damage_resisted.max(0.0).min(damage as f32) as u32
 }
 
-/// C++ `WorldObject::MagicSpellHitResult` miss chance formula (`Object.cpp:2539-2589`).
+/// C++ WotLK `Unit::MagicSpellHitResult` miss chance formula (`azerothcore-wotlk-reference/Unit.cpp:3528-3570`).
 ///
-/// Returns the miss chance percentage in `[0.0, 100.0]`.
+/// Equal level = `4%` miss (`96%` base hit), `+1` = `5%`, `+2` = `6%`, `+3` PvE boss = `17%`
+/// (`94 - 11 = 83%` base hit), `+3` PvP = `13%` (`94 - 7 = 87%` base hit).
+/// Returns the miss chance percentage in `[0.0, 99.0]`.
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn calculate_magic_spell_miss_chance_pct_like_cpp(
@@ -282,28 +440,15 @@ pub fn calculate_magic_spell_miss_chance_pct_like_cpp(
     } else {
         i32::from(victim_level) - i32::from(caster_level)
     };
-    let mut level_based_hit_diff = level_diff;
-    let mut mod_hit_chance = if level_based_hit_diff >= 0 {
-        let mut base = if !victim_is_player {
-            let v = 94 - 3 * level_based_hit_diff.min(3);
-            level_based_hit_diff -= 3;
-            v
-        } else {
-            let v = 96 - level_based_hit_diff.min(2);
-            level_based_hit_diff -= 2;
-            v
-        };
-        if level_based_hit_diff > 0 {
-            base -= lchance * level_based_hit_diff.min(7);
-        }
-        base
+    let mut mod_hit_chance = if level_diff < 3 {
+        96 - level_diff
     } else {
-        97 - level_based_hit_diff
+        94 - (level_diff - 2) * lchance
     };
     if !always_hit {
         mod_hit_chance = mod_hit_chance.saturating_add(victim_mod_attacker_spell_hit_chance);
     }
-    let hit_chance = (mod_hit_chance as f32 + caster_mod_spell_hit_chance).clamp(0.0, 100.0);
+    let hit_chance = (mod_hit_chance as f32 + caster_mod_spell_hit_chance).clamp(1.0, 100.0);
     100.0 - hit_chance
 }
 
@@ -359,15 +504,13 @@ pub fn roll_magic_spell_hit_result_like_cpp(
     )
 }
 
-/// C++ `Unit::MeleeSpellMissChance` (`Unit.cpp:11652-11685`) for melee/ranged spells.
-///
-/// `caster_mod_hit_chance` is `m_modMeleeHitChance` (`7.5 + CR_HIT_MELEE`) for melee or
-/// `m_modRangedHitChance` (`7.5 + CR_HIT_RANGED`) for ranged (`StatSystem.cpp:745, 750`).
-/// `caster_mod_hit_aura` is `SPELL_AURA_MOD_HIT_CHANCE` (`54`), and
-/// `victim_mod_attacker_hit_aura` is `SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE` (`184`)
-/// or `SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE` (`185`).
+/// C++ WotLK `Unit::MeleeSpellMissChance` (`azerothcore-wotlk-reference/Unit.cpp:15263-15310`)
+/// for melee/ranged special attacks (equal-level `5%`, +3 PvE boss `8%`).
 #[must_use]
-pub fn calculate_melee_spell_miss_chance_pct_like_cpp(
+pub fn calculate_melee_spell_miss_chance_with_levels_like_cpp(
+    caster_level: u8,
+    victim_level: u8,
+    victim_is_player: bool,
     caster_mod_hit_chance: f32,
     caster_mod_hit_aura: i32,
     victim_mod_attacker_hit_aura: i32,
@@ -376,23 +519,79 @@ pub fn calculate_melee_spell_miss_chance_pct_like_cpp(
     if no_attack_miss {
         return 0.0;
     }
-    let miss_chance = UNIT_BASE_MELEE_MISS_CHANCE_LIKE_CPP
-        - caster_mod_hit_chance
-        - caster_mod_hit_aura as f32
-        - victim_mod_attacker_hit_aura as f32;
+    let mut miss_chance = UNIT_BASE_MELEE_MISS_CHANCE_LIKE_CPP;
+    if caster_level > 0 {
+        let diff = (i32::from(victim_level) - i32::from(caster_level)) * 5;
+        if victim_is_player {
+            miss_chance += if diff > 0 {
+                diff as f32 * 0.04
+            } else {
+                diff as f32 * 0.02
+            };
+        } else if diff > 10 {
+            miss_chance += 1.0 + (diff - 10) as f32 * 0.4;
+        } else {
+            miss_chance += diff as f32 * 0.1;
+        }
+    }
+    miss_chance = miss_chance.min(60.0);
+    // C++ `Unit::MeleeSpellMissChance` (`woltk-trinity-legacy/Unit.cpp:11677-11684`):
+    // subtract hit rating and hit-chance auras after skill/level-based miss without
+    // capping aura-induced miss penalties (e.g. `-120%` debuffs) at 60%.
+    miss_chance -= caster_mod_hit_chance;
+    miss_chance -= caster_mod_hit_aura as f32;
+    miss_chance -= victim_mod_attacker_hit_aura as f32;
     miss_chance.max(0.0)
 }
 
-/// C++ `Unit::MeleeSpellHitResult` (`Unit.cpp:2500-2557`) miss, mechanic-resist (`117`),
-/// and ranged deflect (`287`) roll over `roll_0_to_9999` (`0..=9999`).
+/// C++ `Unit::MeleeSpellMissChance` (`Unit.cpp:11652-11685`) for equal-level melee/ranged spells.
 #[must_use]
-pub fn roll_melee_spell_hit_result_like_cpp(
+pub fn calculate_melee_spell_miss_chance_pct_like_cpp(
+    caster_mod_hit_chance: f32,
+    caster_mod_hit_aura: i32,
+    victim_mod_attacker_hit_aura: i32,
+    no_attack_miss: bool,
+) -> f32 {
+    calculate_melee_spell_miss_chance_with_levels_like_cpp(
+        0,
+        0,
+        false,
+        caster_mod_hit_chance,
+        caster_mod_hit_aura,
+        victim_mod_attacker_hit_aura,
+        no_attack_miss,
+    )
+}
+
+/// C++ `Unit::MeleeSpellHitResult` (`woltk-trinity-legacy/Unit.cpp:2500-2637`,
+/// `azerothcore-wotlk-reference/Unit.cpp:3314-3485`): rolls miss, mechanic resist (`117`),
+/// ranged deflect (`287`), dodge, parry, and block over `roll_0_to_9999` (`0..=9999`).
+///
+/// Rules:
+/// - `no_active_defense` (`SPELL_ATTR0_NO_ACTIVE_DEFENSE`, e.g. Overpower) skips deflect/dodge/parry/block.
+/// - Ranged attacks cannot be dodged or parried, but can deflect (in front) and be blocked.
+/// - Behind-target (`!victim_in_front && !victim_ignore_hit_direction`): cannot be parried or blocked;
+///   players cannot dodge from behind (creatures can in PvE).
+/// - Controlled or casting victims cannot dodge, parry, or block.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn roll_melee_spell_hit_result_with_avoidance_like_cpp(
     miss_chance_pct: f32,
     victim_mechanic_resist_pct: i32,
     no_active_defense: bool,
     is_ranged: bool,
+    victim_is_player: bool,
     victim_deflect_spells_pct: i32,
     victim_is_controlled: bool,
+    victim_is_casting: bool,
+    victim_in_front: bool,
+    victim_ignore_hit_direction: bool,
+    can_dodge_attr: bool,
+    can_parry_attr: bool,
+    can_block_attr: bool,
+    dodge_chance_pct: f32,
+    parry_chance_pct: f32,
+    block_chance_pct: f32,
     roll_0_to_9999: i32,
 ) -> SpellHitOutcomeLikeCpp {
     let mut tmp = (miss_chance_pct.max(0.0) * 100.0) as i32;
@@ -409,16 +608,96 @@ pub fn roll_melee_spell_hit_result_like_cpp(
     if no_active_defense {
         return SpellHitOutcomeLikeCpp::Hit;
     }
-    if is_ranged && !victim_is_controlled {
-        let deflect = victim_deflect_spells_pct.saturating_mul(100);
-        if deflect > 0 {
-            tmp = tmp.saturating_add(deflect);
+    let can_defend_dir = victim_in_front || victim_ignore_hit_direction;
+    let mut can_dodge = can_dodge_attr;
+    let mut can_parry = can_parry_attr;
+    let mut can_block = can_block_attr;
+
+    if victim_is_casting || victim_is_controlled {
+        can_dodge = false;
+        can_parry = false;
+        can_block = false;
+    }
+    if is_ranged {
+        can_dodge = false;
+        can_parry = false;
+        if !victim_is_controlled && can_defend_dir {
+            let deflect = victim_deflect_spells_pct.saturating_mul(100);
+            if deflect > 0 {
+                tmp = tmp.saturating_add(deflect);
+                if roll_0_to_9999 < tmp {
+                    return SpellHitOutcomeLikeCpp::Deflect;
+                }
+            }
+        }
+    }
+    if !can_defend_dir {
+        if victim_is_player {
+            can_dodge = false;
+        }
+        can_parry = false;
+        can_block = false;
+    }
+    if can_dodge {
+        let dodge = (dodge_chance_pct.max(0.0) * 100.0) as i32;
+        if dodge > 0 {
+            tmp = tmp.saturating_add(dodge);
             if roll_0_to_9999 < tmp {
-                return SpellHitOutcomeLikeCpp::Deflect;
+                return SpellHitOutcomeLikeCpp::Dodge;
+            }
+        }
+    }
+    if can_parry {
+        let parry = (parry_chance_pct.max(0.0) * 100.0) as i32;
+        if parry > 0 {
+            tmp = tmp.saturating_add(parry);
+            if roll_0_to_9999 < tmp {
+                return SpellHitOutcomeLikeCpp::Parry;
+            }
+        }
+    }
+    if can_block {
+        let block = (block_chance_pct.max(0.0) * 100.0) as i32;
+        if block > 0 {
+            tmp = tmp.saturating_add(block);
+            if roll_0_to_9999 < tmp {
+                return SpellHitOutcomeLikeCpp::Block;
             }
         }
     }
     SpellHitOutcomeLikeCpp::Hit
+}
+
+/// Backward-compatible wrapper for `Unit::MeleeSpellHitResult` without dodge/parry/block bands.
+#[must_use]
+pub fn roll_melee_spell_hit_result_like_cpp(
+    miss_chance_pct: f32,
+    victim_mechanic_resist_pct: i32,
+    no_active_defense: bool,
+    is_ranged: bool,
+    victim_deflect_spells_pct: i32,
+    victim_is_controlled: bool,
+    roll_0_to_9999: i32,
+) -> SpellHitOutcomeLikeCpp {
+    roll_melee_spell_hit_result_with_avoidance_like_cpp(
+        miss_chance_pct,
+        victim_mechanic_resist_pct,
+        no_active_defense,
+        is_ranged,
+        false,
+        victim_deflect_spells_pct,
+        victim_is_controlled,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        0.0,
+        0.0,
+        0.0,
+        roll_0_to_9999,
+    )
 }
 
 /// C++ `Unit::SpellDamageBonusTaken` Sanctified Wrath damage-reduction bypass
@@ -447,16 +726,38 @@ mod tests {
 
     #[test]
     fn spell_critical_damage_and_healing_match_cpp_wotlk() {
-        // Base 2.0x spell crit (`Unit.cpp:7044`)
-        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.0, 0), 200);
-        // +50% crit damage bonus aura (e.g. Ruin/Ice Shards style multiplier 1.5 -> 300)
-        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.5, 0), 300);
-        // Victim +10% crit damage taken from caster
-        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.0, 10), 220);
+        // WotLK base 1.5x magic spell crit (`azerothcore-wotlk-reference/Unit.cpp:9431`).
+        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.0, 0), 150);
+        // Chaotic Skyflare Diamond (+3% crit damage bonus aura: 150 * 1.03 = 154).
+        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.03, 0), 154);
+        // +100% spell crit damage bonus talent (Ruin / Ice Shards): 100 + 50 * 2.0 = 200 (2.0x).
+        assert_eq!(
+            spell_critical_damage_bonus_with_dmg_class_like_cpp(
+                100,
+                Some(SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP),
+                1.0,
+                100.0,
+                0,
+            ),
+            200
+        );
+        // Melee/ranged special attacks crit for 2.0x base (`Unit.cpp:9426-9428`).
+        assert_eq!(
+            spell_critical_damage_bonus_with_dmg_class_like_cpp(
+                100,
+                Some(SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP),
+                1.0,
+                0.0,
+                0,
+            ),
+            200
+        );
+        // Victim +10% crit damage taken from caster (150 * 1.10 = 165).
+        assert_eq!(spell_critical_damage_bonus_like_cpp(100, 1.0, 10), 165);
 
-        // Base 2.0x crit healing (`Unit.cpp:7074-7086`)
-        assert_eq!(spell_critical_healing_bonus_like_cpp(250, 1.0), 500);
-        assert_eq!(spell_critical_healing_bonus_like_cpp(250, 1.2), 600);
+        // WotLK base 1.5x crit healing (`Unit.cpp:9469-9493`).
+        assert_eq!(spell_critical_healing_bonus_like_cpp(250, 1.0), 375);
+        assert_eq!(spell_critical_healing_bonus_like_cpp(250, 1.2), 450);
 
         // Zero crit chance never crits
         assert!(!roll_spell_crit_like_cpp(0.0, 0.0));
@@ -509,70 +810,40 @@ mod tests {
 
     #[test]
     fn magic_spell_hit_result_and_deflect_match_cpp() {
-        // Equal-level PvE player (15.0 base spell hit) has 0% miss (`94 + 15 -> 100`).
-        assert_eq!(
-            calculate_magic_spell_miss_chance_pct_like_cpp(
-                80,
-                80,
-                false,
-                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
-                0,
-                false,
-                false,
-            ),
-            0.0
-        );
-        // Boss +3 PvE (`94 - 9 + 15 = 100`) -> 0% miss; +4 (`94 - 9 - 11 + 15 = 89`) -> 11% miss.
-        assert_eq!(
-            calculate_magic_spell_miss_chance_pct_like_cpp(
-                80,
-                83,
-                false,
-                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
-                0,
-                false,
-                false,
-            ),
-            0.0
-        );
+        // WotLK base hit is 0.0%: equal-level PvE has 4% miss (96% hit),
+        // +3 PvE boss has 17% miss (83% hit), +3 PvP has 13% miss (87% hit).
+        assert_eq!(PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP, 0.0);
+        assert_eq!(PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP, 0.0);
+        assert_eq!(PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP, 0.0);
         assert!(
-            (calculate_magic_spell_miss_chance_pct_like_cpp(
-                80,
-                84,
-                false,
-                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
-                0,
-                false,
-                false,
-            ) - 11.0)
+            (calculate_magic_spell_miss_chance_pct_like_cpp(80, 80, false, 0.0, 0, false, false)
+                - 4.0)
                 .abs()
                 < 1e-4
         );
-        // Victim `186` `-50` lowers hit to `94 - 50 + 15 = 59` -> 41% miss unless `always_hit`.
         assert!(
-            (calculate_magic_spell_miss_chance_pct_like_cpp(
-                80,
-                80,
-                false,
-                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
-                -50,
-                false,
-                false,
-            ) - 41.0)
+            (calculate_magic_spell_miss_chance_pct_like_cpp(80, 83, false, 0.0, 0, false, false)
+                - 17.0)
                 .abs()
                 < 1e-4
         );
+        // +17% spell hit rating reaches boss hit cap (0% miss).
         assert_eq!(
-            calculate_magic_spell_miss_chance_pct_like_cpp(
-                80,
-                80,
-                false,
-                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
-                -50,
-                false,
-                true,
-            ),
+            calculate_magic_spell_miss_chance_pct_like_cpp(80, 83, false, 17.0, 0, false, false),
             0.0
+        );
+        // Victim `186` `-50` lowers equal-level hit to `96 - 50 = 46` -> 54% miss unless `always_hit`.
+        assert!(
+            (calculate_magic_spell_miss_chance_pct_like_cpp(80, 80, false, 0.0, -50, false, false)
+                - 54.0)
+                .abs()
+                < 1e-4
+        );
+        assert!(
+            (calculate_magic_spell_miss_chance_pct_like_cpp(80, 80, false, 0.0, -50, false, true)
+                - 4.0)
+                .abs()
+                < 1e-4
         );
         // Deflect (`287`) triggers only when not controlled (`UNIT_STATE_CONTROLLED`).
         assert_eq!(
@@ -589,62 +860,135 @@ mod tests {
         );
         assert_eq!(SpellHitOutcomeLikeCpp::Miss.miss_info_code_like_cpp(), 1);
         assert_eq!(SpellHitOutcomeLikeCpp::Resist.miss_info_code_like_cpp(), 2);
+        assert_eq!(SpellHitOutcomeLikeCpp::Dodge.miss_info_code_like_cpp(), 3);
+        assert_eq!(SpellHitOutcomeLikeCpp::Parry.miss_info_code_like_cpp(), 4);
+        assert_eq!(SpellHitOutcomeLikeCpp::Block.miss_info_code_like_cpp(), 5);
         assert_eq!(SpellHitOutcomeLikeCpp::Deflect.miss_info_code_like_cpp(), 9);
     }
 
     #[test]
-    fn melee_spell_hit_result_and_mechanic_resist_match_cpp() {
-        assert_eq!(
-            calculate_melee_spell_miss_chance_pct_like_cpp(
-                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
-                0,
-                0,
-                false,
-            ),
-            0.0
+    fn melee_spell_hit_result_and_avoidance_match_cpp() {
+        // WotLK base melee hit is 0%: equal-level = 5% miss, +3 PvE boss = 8% miss.
+        assert!(
+            (calculate_melee_spell_miss_chance_with_levels_like_cpp(
+                80, 80, false, 0.0, 0, 0, false
+            ) - 5.0)
+                .abs()
+                < 1e-4
         );
         assert!(
-            (calculate_melee_spell_miss_chance_pct_like_cpp(
-                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
-                10,
-                -30,
-                false,
-            ) - 17.5)
+            (calculate_melee_spell_miss_chance_with_levels_like_cpp(
+                80, 83, false, 0.0, 0, 0, false
+            ) - 8.0)
                 .abs()
                 < 1e-4
         );
         assert_eq!(
-            calculate_melee_spell_miss_chance_pct_like_cpp(
-                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
-                -50,
-                -50,
-                true,
-            ),
+            calculate_melee_spell_miss_chance_with_levels_like_cpp(80, 83, false, 8.0, 0, 0, false),
             0.0
         );
-        assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 999),
-            SpellHitOutcomeLikeCpp::Miss
+        assert!(
+            (calculate_melee_spell_miss_chance_pct_like_cpp(0.0, 10, -30, false) - 25.0).abs()
+                < 1e-4
+        );
+        // Skill/level-based miss caps at 60%, while victim `-120` hit debuffs guarantee 100%+ miss.
+        assert!(
+            (calculate_melee_spell_miss_chance_with_levels_like_cpp(
+                1, 80, false, 0.0, 0, 0, false
+            ) - 60.0)
+                .abs()
+                < 1e-4
+        );
+        assert!(
+            (calculate_melee_spell_miss_chance_pct_like_cpp(0.0, 0, -120, false) - 125.0).abs()
+                < 1e-4
         );
         assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 2000),
-            SpellHitOutcomeLikeCpp::Resist
+            calculate_melee_spell_miss_chance_pct_like_cpp(0.0, -50, -50, true),
+            0.0
         );
+
+        // Front melee special: Miss [0,500), Dodge [500,1150), Parry [1150,1950), Block [1950,2450), Hit [2450,10000).
+        let roll_front = |r| {
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
+                5.0, 0, false, false, false, 0, false, false, true, false, true, true, true, 6.5,
+                8.0, 5.0, r,
+            )
+        };
+        assert_eq!(roll_front(499), SpellHitOutcomeLikeCpp::Miss);
+        assert_eq!(roll_front(500), SpellHitOutcomeLikeCpp::Dodge);
+        assert_eq!(roll_front(1_150), SpellHitOutcomeLikeCpp::Parry);
+        assert_eq!(roll_front(1_950), SpellHitOutcomeLikeCpp::Block);
+        assert_eq!(roll_front(2_450), SpellHitOutcomeLikeCpp::Hit);
+
+        // Behind creature: can still dodge (PvE), cannot parry or block.
+        let roll_behind_pve = |r| {
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
+                5.0, 0, false, false, false, 0, false, false, false, false, true, true, true, 6.5,
+                8.0, 5.0, r,
+            )
+        };
+        assert_eq!(roll_behind_pve(500), SpellHitOutcomeLikeCpp::Dodge);
+        assert_eq!(roll_behind_pve(1_150), SpellHitOutcomeLikeCpp::Hit);
+
+        // Behind player: cannot dodge, parry, or block.
+        let roll_behind_pvp = |r| {
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
+                5.0, 0, false, false, true, 0, false, false, false, false, true, true, true, 15.0,
+                10.0, 10.0, r,
+            )
+        };
+        assert_eq!(roll_behind_pvp(500), SpellHitOutcomeLikeCpp::Hit);
+
+        // Ranged physical special: cannot be dodged/parried, CAN be blocked in front.
+        let roll_ranged = |r| {
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
+                5.0, 0, false, true, true, 0, false, false, true, false, true, true, true, 15.0,
+                10.0, 10.0, r,
+            )
+        };
+        assert_eq!(roll_ranged(500), SpellHitOutcomeLikeCpp::Block);
+        assert_eq!(roll_ranged(1_500), SpellHitOutcomeLikeCpp::Hit);
+
+        // Overpower (`SPELL_ATTR0_NO_ACTIVE_DEFENSE`) bypasses dodge, parry, and block.
         assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 3000),
-            SpellHitOutcomeLikeCpp::Deflect
-        );
-        assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, true, true, 20, false, 2000),
-            SpellHitOutcomeLikeCpp::Resist
-        );
-        assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, true, true, 20, false, 3000),
+            roll_melee_spell_hit_result_with_avoidance_like_cpp(
+                0.0, 0, true, false, false, 0, false, false, true, false, true, true, true, 50.0,
+                50.0, 50.0, 100
+            ),
             SpellHitOutcomeLikeCpp::Hit
         );
+    }
+
+    #[test]
+    fn armor_gate_and_wotlk_resilience_match_cpp() {
+        // Physical non-bleed is reduced by armor; magic, bleed, and invuln-piercing ignore armor.
+        assert!(is_damage_reduced_by_armor_like_cpp(0x01, 0, false, false));
+        assert!(!is_damage_reduced_by_armor_like_cpp(0x04, 0, false, false));
+        assert!(!is_damage_reduced_by_armor_like_cpp(
+            0x01,
+            1u64 << 15,
+            false,
+            false
+        ));
+        assert!(!is_damage_reduced_by_armor_like_cpp(0x01, 0, true, false));
+        assert!(!is_damage_reduced_by_armor_like_cpp(0x01, 0, false, true));
+
+        // At level 80, ~942.712 resilience = 10% crit chance reduction, 22% crit dmg reduction, 20% all dmg reduction.
+        let crit_red = wotlk_resilience_crit_chance_reduction_like_cpp(943, 80);
+        assert!((crit_red - 10.0).abs() < 0.05, "got {crit_red}");
+        // Non-crit 1000 dmg with 10% res -> -20% = 800.
         assert_eq!(
-            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, false, 20, false, 3000),
-            SpellHitOutcomeLikeCpp::Hit
+            apply_wotlk_resilience_damage_like_cpp(1_000, false, 943, 80),
+            800
+        );
+        // Crit 1000 dmg with 10% res -> -22% (780) then -20% (780 - 156 = 624).
+        let crit_after = apply_wotlk_resilience_damage_like_cpp(1_000, true, 943, 80);
+        assert!((622..=625).contains(&crit_after), "got {crit_after}");
+        // Crit damage reduction caps at 33% even at huge resilience (e.g. 2000 rating = 21.2%).
+        assert_eq!(
+            apply_wotlk_resilience_damage_like_cpp(1_000, false, 0, 80),
+            1_000
         );
     }
 

@@ -14,6 +14,26 @@ use wow_packet::packets::misc::{BuyFailed, SellResponse};
 #[cfg(test)]
 #[path = "../../../unit_tests/session/publication/disconnected.rs"]
 mod disconnected;
+#[cfg(test)]
+#[path = "../../../unit_tests/session/publication/routing.rs"]
+mod routing;
+
+fn raw_packet_uses_realm_connection_like_cpp(data: &[u8]) -> bool {
+    let Some(raw_opcode) = data
+        .get(0..2)
+        .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+    else {
+        return false;
+    };
+    <wow_constants::ServerOpcodes as num_traits::FromPrimitive>::from_u16(raw_opcode).is_some_and(
+        |opcode| {
+            !matches!(
+                opcode,
+                wow_constants::ServerOpcodes::None | wow_constants::ServerOpcodes::Max
+            ) && !opcode.is_instance_connection_like_cpp()
+        },
+    )
+}
 
 impl SessionCore {
     /// Release the Player guard before publishing its current phase.
@@ -237,14 +257,18 @@ impl SessionCore {
         self.send_packet(&packet);
     }
 
-    /// Send pre-serialized packet bytes to the client.
+    /// Send pre-serialized packet bytes to the client on their C++ `Opcodes.cpp`
+    /// default `ConnectionType` (`CONNECTION_TYPE_REALM` vs `CONNECTION_TYPE_INSTANCE`).
     ///
     /// Used for packets with dynamic opcodes (e.g. `SetSpellModifier`
-    /// which uses the same struct for Flat and Pct variants).
+    /// which uses the same struct for Flat and Pct variants) and pre-serialized
+    /// social/group/combat frames. Short or unknown test frames fall back to
+    /// `send_tx()`.
     pub fn send_raw_packet(&self, data: &[u8]) {
         if self.state == SessionState::Disconnecting {
             return;
         }
+        let is_realm = raw_packet_uses_realm_connection_like_cpp(data);
         if std::env::var_os("RUSTYCORE_LOGIN_TRACE").is_some() {
             let opcode_text = data
                 .get(0..2)
@@ -253,11 +277,17 @@ impl SessionCore {
             info!(
                 account = self.account_id,
                 opcode = opcode_text.as_str(),
+                realm_connection = is_realm,
                 bytes = data.len(),
                 "RUST_LOGIN_TRACE send_raw_packet"
             );
         }
-        if self.send_tx().send(data.to_vec()).is_err() {
+        let tx = if is_realm {
+            self.transport.connection.realm_route_tx()
+        } else {
+            self.send_tx()
+        };
+        if tx.send(data.to_vec()).is_err() {
             warn!("Send channel closed for account {}", self.account_id);
         }
     }

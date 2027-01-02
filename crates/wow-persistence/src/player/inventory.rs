@@ -107,6 +107,8 @@ pub struct LootNewStackPersistenceLikeCpp {
     pub random_properties_id: i32,
     pub random_properties_seed: i32,
     pub item_context: u8,
+    /// DB item GUID of the containing equipped bag (`0` for backpack / `INVENTORY_SLOT_BAG_0`).
+    pub bag_guid: u64,
     pub slot: u8,
 }
 

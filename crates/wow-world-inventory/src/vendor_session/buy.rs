@@ -11,8 +11,9 @@ use wow_constants::{
 };
 use wow_core::ObjectGuid;
 use wow_entities::{
-    INVENTORY_SLOT_BAG_0, MAX_BAG_SIZE, PlayerInventoryItem as InventoryItem, SendNewItemDelivery,
-    SendNewItemDisplayText, SendNewItemInstancePlan, SendNewItemModifier, SendNewItemPlan,
+    INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START, MAX_BAG_SIZE, NULL_BAG,
+    PlayerInventoryItem as InventoryItem, SendNewItemDelivery, SendNewItemDisplayText,
+    SendNewItemInstancePlan, SendNewItemModifier, SendNewItemPlan, item_can_go_into_bag,
 };
 use wow_packet::packets::misc::{BuyItem, BuySucceeded, SetCurrency};
 use wow_packet::packets::update::ItemEnchantmentValuesUpdate;
@@ -149,16 +150,30 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
 
     // ── Validate: player alive ──
     let quantity = vendor_buy_packet_quantity_to_cpp_count(buy.quantity);
-    let (store_bag, store_slot) = match vendor_buy_direct_inventory_destination(player_guid, &buy) {
-        Some(destination) => destination,
-        None => {
-            warn!(
-                "BuyItem: rejected slot {} above C++ MAX_BAG_SIZE {}",
-                buy.slot, MAX_BAG_SIZE
-            );
-            return;
+    let (mut store_bag, store_slot) =
+        match vendor_buy_direct_inventory_destination(player_guid, &buy) {
+            Some(destination) => destination,
+            None => {
+                warn!(
+                    "BuyItem: rejected slot {} above C++ MAX_BAG_SIZE {}",
+                    buy.slot, MAX_BAG_SIZE
+                );
+                return;
+            }
+        };
+    // Resolve explicit equipped bag GUID (`30..34`) when the player drags a vendor
+    // item directly into an equipped bag slot (`Player::BuyItemFromVendorSlot`).
+    if store_bag == NULL_BAG && !buy.container_guid.is_empty() && buy.container_guid != player_guid
+    {
+        let (state, hub) = host.split_inventory_ref();
+        if let Some(bag_slot) = (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).find(|&bag| {
+            state
+                .resolved_inventory_item_like_cpp(hub, bag)
+                .is_some_and(|item| item.guid == buy.container_guid)
+        }) {
+            store_bag = bag_slot;
         }
-    };
+    }
 
     let vendor_trade_port = match host.lifecycle().vendor_trade_persistence_port_like_cpp() {
         Some(port) => port,
@@ -247,10 +262,23 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         );
         return;
     }
+    // C++ `Player::BuyItemFromVendorSlot` (`Player.cpp:22423`): resolve the player's
+    // real reputation rank for `RequiredReputationFaction` (`Player::GetReputationRank`).
+    let player_reputation_rank = if let Some(faction_id) = required_reputation_faction
+        && faction_id != 0
+    {
+        let (state, hub) = host.split_inventory_ref();
+        state
+            .represented_item_reputation_rank_like_cpp(hub, u32::from(faction_id))
+            .map(|rank| rank as i32)
+            .unwrap_or(-1)
+    } else {
+        0
+    };
     if let Some(result) = vendor_buy_required_reputation_block_result(
         required_reputation_faction,
         required_reputation_rank,
-        -1,
+        player_reputation_rank,
     ) {
         host.core()
             .send_buy_error(result, Some(buy.vendor_guid), buy.item_id as u32);
@@ -432,19 +460,28 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         host.core().send_equip_error(store_result, None, None, 0, 0);
         return;
     }
-    let Some(inventory_items) = ({
+    #[derive(Clone, Copy)]
+    struct PlannedPurchasedStack {
+        bag: u8,
+        slot: u8,
+        db_guid: u64,
+        item_guid: ObjectGuid,
+        count: u32,
+        item_flags: u32,
+        contained_in: ObjectGuid,
+    }
+
+    let new_item_count = {
         let (state, hub) = host.split_inventory_ref();
-        state.resolved_inventory_items_like_cpp(hub)
-    }) else {
-        return;
+        store_dest
+            .iter()
+            .filter(|dest| {
+                let bag = (dest.pos >> 8) as u8;
+                let slot = (dest.pos & 0x00FF) as u8;
+                state.get_inventory_item_by_pos(hub, bag, slot).is_none()
+            })
+            .count()
     };
-    let new_item_count = store_dest
-        .iter()
-        .filter(|dest| {
-            let slot = (dest.pos & 0x00FF) as u8;
-            !inventory_items.contains_key(&slot)
-        })
-        .count();
     let Some(allocated_new_item_guids) = host
         .core()
         .allocate_item_instance_guids_with_generator_like_cpp(item_guid_generator, new_item_count)
@@ -463,30 +500,54 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
     let mut allocated_new_item_guids = allocated_new_item_guids.into_iter();
 
     let mut existing_updates = Vec::new();
-    let mut new_stacks = Vec::new();
+    let mut new_stacks = Vec::<PlannedPurchasedStack>::new();
     let mut persistence_new_stacks = Vec::new();
     for dest in &store_dest {
         let bag = (dest.pos >> 8) as u8;
         let slot = (dest.pos & 0x00FF) as u8;
-        if bag != u8::from(INVENTORY_SLOT_BAG_0) {
-            warn!(
-                "BuyItem: direct inventory plan produced unsupported bag {}",
-                bag
-            );
+        let (bag_db_guid, contained_in) = if bag == INVENTORY_SLOT_BAG_0 {
+            (0u64, player_guid)
+        } else if (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&bag) {
+            let resolved_bag = {
+                let (state, hub) = host.split_inventory_ref();
+                state
+                    .resolved_inventory_item_like_cpp(hub, bag)
+                    .and_then(|bag_item| {
+                        let bag_template = hub.catalogs.item_storage_template(bag_item.entry_id)?;
+                        if slot >= bag_template.container_slots {
+                            return None;
+                        }
+                        if let Some(proto) = refund_template.as_ref()
+                            && !item_can_go_into_bag(proto, &bag_template)
+                        {
+                            return None;
+                        }
+                        Some((bag_item.db_guid, bag_item.guid))
+                    })
+            };
+            let Some(resolved) = resolved_bag else {
+                warn!("BuyItem: invalid equipped bag destination ({bag}, {slot})");
+                host.core()
+                    .send_equip_error(InventoryResult::WrongBagType, None, None, 0, 0);
+                return;
+            };
+            resolved
+        } else {
+            warn!("BuyItem: direct inventory plan produced unsupported bag {bag}");
             host.core()
                 .send_equip_error(InventoryResult::WrongBagType, None, None, 0, 0);
             return;
-        }
+        };
 
         if let Some(inv_item) = {
             let (state, hub) = host.split_inventory_ref();
-            state.resolved_inventory_item_like_cpp(hub, slot)
+            state.get_inventory_item_by_pos(hub, bag, slot)
         } {
             let Some(existing_item) = ({
                 let (state, hub) = host.split_inventory_ref();
                 state.resolved_inventory_item_object_like_cpp(hub, inv_item.guid)
             }) else {
-                warn!("BuyItem: missing runtime item object for slot {}", slot);
+                warn!("BuyItem: missing runtime item object for ({bag}, {slot})");
                 host.core().send_buy_error(
                     BuyResult::CantFindItem,
                     Some(buy.vendor_guid),
@@ -519,17 +580,26 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
                 random_properties_id: 0,
                 property_seed: 0,
                 context: ItemContext::Vendor as u8,
+                bag_guid: bag_db_guid,
                 inventory_slot: slot,
             });
 
-            new_stacks.push((slot, db_guid, item_guid, dest.count, item_flags));
+            new_stacks.push(PlannedPurchasedStack {
+                bag,
+                slot,
+                db_guid,
+                item_guid,
+                count: dest.count,
+                item_flags,
+                contained_in,
+            });
         }
     }
     let refund_item_db_guid = creates_refund_metadata
         .then(|| {
             new_stacks.last_mut().map(|stack| {
-                stack.4 |= ItemFieldFlags::REFUNDABLE.bits();
-                (stack.1, stack.4)
+                stack.item_flags |= ItemFieldFlags::REFUNDABLE.bits();
+                (stack.db_guid, stack.item_flags)
             })
         })
         .flatten();
@@ -648,41 +718,49 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         .hub_ref()
         .item_template_inventory_type(buy.item_id as u32);
     let mut collection_updates = Vec::new();
-    for &(slot, db_guid, item_guid, stack_count, item_flags) in &new_stacks {
-        host.insert_inventory_item_like_cpp(
-            slot,
-            InventoryItem {
-                guid: item_guid,
-                entry_id: buy.item_id as u32,
-                db_guid,
-                inventory_type: inv_type,
-            },
-        );
+    for stack in &new_stacks {
         let mut item_object = host.make_inventory_item_object(
-            item_guid,
+            stack.item_guid,
             buy.item_id as u32,
             player_guid,
-            stack_count,
+            stack.count,
             max_durability,
             ItemContext::Vendor,
-            slot,
+            stack.slot,
         );
-        item_object.replace_all_item_flags(ItemFieldFlags::from_bits_retain(item_flags));
-        if refund_item_db_guid.is_some_and(|(refund_db_guid, _)| refund_db_guid == db_guid) {
+        item_object.replace_all_item_flags(ItemFieldFlags::from_bits_retain(stack.item_flags));
+        if refund_item_db_guid.is_some_and(|(refund_db_guid, _)| refund_db_guid == stack.db_guid) {
             item_object.set_refund_recipient(player_guid);
             item_object.set_paid_money(buy_price);
             item_object.set_paid_extended_cost(vendor_item.extended_cost as u32);
         }
         collection_updates.extend(host.on_item_added_to_collection_like_cpp(&item_object));
-        {
-            let (state, mut hub) = host.split_inventory_mut();
-            state.insert_inventory_item_object(&mut hub, item_object)
+        let inv_item = InventoryItem {
+            guid: stack.item_guid,
+            entry_id: buy.item_id as u32,
+            db_guid: stack.db_guid,
+            inventory_type: inv_type,
         };
+        if stack.bag == INVENTORY_SLOT_BAG_0 {
+            host.insert_inventory_item_like_cpp(stack.slot, inv_item);
+            let (state, mut hub) = host.split_inventory_mut();
+            state.insert_inventory_item_object(&mut hub, item_object);
+        } else {
+            let (state, mut hub) = host.split_inventory_mut();
+            let _ = state.apply_committed_new_inventory_item_at_like_cpp(
+                &mut hub,
+                stack.bag,
+                stack.slot,
+                inv_item,
+                item_object,
+            );
+        }
     }
 
     let changed_slots: Vec<_> = new_stacks
         .iter()
-        .map(|&(slot, _, item_guid, _, _)| (slot, item_guid))
+        .filter(|stack| stack.bag == INVENTORY_SLOT_BAG_0)
+        .map(|stack| (stack.slot, stack.item_guid))
         .collect();
     let Some(quantity_in_inventory) = ({
         let (state, hub) = host.split_inventory_ref();
@@ -691,10 +769,11 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         return;
     };
     let purchased_item_plan = store_dest.last().and_then(|dest| {
+        let bag = (dest.pos >> 8) as u8;
         let slot = (dest.pos & 0x00FF) as u8;
         let item_guid = ({
             let (state, hub) = host.split_inventory_ref();
-            state.resolved_inventory_item_like_cpp(hub, slot)
+            state.get_inventory_item_by_pos(hub, bag, slot)
         })?
         .guid;
         let item = ({
@@ -801,25 +880,23 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
     if !new_stacks.is_empty() {
         let item_creates = new_stacks
             .iter()
-            .map(
-                |&(_, _, item_guid, stack_count, item_flags)| ItemCreateData {
-                    item_guid,
-                    entry_id: buy.item_id,
-                    owner_guid: player_guid,
-                    contained_in: player_guid,
-                    stack_count,
-                    dynamic_flags: item_flags,
-                    durability: max_durability,
-                    max_durability,
-                    random_properties_seed: 0,
-                    random_properties_id: 0,
-                    enchantments: [ItemEnchantmentValuesUpdate::default(); 13],
-                    gems: Vec::new(),
-                    context: ItemContext::Vendor as u8,
-                    container_slots: 0,
-                    container_item_guids: [ObjectGuid::EMPTY; 36],
-                },
-            )
+            .map(|stack| ItemCreateData {
+                item_guid: stack.item_guid,
+                entry_id: buy.item_id,
+                owner_guid: player_guid,
+                contained_in: stack.contained_in,
+                stack_count: stack.count,
+                dynamic_flags: stack.item_flags,
+                durability: max_durability,
+                max_durability,
+                random_properties_seed: 0,
+                random_properties_id: 0,
+                enchantments: [ItemEnchantmentValuesUpdate::default(); 13],
+                gems: Vec::new(),
+                context: ItemContext::Vendor as u8,
+                container_slots: 0,
+                container_item_guids: [ObjectGuid::EMPTY; 36],
+            })
             .collect();
         host.send_packet(&UpdateObject::create_stored_items(item_creates, map_id));
     }
@@ -868,6 +945,14 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         &[],
         vendor_buy_coinage_update_like_cpp(buy_price, new_gold),
     );
+    {
+        let (state, hub) = host.split_inventory_ref();
+        for stack in &new_stacks {
+            if stack.bag != INVENTORY_SLOT_BAG_0 {
+                state.send_bag_slot_values_update_like_cpp(hub, stack.bag, stack.slot);
+            }
+        }
+    }
     for update in &collection_updates {
         host.core().send_player_values_update_like_cpp(update);
     }

@@ -478,6 +478,7 @@ pub fn send_represented_quest_giver_quest_details_like_cpp<H: QuestSessionHostLi
         })
         .collect();
 
+    let reward_money = crate::quest_money_reward_like_cpp(host, quest) as i32;
     host.send_packet(&QuestGiverQuestDetails {
         giver_guid: source_guid,
         giver_creature_id: quest_giver_creature_id_from_source_like_cpp(source_guid),
@@ -485,7 +486,7 @@ pub fn send_represented_quest_giver_quest_details_like_cpp<H: QuestSessionHostLi
         quest_flags: [quest.flags, quest.flags_ex, quest.flags_ex2],
         suggested_party_members: quest.suggested_group_num,
         objectives,
-        rewards: crate::represented_quest_rewards_block_like_cpp(quest),
+        rewards: crate::represented_quest_rewards_block_with_money_like_cpp(quest, reward_money),
         title: quest.log_title.clone(),
         description: quest.quest_description.clone(),
         log_description: quest.log_description.clone(),

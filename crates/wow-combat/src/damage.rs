@@ -31,11 +31,10 @@ pub fn melee_outcome_damage_like_cpp(
     attacker_level: u8,
     victim_level: u8,
     crit_damage_multiplier: f32,
-    // C++ `victim->GetBlockPercent(attackerLevel)`: the flat `30.0` creature
-    // base (`Unit.h:947`) or a player's `Player::GetBlockPercent`
-    // (`Player.cpp:25288-25298`). `CalculatePct(damage, pct)` divides by 100,
-    // so a player's returned *fraction* blocks at most `0.85%` of the damage,
-    // exactly like the target build.
+    // C++ `victim->GetBlockPercent(attackerLevel)`: percentage in `0.0..=100.0`
+    // (`30.0` creature base from `Unit.h:947`, or a player's shield block percentage
+    // up to `85.0` from `player_block_percent_like_cpp`). `CalculatePct(damage, pct)`
+    // divides by 100.
     block_percent_like_cpp: f32,
 ) -> (u32, u32, u32) {
     melee_outcome_damage_with_block_crit_like_cpp(
@@ -117,10 +116,11 @@ pub fn reward_rage_from_damage_dealt_like_cpp(
     (add_rage * 10.0).clamp(0.0, u32::MAX as f32) as u32
 }
 
-/// C++ `Player::GetBlockPercent(attackerLevel)` (`Player.cpp:25288-25298`): the
-/// published `ActivePlayerData::ShieldBlock` over itself plus
-/// `DB2Manager::EvaluateExpectedStat(ExpectedStatType::ArmorConstant, ...)`,
-/// capped at `0.85`, and `0` when both inputs are zero.
+/// C++ `Player::GetBlockPercent(attackerLevel)` (`Player.cpp:25288-25298`),
+/// normalized to percentage points (`0.0..=85.0`, matching
+/// `CREATURE_BLOCK_PERCENT_LIKE_CPP = 30.0`) so callers passing it into
+/// `CalculatePct(damage, pct)` (`melee_outcome_damage_with_block_crit_like_cpp`)
+/// block up to `85%` instead of being divided by 100 twice (`0.85%`).
 ///
 /// The caller resolves the armor constant from its catalog (including any
 /// empty-store fallback); this arithmetic neither loads data nor owns state.
@@ -129,5 +129,38 @@ pub fn player_block_percent_like_cpp(shield_block: i32, armor_constant: f32) -> 
     if block_armor + armor_constant == 0.0 {
         return 0.0;
     }
-    (block_armor / (block_armor + armor_constant)).min(0.85)
+    (block_armor / (block_armor + armor_constant)).min(0.85) * 100.0
+}
+
+/// C++ WotLK `Unit::CalculateSpellDamageTaken` / `Unit::CalculateMeleeDamage`
+/// (`azerothcore-wotlk-reference/Unit.cpp:1568-1579`, `Unit.h:947`) blocked-damage
+/// reduction for a physical melee/ranged special attack.
+///
+/// Returns `(remaining_damage, blocked_amount)`:
+/// - For a player victim with a positive flat `shield_block_value` (WotLK
+///   `Player::GetShieldBlockValue()`), blocks `shield_block_value` (doubled on
+///   critical block, capped at `damage`).
+/// - For a creature victim (or player without flat shield block value), blocks
+///   `CREATURE_BLOCK_PERCENT_LIKE_CPP` (`30%`, doubled on critical block, capped
+///   at `damage`).
+#[must_use]
+pub fn melee_special_block_damage_like_cpp(
+    damage: u32,
+    victim_is_player: bool,
+    player_shield_block_value: i32,
+    block_critical: bool,
+) -> (u32, u32) {
+    if damage == 0 {
+        return (0, 0);
+    }
+    let mut blocked = if victim_is_player && player_shield_block_value > 0 {
+        player_shield_block_value as u32
+    } else {
+        (damage as f32 * CREATURE_BLOCK_PERCENT_LIKE_CPP / 100.0) as u32
+    };
+    if block_critical {
+        blocked = blocked.saturating_mul(2);
+    }
+    blocked = blocked.min(damage);
+    (damage.saturating_sub(blocked), blocked)
 }

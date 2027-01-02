@@ -123,6 +123,52 @@ pub trait AuctionHousePersistencePortLikeCpp: Send + Sync {
         request: AuctionSellPersistenceRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp>;
 
+    /// Atomic split-stack sell-item transaction (`UPD_ITEM_INSTANCE_COUNT`,
+    /// `INS_ITEM_INSTANCE_CLONE`, `INS_AUCTION`, `INS_AUCTION_ITEMS`,
+    /// `UPD_CHAR_MONEY`) when listing a partial stack (`use_count < count`).
+    ///
+    /// Defaults to [`Self::persist_auction_sell_like_cpp`] so test doubles
+    /// implementing only whole-stack sell remain source-compatible.
+    #[allow(clippy::too_many_arguments)]
+    fn persist_auction_sell_split_like_cpp(
+        &self,
+        request: AuctionSellPersistenceRequestLikeCpp,
+        source_item_guid: u64,
+        source_count_after: u32,
+        item_entry: u32,
+        creator_guid: u64,
+        gift_creator_guid: u64,
+        count: u32,
+        expiration: u32,
+        charges: String,
+        enchantments: String,
+        flags: u32,
+        durability: u32,
+        create_played_time: u32,
+        random_properties_id: i32,
+        property_seed: i32,
+        context: u8,
+    ) -> PersistenceFutureLikeCpp<'_, AuctionPersistenceOutcomeLikeCpp> {
+        let _ = (
+            source_item_guid,
+            source_count_after,
+            item_entry,
+            creator_guid,
+            gift_creator_guid,
+            count,
+            expiration,
+            charges,
+            enchantments,
+            flags,
+            durability,
+            create_played_time,
+            random_properties_id,
+            property_seed,
+            context,
+        );
+        self.persist_auction_sell_like_cpp(request)
+    }
+
     fn persist_auction_bid_like_cpp(
         &self,
         request: AuctionBidPersistenceRequestLikeCpp,

@@ -701,8 +701,10 @@ fn vehicle_seat_displacement_flag_reconciliation_break_target_parachute_and_stri
         Some(0)
     );
     let a_ops = drain_opcodes(&p_a.inst_rx);
+    let a_realm_ops = drain_opcodes(&p_a.realm_rx);
     assert!(a_ops.contains(&Some(ServerOpcodes::OnCancelExpectedRideVehicleAura)));
-    assert!(a_ops.contains(&Some(ServerOpcodes::BreakTarget)));
+    // C++ `Opcodes.cpp:1178`: `SMSG_BREAK_TARGET` uses `CONNECTION_TYPE_REALM`.
+    assert!(a_realm_ops.contains(&Some(ServerOpcodes::BreakTarget)));
 
     // Strict HandleRequestVehicleExit: seat 0 lacks CanEnterOrExit -> REJECTED (`VehicleHandler.cpp:184`)!
     assert!(!exit_vehicle_from_core_like_cpp(
@@ -767,8 +769,10 @@ fn vehicle_seat_displacement_flag_reconciliation_break_target_parachute_and_stri
         ),
         Some(1)
     );
-    assert!(drain_opcodes(&p_b.inst_rx).contains(&Some(ServerOpcodes::BreakTarget)));
-    assert!(drain_opcodes(&p_b.realm_rx).contains(&Some(ServerOpcodes::ControlUpdate)));
+    let _ = drain_opcodes(&p_b.inst_rx);
+    let b_realm_ops = drain_opcodes(&p_b.realm_rx);
+    assert!(b_realm_ops.contains(&Some(ServerOpcodes::BreakTarget)));
+    assert!(b_realm_ops.contains(&Some(ServerOpcodes::ControlUpdate)));
     {
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();

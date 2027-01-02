@@ -547,7 +547,7 @@ fn random_roll_client_reads_absent_party_index_like_cpp() {
 }
 
 #[test]
-fn random_roll_writes_full_guids_then_signed_values_like_cpp() {
+fn random_roll_writes_packed_guids_then_signed_values_like_cpp() {
     let roller = ObjectGuid::create_player(1, 42);
     let account = ObjectGuid::new((HighGuid::WowAccount as i64) << 58, 7);
     let bytes = RandomRoll {
@@ -562,8 +562,8 @@ fn random_roll_writes_full_guids_then_signed_values_like_cpp() {
 
     assert_eq!(pkt.server_opcode(), Some(ServerOpcodes::RandomRoll));
     assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::RandomRoll as u16);
-    assert_eq!(pkt.read_guid().unwrap(), roller);
-    assert_eq!(pkt.read_guid().unwrap(), account);
+    assert_eq!(pkt.read_packed_guid().unwrap(), roller);
+    assert_eq!(pkt.read_packed_guid().unwrap(), account);
     assert_eq!(pkt.read_int32().unwrap(), 1);
     assert_eq!(pkt.read_int32().unwrap(), 100);
     assert_eq!(pkt.read_int32().unwrap(), 77);
@@ -857,7 +857,7 @@ fn save_equipment_set_reads_cpp_equipment_set_data_shape() {
     pkt.write_uint32(0);
     for i in 0..EQUIPMENT_SET_SLOTS_LIKE_CPP {
         let guid = if i == 0 { item_guid } else { ObjectGuid::EMPTY };
-        pkt.write_guid(&guid);
+        pkt.write_packed_guid(&guid);
         pkt.write_int32(i as i32 + 10);
     }
     pkt.write_int32(123);
@@ -926,10 +926,10 @@ fn load_equipment_set_writes_cpp_equipment_set_data_shape() {
     assert_eq!(body.read_uint64().unwrap(), 0x0102_0304_0506_0708);
     assert_eq!(body.read_uint32().unwrap(), 7);
     assert_eq!(body.read_uint32().unwrap(), 3);
-    assert_eq!(body.read_guid().unwrap(), item_guid);
+    assert_eq!(body.read_packed_guid().unwrap(), item_guid);
     assert_eq!(body.read_int32().unwrap(), 0);
     for i in 1..EQUIPMENT_SET_SLOTS_LIKE_CPP {
-        assert_eq!(body.read_guid().unwrap(), ObjectGuid::EMPTY);
+        assert_eq!(body.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
         assert_eq!(body.read_int32().unwrap(), if i == 2 { 12 } else { 0 });
     }
     assert_eq!(body.read_int32().unwrap(), 123);

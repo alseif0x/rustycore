@@ -85,8 +85,7 @@ pub(super) fn handle_levelup<
         num_new_talents: 0,
     });
     let mut values = wow_packet::packets::update::UnitDataValuesDeltaUpdate::default();
-    values.unit_data_mask[0] = (1 << 0) | (1 << 24);
-    values.level = i32::from(new_level);
+    values.set_level_like_cpp(i32::from(new_level));
     let bytes = UpdateObject::unit_values_update(guid, map_id, values).to_bytes();
     host.core().send_raw_packet(&bytes);
     host.hub_ref()
@@ -136,9 +135,7 @@ pub(super) fn handle_modify_hp<H: wow_world_core::session::SessionHubHostLikeCpp
         return "Player state unavailable.".to_string();
     };
     let mut values = wow_packet::packets::update::UnitDataValuesDeltaUpdate::default();
-    values.unit_data_mask[0] = (1 << 0) | (1 << 17) | (1 << 18);
-    values.health = hp as i64;
-    values.max_health = hp as i64;
+    values.set_health_and_max_health_like_cpp(hp as i64, hp as i64);
     let bytes = UpdateObject::unit_values_update(guid, map_id, values).to_bytes();
     host.core().send_raw_packet(&bytes);
     host.hub_ref()

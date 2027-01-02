@@ -132,6 +132,9 @@ pub fn step_creature_movement_on_view_like_cpp(
     match super::creature_cc_movement::step_creature_cc_movement_like_cpp(
         creature,
         guid,
+        mmap_config,
+        mmap_pathfinder,
+        terrain,
         None,
         chase_target,
         diff_ms,

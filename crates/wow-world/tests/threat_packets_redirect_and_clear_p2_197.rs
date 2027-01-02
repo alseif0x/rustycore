@@ -213,8 +213,11 @@ fn build_stores() -> P2197Stores {
     use aura_types as at;
     use spell_effect_types as et;
 
-    let mut cant_crit = [0i32; 15];
-    cant_crit[2] = wow_data::spell::attributes::SPELL_ATTR2_CANT_CRIT as i32;
+    // Keep synthetic threat-test damage spells deterministic under WotLK 4% base magic miss
+    // (`PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP = 0.0`) and crit rolls.
+    let mut deterministic_hit = [0i32; 15];
+    deterministic_hit[2] = wow_data::spell::attributes::SPELL_ATTR2_CANT_CRIT as i32;
+    deterministic_hit[3] = wow_data::spell::attributes::SPELL_ATTR3_ALWAYS_HIT as i32;
 
     let db2_effects = vec![
         db2_eff(
@@ -299,10 +302,10 @@ fn build_stores() -> P2197Stores {
         ),
     ];
     let misc_entries = vec![
-        db2_misc(1, SPELL_BOLT_200, cant_crit, 0, 0x04),
-        db2_misc(2, SPELL_BOLT_100, cant_crit, 0, 0x04),
-        db2_misc(3, SPELL_DOT_80, cant_crit, 1, 0x20),
-        db2_misc(4, SPELL_KILL_10000, cant_crit, 0, 0x04),
+        db2_misc(1, SPELL_BOLT_200, deterministic_hit, 0, 0x04),
+        db2_misc(2, SPELL_BOLT_100, deterministic_hit, 0, 0x04),
+        db2_misc(3, SPELL_DOT_80, deterministic_hit, 1, 0x20),
+        db2_misc(4, SPELL_KILL_10000, deterministic_hit, 0, 0x04),
         db2_misc(5, SPELL_SANCTUARY_DROP, [0; 15], 0, 0x01),
         db2_misc(6, SPELL_FEIGN_DEATH_TEST, [0; 15], 1, 0x01),
         db2_misc(7, SPELL_MISDIRECTION_TEST, [0; 15], 1, 0x01),

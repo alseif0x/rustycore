@@ -615,3 +615,200 @@ fn restored_saved_health_clamps_to_recomputed_max_like_cpp() {
     assert_eq!(restored_saved_health_like_cpp(Some(500), 110), 110);
     assert_eq!(restored_saved_health_like_cpp(Some(77), 110), 77);
 }
+
+#[test]
+fn death_knight_creation_spawns_level_55_in_acherus_map_609_like_cpp() {
+    use crate::character_creation::{
+        ACHERUS_MAP_ID_LIKE_CPP, ACHERUS_ZONE_ID_LIKE_CPP, CLASS_DEATH_KNIGHT_LIKE_CPP,
+        is_valid_race_class_combination_like_cpp, start_level_for_class_like_cpp,
+        start_position_for_race_class_like_cpp, start_zone_for_race_class_like_cpp,
+    };
+
+    assert_eq!(
+        start_level_for_class_like_cpp(CLASS_DEATH_KNIGHT_LIKE_CPP),
+        55
+    );
+    assert_eq!(start_level_for_class_like_cpp(1), 1);
+
+    for race in [1u8, 2, 3, 4, 5, 6, 7, 8, 10, 11] {
+        assert!(
+            is_valid_race_class_combination_like_cpp(race, CLASS_DEATH_KNIGHT_LIKE_CPP),
+            "race {race} must be allowed to create a Death Knight"
+        );
+        let (map_id, x, y, z, o) =
+            start_position_for_race_class_like_cpp(race, CLASS_DEATH_KNIGHT_LIKE_CPP);
+        assert_eq!(map_id, ACHERUS_MAP_ID_LIKE_CPP);
+        assert_eq!(
+            start_zone_for_race_class_like_cpp(race, CLASS_DEATH_KNIGHT_LIKE_CPP),
+            ACHERUS_ZONE_ID_LIKE_CPP
+        );
+        assert!((2350.0..=2365.0).contains(&x), "unexpected DK x={x}");
+        assert!((-5670.0..=-5655.0).contains(&y), "unexpected DK y={y}");
+        assert!((420.0..=430.0).contains(&z), "unexpected DK z={z}");
+        assert!(o > 3.0);
+    }
+
+    // Illegal WotLK 3.4.3 race/class combinations must be rejected.
+    for (race, class) in [(7, 11), (5, 2), (1, 7), (2, 2), (10, 1), (6, 8), (99, 1)] {
+        assert!(
+            !is_valid_race_class_combination_like_cpp(race, class),
+            "illegal (race={race}, class={class}) must be rejected"
+        );
+    }
+}
+
+#[test]
+fn starting_items_include_hearthstone_bags_quiver_food_and_hunter_ammo_like_cpp() {
+    use std::sync::Arc;
+    use wow_core::{ObjectGuidGenerator, guid::HighGuid};
+    use wow_data::character_progression::{
+        CharacterLoadoutEntry, CharacterLoadoutItemEntry, CharacterLoadoutItemStore,
+        CharacterLoadoutStore,
+    };
+    use wow_data::item::appearance::ItemAppearanceStore;
+    use wow_data::item::modified_appearance::ItemModifiedAppearanceStore;
+    use wow_data::item::stats::{ItemSparseTemplateEntry, ItemStatsStore};
+    use wow_data::item::{ItemRecord, ItemStore};
+    use wow_entities::{INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START};
+    use wow_world_core::session::CharacterCreationCatalogsLikeCpp;
+
+    let mk_item = |id: u32, class_id: u8, subclass_id: u8, inventory_type: i8| ItemRecord {
+        id,
+        class_id,
+        subclass_id,
+        material: 0,
+        inventory_type,
+        sheathe_type: 0,
+        random_select: 0,
+        random_suffix_group_id: 0,
+        scaling_stat_distribution_id: 0,
+        scaling_stat_value: 0,
+    };
+    let mk_sparse =
+        |inventory_type: i8, stackable: i32, vendor_stack_count: u32| ItemSparseTemplateEntry {
+            flags: [0; 4],
+            bag_family: 0,
+            start_quest_id: 0,
+            stackable,
+            max_count: 0,
+            lock_id: 0,
+            required_reputation_rank: 0,
+            sell_price: 0,
+            buy_price: 0,
+            vendor_stack_count,
+            price_variance: 0.0,
+            price_random_value: 0.0,
+            max_durability: 0,
+            other_faction_item_id: 0,
+            content_tuning_id: 0,
+            player_level_to_item_level_curve_id: 0,
+            limit_category: 0,
+            instance_bound: 0,
+            zone_bound: [0; 2],
+            required_reputation_faction: 0,
+            allowable_class: -1,
+            required_expansion: 0,
+            bonding: 0,
+            container_slots: if inventory_type == 18 || inventory_type == 27 {
+                6
+            } else {
+                0
+            },
+            inventory_type,
+        };
+
+    // Orc Hunter (race=2, class=3): Hearthstone (6948), Light Quiver (2101),
+    // Starter Bag (4496), Tough Jerky food (117), Rough Arrow ammo (2512),
+    // Melee Axe (12282), and Worn Shortbow (2504).
+    let items = ItemStore::from_records([
+        mk_item(6948, 15, 0, 0),  // Hearthstone (NonEquip)
+        mk_item(2101, 11, 2, 27), // Light Quiver (Quiver)
+        mk_item(4496, 1, 0, 18),  // Small Brown Pouch (Bag)
+        mk_item(117, 0, 5, 0),    // Tough Jerky (Consumable Food, NonEquip)
+        mk_item(2512, 6, 2, 24),  // Rough Arrow (Ammo)
+        mk_item(12282, 2, 0, 13), // Worn Battleaxe (Weapon)
+        mk_item(2504, 2, 2, 15),  // Worn Shortbow (Ranged)
+    ]);
+    let item_stats = ItemStatsStore::from_sparse_templates([
+        (6948, mk_sparse(0, 1, 1)),
+        (2101, mk_sparse(27, 1, 1)),
+        (4496, mk_sparse(18, 1, 1)),
+        (117, mk_sparse(0, 20, 1)),
+        (2512, mk_sparse(24, 1000, 200)),
+        (12282, mk_sparse(13, 1, 1)),
+        (2504, mk_sparse(15, 1, 1)),
+    ]);
+    let catalogs = CharacterCreationCatalogsLikeCpp {
+        loadouts: Arc::new(CharacterLoadoutStore::from_entries([
+            CharacterLoadoutEntry {
+                id: 77,
+                race_mask: 1i64 << 1, // Orc (race 2)
+                chr_class_id: 3,      // Hunter
+                purpose: 9,
+                item_context: 0,
+            },
+        ])),
+        loadout_items: Arc::new(CharacterLoadoutItemStore::from_entries([
+            CharacterLoadoutItemEntry {
+                id: 1,
+                character_loadout_id: 77,
+                item_id: 12282,
+            },
+            CharacterLoadoutItemEntry {
+                id: 2,
+                character_loadout_id: 77,
+                item_id: 2504,
+            },
+            CharacterLoadoutItemEntry {
+                id: 3,
+                character_loadout_id: 77,
+                item_id: 2101,
+            },
+            CharacterLoadoutItemEntry {
+                id: 4,
+                character_loadout_id: 77,
+                item_id: 4496,
+            },
+            CharacterLoadoutItemEntry {
+                id: 5,
+                character_loadout_id: 77,
+                item_id: 117,
+            },
+            CharacterLoadoutItemEntry {
+                id: 6,
+                character_loadout_id: 77,
+                item_id: 2512,
+            },
+        ])),
+        items: Arc::new(items),
+        item_stats: Arc::new(item_stats),
+        modified_appearances: Arc::new(ItemModifiedAppearanceStore::from_entries([])),
+        appearances: Arc::new(ItemAppearanceStore::from_entries([])),
+    };
+
+    let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 50_000);
+    let starting = crate::character_handler_families::build_starting_items_like_cpp(
+        &catalogs, 2, 3, &item_gen,
+    );
+
+    let find = |entry: u32| starting.iter().find(|item| item.item_entry == entry);
+    // Melee weapon in mainhand (15), bow in ranged (17)
+    assert_eq!(find(12282).map(|i| i.slot), Some(15));
+    assert_eq!(find(2504).map(|i| i.slot), Some(17));
+    // Quiver & Bag equipped in bag slots 30 and 31
+    assert_eq!(find(2101).map(|i| i.slot), Some(INVENTORY_SLOT_BAG_START));
+    assert_eq!(
+        find(4496).map(|i| i.slot),
+        Some(INVENTORY_SLOT_BAG_START + 1)
+    );
+    // Food, Ammo (200 arrows!), and synthesized Hearthstone (6948) in backpack slots 35..
+    let food = find(117).expect("starting food must be present");
+    assert!(food.slot >= INVENTORY_SLOT_ITEM_START);
+    assert_eq!(food.count, 4);
+    let ammo = find(2512).expect("Hunter starting arrows must be present");
+    assert!(ammo.slot >= INVENTORY_SLOT_ITEM_START);
+    assert_eq!(ammo.count, 200);
+    let hearthstone = find(6948).expect("Hearthstone 6948 must be present");
+    assert!(hearthstone.slot >= INVENTORY_SLOT_ITEM_START);
+    assert_eq!(hearthstone.count, 1);
+}

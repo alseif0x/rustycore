@@ -745,9 +745,9 @@ fn assert_random_roll_packet(
 ) -> i32 {
     let mut pkt = WorldPacket::from_bytes(bytes);
     assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::RandomRoll as u16);
-    assert_eq!(pkt.read_guid().unwrap(), roller);
+    assert_eq!(pkt.read_packed_guid().unwrap(), roller);
     assert_eq!(
-        pkt.read_guid().unwrap(),
+        pkt.read_packed_guid().unwrap(),
         ObjectGuid::new((HighGuid::WowAccount as i64) << 58, i64::from(account_id))
     );
     assert_eq!(pkt.read_int32().unwrap(), min);

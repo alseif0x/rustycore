@@ -379,6 +379,9 @@ impl WotlkWingBossEncounterLikeCpp {
         }
         let mut actions = Vec::new();
         match self.creature_entry {
+            NPC_LADY_DEATHWHISPER_LIKE_CPP if self.phase == 1 && hp_pct <= 95 => {
+                actions.extend(self.break_mana_barrier_like_cpp());
+            }
             NPC_DEATHBRINGER_SAURFANG_LIKE_CPP
                 if (self.stage_flags & 0x01) == 0 && hp_pct <= 30 =>
             {
@@ -388,6 +391,23 @@ impl WotlkWingBossEncounterLikeCpp {
                     target: BossSpellTargetLikeCpp::SelfUnit,
                     triggered: true,
                 });
+            }
+            NPC_MIMIRON_LIKE_CPP => {
+                let target_phase = if hp_pct <= 25 {
+                    4
+                } else if hp_pct <= 50 {
+                    3
+                } else if hp_pct <= 75 {
+                    2
+                } else {
+                    1
+                };
+                while self.phase < target_phase {
+                    actions.extend(self.advance_phase_like_cpp());
+                }
+            }
+            NPC_THORIM_LIKE_CPP if self.phase == 1 && hp_pct <= 90 => {
+                actions.extend(self.advance_phase_like_cpp());
             }
             NPC_PROFESSOR_PUTRICIDE_LIKE_CPP => {
                 if self.phase == 1 && hp_pct <= 80 {
@@ -508,14 +528,16 @@ impl WotlkWingBossEncounterLikeCpp {
                         spell_id: SPELL_SAURFANG_RUNE_OF_BLOOD_LIKE_CPP,
                         target: BossSpellTargetLikeCpp::CurrentVictim,
                         triggered: false,
-                    })
+                    });
+                    actions.extend(self.add_blood_power_like_cpp(10));
                 }
                 (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 2) => {
                     actions.push(BossEncounterActionLikeCpp::CastSpell {
                         spell_id: SPELL_SAURFANG_BOILING_BLOOD_LIKE_CPP,
                         target: BossSpellTargetLikeCpp::SelfUnit,
                         triggered: false,
-                    })
+                    });
+                    actions.extend(self.add_blood_power_like_cpp(5));
                 }
                 (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 3) => {
                     actions.push(BossEncounterActionLikeCpp::CastSpell {

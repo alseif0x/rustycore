@@ -29,7 +29,7 @@ async fn cancel_auction_with_bidder_charges_penalty_refunds_bidder_and_returns_i
             tainted_by: None,
             items: vec![AuctionItemForSale {
                 guid: item_guid,
-                use_count: 1,
+                use_count: 2,
             }],
         })
         .await;

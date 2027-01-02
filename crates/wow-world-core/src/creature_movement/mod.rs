@@ -15,6 +15,7 @@
 //! legacy bridge that lent a cached `CreatureCreateData` projection beside the
 //! creature is gone, so the borrow is always the canonical incarnation alone.
 
+mod cc_movement;
 mod home_and_chase;
 mod point_and_effects;
 mod queries;

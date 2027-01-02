@@ -98,7 +98,7 @@ use wow_packet::packets::query::{
 };
 use wow_packet::packets::quest::{
     AdventureMapStartQuest, PushQuestToParty, QuestConfirmAccept, QuestGiverStatus,
-    QuestPushResultResponse, QuestRewardsBlock, quest_push_reason,
+    QuestPushResultResponse, quest_push_reason,
 };
 use wow_packet::packets::quest::{
     QuestGiverOfferReward, QuestGiverQuestDetails, QuestGiverQuestFailed, QuestGiverQuestList,

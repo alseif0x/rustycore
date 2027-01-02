@@ -8,7 +8,9 @@
 use tracing::{debug, info, warn};
 use wow_constants::{CreatureFlagsExtra, NPCFlags1, SellResult};
 use wow_core::ObjectGuid;
-use wow_entities::PlayerInventoryItem as InventoryItem;
+use wow_entities::{
+    INVENTORY_SLOT_BAG_0, ItemObjectUpdateLikeCpp, PlayerInventoryItem as InventoryItem,
+};
 use wow_packet::packets::misc::SellItem;
 use wow_packet::packets::update::{ItemCreateData, ItemEnchantmentValuesUpdate};
 
@@ -77,19 +79,12 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
 
     host.remove_represented_feign_death_if_needed_like_cpp();
 
-    // ── Find item in inventory by GUID ──
-    let Some(inventory_items) = ({
+    // ── Find item in inventory or equipped bags (`30..34`) by GUID (`Player::GetItemByGuid`) ──
+    let (bag, slot, item) = match {
         let (state, hub) = host.split_inventory_ref();
-        state.resolved_inventory_items_like_cpp(hub)
-    }) else {
-        return;
-    };
-    let (slot, item) = match inventory_items
-        .iter()
-        .find(|(_, item)| item.guid == sell.item_guid)
-        .map(|(&s, item)| (s, item.clone()))
-    {
-        Some(pair) => pair,
+        state.get_inventory_item_by_guid_like_cpp(hub, sell.item_guid)
+    } {
+        Some(found) => found,
         None => {
             // C++ `GetItemByGuid` miss falls through to `SELL_ERR_CANT_FIND_ITEM`.
             warn!("SellItem: item {:?} not in inventory", sell.item_guid);
@@ -234,6 +229,7 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
             wow_persistence::VendorSaleItemPersistenceLikeCpp::FullStack {
                 item_guid: item.db_guid,
                 buyback_slot,
+                from_bag: bag != INVENTORY_SLOT_BAG_0,
             }
         }
         SellItemAmountAction::PartialStack { remaining, amount } => {
@@ -404,10 +400,26 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
         };
         created_buyback_item = Some((new_item_guid, stack_count, durability, max_durability));
     } else {
-        {
+        if bag == INVENTORY_SLOT_BAG_0 {
             let (state, mut hub) = host.split_inventory_mut();
-            state.remove_inventory_item_like_cpp(&mut hub, slot)
-        };
+            state.remove_inventory_item_like_cpp(&mut hub, slot);
+        } else {
+            let (state, mut hub) = host.split_inventory_mut();
+            let _ = hub.core.mutate_canonical_player_like_cpp(|player| {
+                let _ = player.remove_bag_item(bag, slot);
+            });
+            let _ = state.apply_inventory_item_object_updates_like_cpp(
+                &mut hub,
+                item.guid,
+                &[
+                    ItemObjectUpdateLikeCpp::SetContainedIn(player_guid),
+                    ItemObjectUpdateLikeCpp::SetContainerGuidAndSlot(
+                        ObjectGuid::EMPTY,
+                        INVENTORY_SLOT_BAG_0,
+                    ),
+                ],
+            );
+        }
         {
             let (state, mut hub) = host.split_inventory_mut();
             state.insert_buyback_item_like_cpp(
@@ -467,9 +479,9 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
     let mut inv_slot_changes = Vec::new();
     let mut visible_item_changes = Vec::new();
     let mut virtual_item_changes = Vec::new();
-    let unequipped_equipped_slot =
-        matches!(sell_amount, SellItemAmountAction::FullStack { .. }) && slot < 19;
-    if matches!(sell_amount, SellItemAmountAction::FullStack { .. }) {
+    let full_stack_sold = matches!(sell_amount, SellItemAmountAction::FullStack { .. });
+    let unequipped_equipped_slot = full_stack_sold && bag == INVENTORY_SLOT_BAG_0 && slot < 19;
+    if full_stack_sold && bag == INVENTORY_SLOT_BAG_0 {
         inv_slot_changes.push((slot, ObjectGuid::EMPTY));
         if slot < 19 {
             visible_item_changes.push((slot, 0i32, 0u16, 0u16));
@@ -493,6 +505,10 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
         &[(buyback_slot, buyback_price, buyback_timestamp)],
         Some(new_gold),
     );
+    if full_stack_sold && bag != INVENTORY_SLOT_BAG_0 {
+        let (state, hub) = host.split_inventory_ref();
+        state.send_bag_slot_values_update_like_cpp(hub, bag, slot);
+    }
     if unequipped_equipped_slot {
         host.send_stat_update();
         host.sync_player_registry_state_like_cpp();

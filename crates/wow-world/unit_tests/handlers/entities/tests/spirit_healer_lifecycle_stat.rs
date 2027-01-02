@@ -214,8 +214,8 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
         .expect("canonical effective stats after sickness");
     assert_eq!(effective.stats[wow_constants::Stats::Strength as usize], 2);
     assert_eq!(effective.mod_damage_done_percent, [0.25; 7]);
-    assert_eq!(effective.weapon_damage_pct, [0.25, 0.0, 0.25]);
-    assert_eq!(effective.weapon_damage[1], [0.0, 0.0]);
+    assert_eq!(effective.weapon_damage_pct, [0.25, 0.125, 0.25]);
+    assert_eq!(effective.weapon_damage[1][0], effective.weapon_damage[1][1]);
     assert_eq!(effective.weapon_damage[2], [0.25, 0.5]);
     let (melee_attack_power, ranged_attack_power) = session
         .core
@@ -401,7 +401,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
     );
     assert_eq!(
         applied_derived.effective_combat_stats.weapon_damage[1],
-        [0.0, 0.0]
+        effective.weapon_damage[1]
     );
     assert!(
         applied_values

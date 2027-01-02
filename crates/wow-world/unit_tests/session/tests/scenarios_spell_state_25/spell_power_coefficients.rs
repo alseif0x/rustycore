@@ -164,7 +164,14 @@ async fn spell_school_damage_ignores_the_flat_benefit_of_ignore_caster_modifiers
         spell.effect_bonus_coefficient = 0.5;
         spell_store.insert(spell_id, spell);
     }
-    let mut attributes = [0_u32; 15];
+    let mut plain_attrs = [0_u32; 15];
+    plain_attrs[7] = wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS;
+    spell_store.insert_spell_misc_attributes_for_difficulty_like_cpp(
+        plain_spell_id,
+        0,
+        plain_attrs,
+    );
+    let mut attributes = plain_attrs;
     attributes[3] = wow_data::spell::attributes::SPELL_ATTR3_IGNORE_CASTER_MODIFIERS;
     spell_store.insert_spell_misc_attributes_for_difficulty_like_cpp(gated_spell_id, 0, attributes);
     session.set_spell_store(Arc::new(spell_store));

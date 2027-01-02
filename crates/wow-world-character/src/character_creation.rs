@@ -11,6 +11,83 @@ use wow_constants::PowerType;
 pub use wow_world_core::session::default_display_id;
 use wow_world_core::session::primary_power_type_for_player_class_like_cpp as primary_power_type_for_class_like_cpp;
 
+/// C++ `CLASS_DEATH_KNIGHT` (`SharedDefines.h`).
+pub const CLASS_DEATH_KNIGHT_LIKE_CPP: u8 = 6;
+/// C++ `CONFIG_START_PLAYER_LEVEL` default (`World.cpp`).
+pub const DEFAULT_START_PLAYER_LEVEL_LIKE_CPP: u8 = 1;
+/// C++ `CONFIG_START_DEATH_KNIGHT_PLAYER_LEVEL` (`StartHeroicPlayerLevel`) default (`World.cpp`).
+pub const DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP: u8 = 55;
+/// Acherus: The Ebon Hold map ID (`playercreateinfo`, WotLK 3.4.3).
+pub const ACHERUS_MAP_ID_LIKE_CPP: i32 = 609;
+/// Plaguelands: The Scarlet Enclave zone ID (`playercreateinfo`, WotLK 3.4.3).
+pub const ACHERUS_ZONE_ID_LIKE_CPP: i32 = 4298;
+/// Hearthstone item ID (`CharStartOutfit.db2` / `CharacterLoadoutItem.db2`).
+pub const HEARTHSTONE_ITEM_ID_LIKE_CPP: u32 = 6948;
+
+/// C++ `Player::GetStartLevel` (`Player.cpp:22993-23027`): Death Knights spawn
+/// at `StartHeroicPlayerLevel` (default 55), all other WotLK classes at 1.
+pub const fn start_level_for_class_like_cpp(class: u8) -> u8 {
+    if class == CLASS_DEATH_KNIGHT_LIKE_CPP {
+        DEFAULT_START_HEROIC_PLAYER_LEVEL_LIKE_CPP
+    } else {
+        DEFAULT_START_PLAYER_LEVEL_LIKE_CPP
+    }
+}
+
+/// Canonical WotLK 3.4.3 `playercreateinfo` `(race, class)` allowlist
+/// (`Player::Create`, `Player.cpp:395-401`).
+pub const fn is_valid_race_class_combination_like_cpp(race: u8, class: u8) -> bool {
+    matches!(
+        (race, class),
+        // Human: Warrior, Paladin, Rogue, Priest, Death Knight, Mage, Warlock
+        (1, 1 | 2 | 4 | 5 | 6 | 8 | 9)
+            // Orc: Warrior, Hunter, Rogue, Death Knight, Shaman, Warlock
+            | (2, 1 | 3 | 4 | 6 | 7 | 9)
+            // Dwarf: Warrior, Paladin, Hunter, Rogue, Priest, Death Knight
+            | (3, 1 | 2 | 3 | 4 | 5 | 6)
+            // Night Elf: Warrior, Hunter, Rogue, Priest, Death Knight, Druid
+            | (4, 1 | 3 | 4 | 5 | 6 | 11)
+            // Undead: Warrior, Rogue, Priest, Death Knight, Mage, Warlock
+            | (5, 1 | 4 | 5 | 6 | 8 | 9)
+            // Tauren: Warrior, Hunter, Death Knight, Shaman, Druid
+            | (6, 1 | 3 | 6 | 7 | 11)
+            // Gnome: Warrior, Rogue, Death Knight, Mage, Warlock
+            | (7, 1 | 4 | 6 | 8 | 9)
+            // Troll: Warrior, Hunter, Rogue, Priest, Death Knight, Shaman, Mage
+            | (8, 1 | 3 | 4 | 5 | 6 | 7 | 8)
+            // Blood Elf: Paladin, Hunter, Rogue, Priest, Death Knight, Mage, Warlock
+            | (10, 2 | 3 | 4 | 5 | 6 | 8 | 9)
+            // Draenei: Warrior, Paladin, Hunter, Priest, Death Knight, Shaman, Mage
+            | (11, 1 | 2 | 3 | 5 | 6 | 7 | 8)
+    )
+}
+
+/// Default start position for a `(race, class)` pair from WotLK `playercreateinfo`.
+/// Death Knights (`class == 6`) always spawn in Acherus: The Ebon Hold (Map 609).
+/// Returns `(map_id, x, y, z, orientation)`.
+pub fn start_position_for_race_class_like_cpp(race: u8, class: u8) -> (i32, f32, f32, f32, f32) {
+    if class == CLASS_DEATH_KNIGHT_LIKE_CPP {
+        return match race {
+            1 | 10 => (ACHERUS_MAP_ID_LIKE_CPP, 2355.84, -5664.77, 426.028, 3.65997),
+            2 | 3 => (ACHERUS_MAP_ID_LIKE_CPP, 2358.44, -5666.9, 426.023, 3.65997),
+            4 | 5 => (ACHERUS_MAP_ID_LIKE_CPP, 2356.21, -5662.21, 426.026, 3.65997),
+            6 | 11 => (ACHERUS_MAP_ID_LIKE_CPP, 2358.17, -5663.21, 426.027, 3.65997),
+            7 | 8 => (ACHERUS_MAP_ID_LIKE_CPP, 2355.05, -5661.7, 426.026, 3.65997),
+            _ => (ACHERUS_MAP_ID_LIKE_CPP, 2355.84, -5664.77, 426.028, 3.65997),
+        };
+    }
+    start_position(race)
+}
+
+/// Default zone ID for a `(race, class)` starting position (`playercreateinfo`).
+/// Death Knights (`class == 6`) spawn in Zone 4298 (Plaguelands: The Scarlet Enclave).
+pub fn start_zone_for_race_class_like_cpp(race: u8, class: u8) -> i32 {
+    if class == CLASS_DEATH_KNIGHT_LIKE_CPP {
+        return ACHERUS_ZONE_ID_LIKE_CPP;
+    }
+    start_zone(race)
+}
+
 /// Default start position for a race.
 /// Returns (map_id, x, y, z, orientation).
 pub fn start_position(race: u8) -> (i32, f32, f32, f32, f32) {
