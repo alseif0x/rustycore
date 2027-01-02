@@ -203,24 +203,26 @@ fn manifest_validation_rejects_multi_db_7z_without_archive_members() {
 
 #[test]
 fn split_bootstrap_sql_handles_comments_backticks_lock_tables_and_delimiters() {
-    let script = "\u{feff}-- Header comment; ignored\n\
-# Hash comment with ; semicolon\n\
-/* Multi-line\n\
-   block comment; must not split */\n\
-/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n\
-LOCK TABLES `my;table` WRITE;\n\
-INSERT INTO `my;table` (`col``1`) VALUES ('a;b\\'c''d#e--f/*g*/'); # trailing hash\n\
-UNLOCK TABLES; -- trailing dash comment\n\
-DELIMITER ;;\n\
-CREATE PROCEDURE `p`()\n\
-BEGIN\n\
-  SELECT 1;\n\
-  SELECT 2;\n\
-END;;\n\
-DELIMITER ;\n\
-SELECT /* inline; comment */ 42;\n\
-SELECT/*no_space;comment*/7;\n\
-/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n";
+    let script = concat!(
+        "\u{feff}-- Header comment; ignored\n",
+        "# Hash comment with ; semicolon\n",
+        "/* Multi-line\n",
+        "   block comment; must not split */\n",
+        "/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n",
+        "LOCK TABLES `my;table` WRITE;\n",
+        "INSERT INTO `my;table` (`col``1`) VALUES ('a;b\\'c''d#e--f/*g*/'); # trailing hash\n",
+        "UNLOCK TABLES; -- trailing dash comment\n",
+        "DELIMITER ;;\n",
+        "CREATE PROCEDURE `p`()\n",
+        "BEGIN\n",
+        "  SELECT 1;\n",
+        "  SELECT 2;\n",
+        "END;;\n",
+        "DELIMITER ;\n",
+        "SELECT /* inline; comment */ 42;\n",
+        "SELECT/*no_space;comment*/7;\n",
+        "/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n",
+    );
 
     let statements = split_bootstrap_sql(script);
     assert_eq!(
